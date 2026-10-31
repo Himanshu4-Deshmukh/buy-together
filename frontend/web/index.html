@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Buy together. Save together. Join group deals and unlock better prices.">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="BuyTogether">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>BuyTogether</title>
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #FFE141;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #boot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: #333;
+      text-align: center;
+      padding: 24px;
+      box-sizing: border-box;
+    }
+    #boot .spinner {
+      width: 42px;
+      height: 42px;
+      margin: 0 auto 16px;
+      border: 4px solid rgba(0, 0, 0, 0.15);
+      border-top-color: #333;
+      border-radius: 50%;
+      animation: boot-spin 1s linear infinite;
+    }
+    #boot .error {
+      display: none;
+      max-width: 560px;
+      text-align: left;
+      color: #7a1c1c;
+      background: #fff;
+      border-radius: 8px;
+      padding: 16px;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 13px;
+      white-space: pre-wrap;
+      overflow: auto;
+      max-height: 70vh;
+    }
+    @keyframes boot-spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div id="boot">
+    <div>
+      <div class="spinner"></div>
+      <div id="boot-message">Loading BuyTogether…</div>
+      <div id="boot-error" class="error"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var boot = document.getElementById('boot');
+
+      function showError(message) {
+        var box = document.getElementById('boot-error');
+        var spinner = document.querySelector('#boot .spinner');
+        if (spinner) spinner.style.display = 'none';
+        document.getElementById('boot-message').textContent =
+          'The app failed to start. Details:';
+        box.style.display = 'block';
+        box.textContent += (box.textContent ? '\n' : '') + message;
+      }
+
+      window.addEventListener('error', function (event) {
+        var msg = event.message || '';
+        if (event.target && event.target.tagName === 'SCRIPT') {
+          msg = 'Failed to load script: ' + (event.target.src || 'unknown');
+        }
+        if (msg) showError(msg);
+      }, true);
+
+      window.addEventListener('unhandledrejection', function (event) {
+        showError('Unhandled error: ' + (event.reason && event.reason.message
+          ? event.reason.message
+          : event.reason));
+      });
+
+      window.addEventListener('flutter-first-frame', function () {
+        if (boot && boot.parentNode) boot.parentNode.removeChild(boot);
+      });
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
