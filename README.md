@@ -28,6 +28,7 @@ Requires Flutter. Run from `frontend/`. The API host defaults to `http://localho
 cd frontend
 flutter pub get
 flutter run
+flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8080
 ```
 
 For the Android emulator use `--dart-define=API_BASE_URL=http://10.0.2.2:3000`; for a physical device use your computer's LAN IP.
