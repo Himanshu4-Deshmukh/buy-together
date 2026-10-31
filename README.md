@@ -52,6 +52,67 @@ To bootstrap the first administrator, set `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWO
 
 Seed the initial dynamic category records with `npm run seed:categories` from `backend/` after the database is available.
 
+## Demo data
+
+`npm run seed:demo` (from `backend/`) rebuilds a complete, consistent demo marketplace: 8 users, 3 seller profiles, 8 categories, 9 products, 8 campaigns, 11 memberships, 7 orders, 2 reviews, 3 group requests, 4 seller offers, 5 addresses, and 10 notifications. It is safe to re-run at any time; it only touches the database named in `MONGODB_URI`.
+
+The database name must appear **before** the query string in `MONGODB_URI`, for example:
+
+```text
+mongodb+srv://<user>:<password>@<cluster>/buytogether?retryWrites=true&w=majority
+```
+
+If the name is missing (or placed after `?`), the driver connects to the default `test`/provider database instead of `buytogether`.
+
+Demo accounts:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@gmail.com` | value of `SEED_ADMIN_PASSWORD` in `backend/.env` |
+| Seller (approved) | `raj@adonelectronics.com` | `Demo@12345` |
+| Seller (approved) | `meera@urbanfurniture.com` | `Demo@12345` |
+| Seller (pending approval) | `arjun@pendingstore.com` | `Demo@12345` |
+| Customer | `aarav@example.com` | `Demo@12345` |
+| Customer | `diya@example.com` | `Demo@12345` |
+| Customer | `kabir@example.com` | `Demo@12345` |
+| Customer | `nisha@example.com` | `Demo@12345` |
+
+The seeded campaigns intentionally cover every state so each screen has something to show: `ACTIVE` (headphones, chairs, laptops, vacuum), `QUALIFIED` (TV, with four buyers and pending/confirmed orders), `COMPLETED` (dining table, with completed and cancelled orders plus reviews), and `PENDING_APPROVAL` (iPhone and refrigerator, for the admin moderation queue). One product is also left in `PENDING_APPROVAL`.
+
+## Guided walkthrough
+
+Start the API (`npm run start:dev` from `backend/`) and the app (`flutter run` from `frontend/`). Use `--dart-define=API_BASE_URL=...` if the API is not on `http://localhost:3000`.
+
+### As a customer
+
+1. Log in as `aarav@example.com` / `Demo@12345`.
+2. On **Home**, browse the active campaigns, change the city, and search products. Open a campaign to see the price tiers and the progress bar (`currentEligibleBuyers` vs `minimumBuyers`).
+3. Open **Explore** to browse by category and open a product, its reviews, and related campaigns. Add a product to the wishlist.
+4. Open the **Sony headphones** campaign and join it. The progress bar increases; joining again is rejected.
+5. Open **Orders** to see the TV order (`PENDING_CONFIRMATION`) and the completed dining-table order. Confirm the pending order, then open **Profile → Addresses** and **Notifications**.
+6. Open **Groups** to see the campaigns you joined and your group request, then accept one of the seller offers.
+
+### As a seller
+
+1. Log out and log in as `raj@adonelectronics.com` / `Demo@12345`.
+2. Open **Profile → Seller dashboard** (or `/seller`). Review the product list and the campaign list, then create a product and a campaign. New products and campaigns start in `PENDING_APPROVAL`.
+3. Open **Seller orders** to see orders placed against your campaigns and advance one through its statuses.
+4. Open **Seller requests** to see customer group requests and send an offer. Log in as the requesting customer to accept it.
+
+### As an admin
+
+1. Log in as `admin@gmail.com` with `SEED_ADMIN_PASSWORD`.
+2. Open **Profile → Admin console** (or `/admin`). The dashboard shows totals across users, sellers, products, campaigns, and orders.
+3. Use the **Sellers** tab to approve `arjun@pendingstore.com`, the **Products** tab to approve the pending product, and the **Campaigns** tab to approve the pending iPhone/refrigerator campaigns.
+4. Use **Customers** to suspend and reactivate an account, and **Categories** to add or deactivate a category.
+
+After exploring, re-run `npm run seed:demo` to restore the original state.
+
+## Troubleshooting
+
+- **Port 3000 already in use:** start the API with `PORT=3100 npm run start:dev` and run Flutter with `--dart-define=API_BASE_URL=http://localhost:3100`. On Windows, check with `netstat -ano | findstr :3000`; another service bound to `127.0.0.1:3000` will intercept `localhost` requests even when Nest listens on `0.0.0.0:3000`.
+- **Empty screens or 401 on every request:** confirm the API is the one you just started (Swagger at `/api/docs` should load) and that `MONGODB_URI` names the seeded database.
+
 ## API examples
 
 ```sh
