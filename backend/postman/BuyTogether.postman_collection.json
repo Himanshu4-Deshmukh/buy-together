@@ -1,0 +1,45 @@
+{
+  "info": {
+    "name": "BuyTogether API",
+    "description": "Versioned REST API collection for local MVP development. Set apiUrl and accessToken before using authenticated requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "apiUrl", "value": "http://localhost:3000/api/v1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "campaignId", "value": "" },
+    { "key": "productId", "value": "" },
+    { "key": "groupRequestId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        { "name": "Register customer", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Aarav Sharma\",\n  \"email\": \"aarav@example.com\",\n  \"password\": \"change-this-password\"\n}" }, "url": "{{apiUrl}}/auth/register" } },
+        { "name": "Login", "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 200) {", "  const data = pm.response.json();", "  pm.collectionVariables.set('accessToken', data.accessToken);", "}"] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"aarav@example.com\",\n  \"password\": \"change-this-password\"\n}" }, "url": "{{apiUrl}}/auth/login" } },
+        { "name": "Refresh tokens", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"paste-refresh-token\"\n}" }, "url": "{{apiUrl}}/auth/refresh" } }
+      ]
+    },
+    {
+      "name": "Marketplace",
+      "item": [
+        { "name": "Categories", "request": { "method": "GET", "url": "{{apiUrl}}/categories" } },
+        { "name": "Search products", "request": { "method": "GET", "url": "{{apiUrl}}/products?search=phone&page=1&limit=20" } },
+        { "name": "Product details", "request": { "method": "GET", "url": "{{apiUrl}}/products/{{productId}}" } },
+        { "name": "Active campaigns", "request": { "method": "GET", "url": "{{apiUrl}}/campaigns?page=1&limit=20" } },
+        { "name": "Join campaign", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"quantity\": 1\n}" }, "url": "{{apiUrl}}/campaigns/{{campaignId}}/join" } },
+        { "name": "Create group request", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"categoryId\": \"paste-category-id\",\n  \"productName\": \"Washing machine\",\n  \"brand\": \"Example brand\",\n  \"quantity\": 5,\n  \"targetPrice\": 24000,\n  \"location\": \"Pune\",\n  \"deadline\": \"2030-12-31T18:30:00.000Z\",\n  \"description\": \"Looking for a group price\"\n}" }, "url": "{{apiUrl}}/group-requests" } },
+        { "name": "Join group request", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{apiUrl}}/group-requests/{{groupRequestId}}/join" } },
+        { "name": "My orders", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{apiUrl}}/orders?page=1&limit=20" } }
+      ]
+    },
+    {
+      "name": "Account",
+      "item": [
+        { "name": "My profile", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{apiUrl}}/users/me" } },
+        { "name": "My wishlist", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{apiUrl}}/users/me/wishlist" } },
+        { "name": "My notifications", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{apiUrl}}/notifications" } }
+      ]
+    }
+  ]
+}
