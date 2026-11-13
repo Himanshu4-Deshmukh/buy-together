@@ -2,14 +2,12 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 
 const categories = [
-  ['Cars', 'cars'],
-  ['Bikes', 'bikes'],
-  ['Electronics', 'electronics'],
-  ['Home Appliances', 'home-appliances'],
-  ['Furniture', 'furniture'],
-  ['Home and Kitchen', 'home-and-kitchen'],
-  ['Smartphones', 'smartphones'],
-  ['Laptops', 'laptops'],
+  ['Automobile', 'automobile'],
+  ['Electronics & Gadgets', 'electronics-gadgets'],
+  ['Machinery', 'machinery'],
+  ['Construction Material', 'construction-material'],
+  ['Property Buying', 'property-buying'],
+  ['Flat', 'flat'],
 ];
 
 async function run() {
@@ -17,9 +15,21 @@ async function run() {
   await mongoose.connect(process.env.MONGODB_URI);
   const collection = mongoose.connection.collection('categories');
   await collection.createIndex({ slug: 1 }, { unique: true });
-  for (const [name, slug] of categories) {
-    await collection.updateOne({ slug }, { $setOnInsert: { name, slug, description: `${name} group buying deals`, isActive: true, createdAt: new Date(), updatedAt: new Date() } }, { upsert: true });
+  for (const [sortOrder, [name, slug]] of categories.entries()) {
+    const timestamp = new Date();
+    await collection.updateOne(
+      { slug },
+      {
+        $set: { name, description: `${name} group buying deals`, isActive: true, sortOrder, updatedAt: timestamp },
+        $setOnInsert: { createdAt: timestamp },
+      },
+      { upsert: true },
+    );
   }
+  await collection.updateMany(
+    { slug: { $nin: categories.map(([, slug]) => slug) } },
+    { $set: { isActive: false, updatedAt: new Date() } },
+  );
   console.log(`Ensured ${categories.length} starter categories exist.`);
 }
 
