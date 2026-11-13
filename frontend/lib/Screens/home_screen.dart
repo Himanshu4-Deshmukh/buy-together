@@ -308,7 +308,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(17)),
-                          child: Icon(_categoryIcon(name),
+                          child: Icon(
+                              _categoryIcon(item['slug']?.toString() ?? ''),
                               color: AppColors.primaryGreenColor, size: 27)),
                       const SizedBox(height: 4),
                       Text(name,
@@ -657,16 +658,22 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
 
-  IconData _categoryIcon(String name) {
-    final value = name.toLowerCase();
-    if (value.contains('car')) return Icons.directions_car_outlined;
-    if (value.contains('bike')) return Icons.two_wheeler_outlined;
-    if (value.contains('phone')) return Icons.smartphone_outlined;
-    if (value.contains('appliance') || value.contains('kitchen'))
-      return Icons.kitchen_outlined;
-    if (value.contains('laptop') || value.contains('electronic'))
-      return Icons.laptop_mac_outlined;
-    if (value.contains('furniture')) return Icons.chair_outlined;
-    return Icons.category_outlined;
+  IconData _categoryIcon(String slug) {
+    switch (slug) {
+      case 'automobile':
+        return Icons.directions_car_outlined;
+      case 'electronics-gadgets':
+        return Icons.devices_outlined;
+      case 'machinery':
+        return Icons.precision_manufacturing_outlined;
+      case 'construction-material':
+        return Icons.construction_outlined;
+      case 'property-buying':
+        return Icons.real_estate_agent_outlined;
+      case 'flat':
+        return Icons.apartment_outlined;
+      default:
+        return Icons.category_outlined;
+    }
   }
 }

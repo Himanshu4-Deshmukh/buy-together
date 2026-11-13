@@ -21,14 +21,12 @@ const img = (seed) => `https://picsum.photos/seed/buytogether-${seed}/900/700`;
 const DEMO_PASSWORD = 'Demo@12345';
 
 const CATEGORY_DEFS = [
-  ['Cars', 'cars'],
-  ['Bikes', 'bikes'],
-  ['Electronics', 'electronics'],
-  ['Home Appliances', 'home-appliances'],
-  ['Furniture', 'furniture'],
-  ['Home and Kitchen', 'home-and-kitchen'],
-  ['Smartphones', 'smartphones'],
-  ['Laptops', 'laptops'],
+  ['Automobile', 'automobile'],
+  ['Electronics & Gadgets', 'electronics-gadgets'],
+  ['Machinery', 'machinery'],
+  ['Construction Material', 'construction-material'],
+  ['Property Buying', 'property-buying'],
+  ['Flat', 'flat'],
 ];
 
 const SELLER_DEFS = [
@@ -70,7 +68,7 @@ const PRODUCT_DEFS = [
   {
     key: 'headphones',
     sellerKey: 'seller1',
-    categorySlug: 'electronics',
+    categorySlug: 'electronics-gadgets',
     name: 'Sony WH-1000XM5 Wireless Headphones',
     slug: 'demo-sony-wh-1000xm5',
     brand: 'Sony',
@@ -86,7 +84,7 @@ const PRODUCT_DEFS = [
   {
     key: 'tv',
     sellerKey: 'seller1',
-    categorySlug: 'electronics',
+    categorySlug: 'electronics-gadgets',
     name: 'Samsung 55-inch 4K Smart TV',
     slug: 'demo-samsung-55-4k-tv',
     brand: 'Samsung',
@@ -102,7 +100,7 @@ const PRODUCT_DEFS = [
   {
     key: 'iphone',
     sellerKey: 'seller1',
-    categorySlug: 'smartphones',
+    categorySlug: 'electronics-gadgets',
     name: 'Apple iPhone 15 (128 GB)',
     slug: 'demo-apple-iphone-15',
     brand: 'Apple',
@@ -118,7 +116,7 @@ const PRODUCT_DEFS = [
   {
     key: 'laptop',
     sellerKey: 'seller1',
-    categorySlug: 'laptops',
+    categorySlug: 'electronics-gadgets',
     name: 'HP Pavilion 14 Laptop (16 GB RAM)',
     slug: 'demo-hp-pavilion-14',
     brand: 'HP',
@@ -134,39 +132,39 @@ const PRODUCT_DEFS = [
   {
     key: 'chair',
     sellerKey: 'seller2',
-    categorySlug: 'furniture',
-    name: 'Ergonomic Mesh Office Chair',
+    categorySlug: 'construction-material',
+    name: 'UltraTech PPC Cement (50 kg bag)',
     slug: 'demo-ergonomic-office-chair',
-    brand: 'Featherlite',
+    brand: 'UltraTech',
     description:
-      'Breathable mesh back, adjustable lumbar support, 3D armrests and a synchro-tilt mechanism. Assembly included.',
-    images: [img('chair-1'), img('chair-2')],
-    specifications: { Material: 'Mesh', MaxLoad: '120 kg', Warranty: '2 years' },
-    regularPrice: 12999,
-    stockQuantity: 100,
+      'PPC cement for residential construction, supplied in sealed 50 kg bags for bulk building projects.',
+    images: [img('cement-1'), img('cement-2')],
+    specifications: { Weight: '50 kg', Type: 'PPC', Packaging: 'Sealed bag' },
+    regularPrice: 420,
+    stockQuantity: 1000,
     city: 'Mumbai',
     status: 'ACTIVE',
   },
   {
     key: 'dining',
     sellerKey: 'seller2',
-    categorySlug: 'furniture',
-    name: 'Solid Sheesham 6-Seater Dining Table',
+    categorySlug: 'flat',
+    name: '2 BHK Flat in Mumbai',
     slug: 'demo-sheesham-dining-table',
-    brand: 'Urban Wood',
+    brand: 'Urban Homes',
     description:
-      'Solid sheesham wood dining table with a natural honey finish. Chairs sold separately.',
-    images: [img('dining-1'), img('dining-2')],
-    specifications: { Seats: '6', Material: 'Sheesham wood', Finish: 'Honey' },
-    regularPrice: 45999,
-    stockQuantity: 10,
+      'Ready-to-move two-bedroom flat in Mumbai with covered parking and society amenities.',
+    images: [img('flat-1'), img('flat-2')],
+    specifications: { Bedrooms: '2', Bathrooms: '2', Parking: 'Covered' },
+    regularPrice: 6500000,
+    stockQuantity: 1,
     city: 'Mumbai',
     status: 'ACTIVE',
   },
   {
     key: 'vacuum',
     sellerKey: 'seller1',
-    categorySlug: 'home-appliances',
+    categorySlug: 'electronics-gadgets',
     name: 'Dyson V12 Detect Slim Vacuum',
     slug: 'demo-dyson-v12',
     brand: 'Dyson',
@@ -182,7 +180,7 @@ const PRODUCT_DEFS = [
   {
     key: 'fridge',
     sellerKey: 'seller2',
-    categorySlug: 'home-appliances',
+    categorySlug: 'electronics-gadgets',
     name: 'Godrej 260 L Frost-Free Refrigerator',
     slug: 'demo-godrej-260l-fridge',
     brand: 'Godrej',
@@ -196,9 +194,54 @@ const PRODUCT_DEFS = [
     status: 'ACTIVE',
   },
   {
+    key: 'automobile',
+    sellerKey: 'seller1',
+    categorySlug: 'automobile',
+    name: 'Tata Nexon EV',
+    slug: 'demo-tata-nexon-ev',
+    brand: 'Tata Motors',
+    description: 'Electric compact SUV with a long-range battery and connected features.',
+    images: [img('nexon-ev-1'), img('nexon-ev-2')],
+    specifications: { Fuel: 'Electric', Body: 'SUV', Warranty: '8 years battery' },
+    regularPrice: 1499000,
+    stockQuantity: 4,
+    city: 'New Delhi',
+    status: 'ACTIVE',
+  },
+  {
+    key: 'machinery',
+    sellerKey: 'seller1',
+    categorySlug: 'machinery',
+    name: 'Mini Excavator',
+    slug: 'demo-mini-excavator',
+    brand: 'JCB',
+    description: 'Compact excavator for construction, landscaping and utility work.',
+    images: [img('mini-excavator-1'), img('mini-excavator-2')],
+    specifications: { OperatingWeight: '1.8 tonnes', Fuel: 'Diesel', Warranty: '1 year' },
+    regularPrice: 1250000,
+    stockQuantity: 2,
+    city: 'New Delhi',
+    status: 'ACTIVE',
+  },
+  {
+    key: 'property',
+    sellerKey: 'seller2',
+    categorySlug: 'property-buying',
+    name: 'Residential Plot in Pune',
+    slug: 'demo-residential-plot-pune',
+    brand: 'Urban Homes',
+    description: 'Residential plot in a developing Pune neighbourhood with clear title.',
+    images: [img('pune-plot-1'), img('pune-plot-2')],
+    specifications: { Type: 'Residential plot', Area: '1,200 sq ft', Title: 'Clear' },
+    regularPrice: 8500000,
+    stockQuantity: 1,
+    city: 'Pune',
+    status: 'ACTIVE',
+  },
+  {
     key: 'pendingProduct',
     sellerKey: 'seller1',
-    categorySlug: 'electronics',
+    categorySlug: 'electronics-gadgets',
     name: 'Demo Product Awaiting Approval',
     slug: 'demo-pending-product',
     brand: 'Demo',
@@ -239,20 +282,20 @@ const CAMPAIGN_DEFS = [
     key: 'chairs',
     sellerKey: 'seller2',
     productKey: 'chair',
-    title: 'Ergonomic chairs for your team',
+    title: 'Bulk cement for building projects',
     description:
-      'Buying office chairs together brings the price down. Ideal for startups and small teams in Mumbai.',
+      'Buy PPC cement in bulk for residential construction projects in Mumbai.',
     minimumBuyers: 3,
     maximumBuyers: 15,
     currentEligibleBuyers: 1,
     priceTiers: [
-      { buyers: 3, unitPrice: 10999 },
-      { buyers: 6, unitPrice: 9999 },
-      { buyers: 10, unitPrice: 8999 },
+      { buyers: 3, unitPrice: 399 },
+      { buyers: 6, unitPrice: 379 },
+      { buyers: 10, unitPrice: 349 },
     ],
     deadline: days(10),
     location: 'Mumbai',
-    termsAndConditions: 'Delivery within Mumbai. Assembly included.',
+    termsAndConditions: 'Delivery within Mumbai. Sealed 50 kg bags.',
     status: 'ACTIVE',
   },
   {
@@ -281,23 +324,23 @@ const CAMPAIGN_DEFS = [
     key: 'diningCompleted',
     sellerKey: 'seller2',
     productKey: 'dining',
-    title: 'Sheesham dining table group buy',
+    title: '2 BHK flat group buy in Mumbai',
     description:
-      'A completed campaign. Two buyers received their tables and one cancelled. Use it to test order history and reviews.',
+      'A completed demo campaign for a ready-to-move two-bedroom flat in Mumbai.',
     minimumBuyers: 3,
     maximumBuyers: 10,
     currentEligibleBuyers: 3,
     priceTiers: [
-      { buyers: 3, unitPrice: 39999 },
-      { buyers: 6, unitPrice: 37999 },
-      { buyers: 10, unitPrice: 34999 },
+      { buyers: 3, unitPrice: 6300000 },
+      { buyers: 6, unitPrice: 6100000 },
+      { buyers: 10, unitPrice: 5900000 },
     ],
     deadline: days(-5),
     location: 'Mumbai',
     termsAndConditions: 'Completed demo campaign.',
     status: 'COMPLETED',
     qualifiedAt: days(-12),
-    lockedUnitPrice: 39999,
+    lockedUnitPrice: 6300000,
   },
   {
     key: 'laptops',
@@ -424,21 +467,21 @@ const ORDER_DEFS = [
     key: 'dining-customer1',
     campaignKey: 'diningCompleted',
     userKey: 'customer1',
-    unitPrice: 39999,
+    unitPrice: 6300000,
     orderStatus: 'COMPLETED',
   },
   {
     key: 'dining-customer2',
     campaignKey: 'diningCompleted',
     userKey: 'customer2',
-    unitPrice: 39999,
+    unitPrice: 6300000,
     orderStatus: 'COMPLETED',
   },
   {
     key: 'dining-customer3',
     campaignKey: 'diningCompleted',
     userKey: 'customer3',
-    unitPrice: 39999,
+    unitPrice: 6300000,
     orderStatus: 'CANCELLED',
   },
 ];
@@ -447,21 +490,21 @@ const REQUEST_DEFS = [
   {
     key: 'officeChairs',
     userKey: 'customer1',
-    categorySlug: 'furniture',
-    productName: 'Ergonomic office chairs (bulk)',
-    brand: 'Any',
-    quantity: 10,
-    targetPrice: 9500,
+    categorySlug: 'construction-material',
+    productName: 'PPC cement bags for residential construction',
+    brand: 'UltraTech',
+    quantity: 100,
+    targetPrice: 399,
     location: 'New Delhi',
     deadline: days(12),
     description:
-      'We need 10 ergonomic chairs for a new office. Looking for a seller who can deliver and assemble in Delhi.',
+      'We need 100 sealed 50 kg bags of PPC cement for a residential project in Delhi.',
     participants: ['customer1', 'customer2'],
   },
   {
     key: 'hostelTvs',
     userKey: 'customer2',
-    categorySlug: 'electronics',
+    categorySlug: 'electronics-gadgets',
     productName: '55-inch 4K TVs for hostel',
     brand: 'Samsung or LG',
     quantity: 6,
@@ -475,15 +518,15 @@ const REQUEST_DEFS = [
   {
     key: 'fridges',
     userKey: 'customer3',
-    categorySlug: 'home-appliances',
-    productName: '260 L refrigerators',
-    brand: 'Godrej',
-    quantity: 8,
-    targetPrice: 25000,
+    categorySlug: 'machinery',
+    productName: 'Mini excavator for construction work',
+    brand: 'JCB',
+    quantity: 2,
+    targetPrice: 1200000,
     location: 'New Delhi',
     deadline: days(15),
     description:
-      'Eight frost-free refrigerators for staff housing. Delivery to two addresses in Delhi.',
+      'Looking for two compact excavators for construction work in Delhi.',
     participants: ['customer3'],
   },
 ];
@@ -492,21 +535,21 @@ const OFFER_DEFS = [
   {
     requestKey: 'officeChairs',
     sellerKey: 'seller2',
-    unitPrice: 8999,
-    minimumQuantity: 8,
-    maximumQuantity: 12,
+    unitPrice: 399,
+    minimumQuantity: 50,
+    maximumQuantity: 150,
     description:
-      'We can supply 10 ergonomic mesh chairs at ₹8,999 each, including delivery and assembly in Delhi.',
+      'We can supply sealed PPC cement bags for bulk residential construction orders.',
     expiresAt: days(11),
   },
   {
     requestKey: 'officeChairs',
     sellerKey: 'seller1',
-    unitPrice: 9499,
-    minimumQuantity: 10,
-    maximumQuantity: 15,
+    unitPrice: 389,
+    minimumQuantity: 50,
+    maximumQuantity: 150,
     description:
-      'Premium chairs with a 2-year warranty at ₹9,499 each. Delivery within 7 working days.',
+      'Bulk cement delivery is available in Delhi within 7 working days.',
     expiresAt: days(10),
   },
   {
@@ -522,9 +565,9 @@ const OFFER_DEFS = [
   {
     requestKey: 'fridges',
     sellerKey: 'seller2',
-    unitPrice: 24999,
-    minimumQuantity: 6,
-    maximumQuantity: 10,
+    unitPrice: 1200000,
+    minimumQuantity: 1,
+    maximumQuantity: 3,
     description:
       'Godrej 260 L frost-free refrigerators at ₹24,999 each, delivered to two Delhi addresses.',
     expiresAt: days(14),
@@ -705,7 +748,7 @@ async function run() {
     sellerIds[key] = saved._id;
   }
 
-  for (const [name, slug] of CATEGORY_DEFS) {
+  for (const [sortOrder, [name, slug]] of CATEGORY_DEFS.entries()) {
     await db.collection('categories').updateOne(
       { slug },
       {
@@ -713,6 +756,7 @@ async function run() {
           name,
           description: `${name} group buying deals`,
           isActive: true,
+          sortOrder,
           updatedAt: now,
         },
         $setOnInsert: { createdAt: now },
@@ -720,6 +764,10 @@ async function run() {
       { upsert: true },
     );
   }
+  await db.collection('categories').updateMany(
+    { slug: { $nin: CATEGORY_DEFS.map(([, slug]) => slug) } },
+    { $set: { isActive: false, updatedAt: now } },
+  );
   const categoryDocs = await db.collection('categories').find({}).toArray();
   const categoryIds = Object.fromEntries(
     categoryDocs.map((category) => [category.slug, category._id]),
@@ -751,7 +799,7 @@ async function run() {
   const campaignDocs = {};
   for (const campaign of CAMPAIGN_DEFS) {
     const { key, sellerKey, productKey, ...fields } = campaign;
-    const filter = { title: fields.title, sellerId: sellerIds[sellerKey] };
+    const filter = { productId: productIds[productKey], sellerId: sellerIds[sellerKey] };
     await db.collection('campaigns').updateOne(
       filter,
       {
@@ -811,7 +859,7 @@ async function run() {
       orderId: orderIds['dining-customer1'],
       rating: 5,
       comment:
-        'Table quality is excellent and the group price was much better than retail. Delivery was on time.',
+      'The flat was as described and the group purchase process was straightforward.',
       createdAt: days(-2),
       updatedAt: days(-2),
     },
@@ -821,7 +869,7 @@ async function run() {
       orderId: orderIds['dining-customer2'],
       rating: 4,
       comment:
-        'Solid build and easy assembly. One corner had a small scratch but the seller responded quickly.',
+      'The location and society amenities are excellent. The seller answered our questions promptly.',
       createdAt: days(-1),
       updatedAt: days(-1),
     },
@@ -982,7 +1030,7 @@ async function run() {
       userId: userIds.customer1,
       title: 'A seller responded to your group request',
       message:
-        'Urban Furniture Hub sent an offer for Ergonomic office chairs (bulk).',
+        'Urban Furniture Hub sent an offer for PPC cement bags for residential construction.',
       type: 'SELLER_OFFER',
       data: {
         groupRequestId: String(requestIds.officeChairs),
@@ -994,7 +1042,7 @@ async function run() {
     {
       userId: userIds.customer1,
       title: 'Your order is completed',
-      message: 'Your Sheesham dining table order is completed. You can leave a review.',
+      message: 'Your 2 BHK flat purchase is completed. You can leave a review.',
       type: 'ORDER_STATUS',
       data: { orderId: String(orderIds['dining-customer1']) },
       isRead: true,
@@ -1057,7 +1105,7 @@ async function run() {
     {
       userId: userIds.seller2,
       title: 'A customer joined your campaign',
-      message: 'A customer joined “Ergonomic chairs for your team”.',
+      message: 'A customer joined “Bulk cement for building projects”.',
       type: 'CAMPAIGN_MEMBER_JOINED',
       data: { campaignId: String(campaignIds.chairs) },
       isRead: true,
@@ -1067,7 +1115,7 @@ async function run() {
     {
       userId: userIds.seller2,
       title: 'Your campaign completed',
-      message: '“Sheesham dining table group buy” has completed.',
+      message: '“2 BHK flat group buy in Mumbai” has completed.',
       type: 'CAMPAIGN_COMPLETED',
       data: { campaignId: String(campaignIds.diningCompleted) },
       isRead: true,

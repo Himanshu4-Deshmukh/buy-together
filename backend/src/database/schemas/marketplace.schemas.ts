@@ -42,6 +42,7 @@ export class Category {
   @Prop({ required: true, unique: true, lowercase: true, index: true }) slug: string;
   @Prop() description?: string;
   @Prop() image?: string;
+  @Prop({ default: 0, index: true }) sortOrder: number;
   @Prop({ default: true, index: true }) isActive: boolean;
 }
 export const CategorySchema = SchemaFactory.createForClass(Category);
