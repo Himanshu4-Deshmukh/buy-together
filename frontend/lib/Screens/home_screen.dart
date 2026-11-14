@@ -40,6 +40,12 @@ class _HomeScreenState extends State<HomeScreen> {
         _categories = results[0]
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
+            .where((category) {
+              final name = category['name']?.toString().trim().toLowerCase();
+              final slug = category['slug']?.toString().trim().toLowerCase();
+              return !{'car', 'cars', 'flat', 'flats'}.contains(name) &&
+                  !{'car', 'cars', 'flat', 'flats'}.contains(slug);
+            })
             .toList();
         _campaigns = results[1]
             .whereType<Map>()
