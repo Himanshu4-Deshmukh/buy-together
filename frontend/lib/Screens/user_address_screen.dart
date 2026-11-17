@@ -22,15 +22,17 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
   Future<void> _load() async {
     try {
       final rows = await ApiClient.instance.list('/addresses');
-      if (mounted)
+      if (mounted) {
         setState(() => _items = rows
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList());
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Sign in to manage addresses.')));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -54,9 +56,10 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
       }
       await _load();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Could not update this address.')));
+      }
     }
   }
 
@@ -164,9 +167,10 @@ class _AddressFormState extends State<_AddressForm> {
       });
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Sign in and try again.')));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

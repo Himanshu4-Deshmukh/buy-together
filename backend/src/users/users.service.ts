@@ -1,11 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { CampaignMember, GroupRequest, Product, User, UserDocument } from '../database/schemas/marketplace.schemas';
+import { Booking, Product, Slot, SlotMember, User, UserDocument } from '../database/schemas/marketplace.schemas';
 
 @Injectable()
 export class UsersService {
-  constructor(@InjectModel(User.name) private users: Model<UserDocument>, @InjectModel(CampaignMember.name) private members: Model<CampaignMember>, @InjectModel(GroupRequest.name) private requests: Model<GroupRequest>, @InjectModel(Product.name) private products: Model<Product>) {}
+  constructor(@InjectModel(User.name) private users: Model<UserDocument>, @InjectModel(SlotMember.name) private members: Model<SlotMember>, @InjectModel(Slot.name) private slots: Model<Slot>, @InjectModel(Booking.name) private bookings: Model<Booking>, @InjectModel(Product.name) private products: Model<Product>) {}
   async getProfile(userId: string) {
     const user = await this.users.findById(userId).select('fullName email phone profileImage roles status createdAt updatedAt').lean();
     if (!user) throw new NotFoundException('User not found');
@@ -16,10 +16,10 @@ export class UsersService {
     if (!user) throw new NotFoundException('User not found');
     return user;
   }
-  async getGroups(userId: string) {
-    const memberships = await this.members.find({ userId }).sort({ joinedAt: -1 }).populate({ path: 'campaignId', populate: [{ path: 'productId', select: 'name images regularPrice' }, { path: 'sellerId', select: 'businessName city' }] }).lean();
-    const requests = await this.requests.find({ participants: userId }).sort({ createdAt: -1 }).populate('categoryId', 'name slug').lean();
-    return { campaigns: memberships, requests };
+  async getSlots(userId: string) {
+    const memberships = await this.members.find({ userId }).sort({ joinedAt: -1 }).populate({ path: 'slotId', populate: [{ path: 'categoryId', select: 'name slug' }] }).lean();
+    const bookings = await this.bookings.find({ userId }).sort({ createdAt: -1 }).populate('categoryId', 'name slug').lean();
+    return { slots: memberships, bookings };
   }
   async getWishlist(userId: string) {
     const user = await this.users.findById(userId).select('wishlist').populate({ path: 'wishlist', match: { status: 'ACTIVE' }, select: 'name brand images regularPrice city sellerId', populate: { path: 'sellerId', select: 'businessName city' } }).lean();

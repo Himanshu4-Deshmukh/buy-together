@@ -3,15 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../app_colors.dart';
 
 Widget customTextButton(
-  context, {
+  BuildContext context, {
   String? title = "Continue",
-  required Function callback,
+  required VoidCallback callback,
   EdgeInsets? padding,
   Color? color,
   EdgeInsets? margin,
 }) =>
     ElevatedButton(
-      onPressed: () => callback(),
+      onPressed: callback,
       style: TextButton.styleFrom(
         backgroundColor: color ?? AppColors.redAccentColor,
         foregroundColor: Colors.white,

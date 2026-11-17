@@ -1,5 +1,5 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
-import { IsArray, IsBoolean, IsMongoId, IsNumber, IsObject, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import { IsArray, IsBoolean, IsMongoId, IsNumber, IsObject, IsOptional, IsString, Max, Min, MinLength } from 'class-validator';
 import { Type } from 'class-transformer';
 export class CreateProductDto {
   @ApiProperty() @IsMongoId() categoryId: string;
@@ -9,6 +9,7 @@ export class CreateProductDto {
   @ApiProperty({ type: [String], required: false }) @IsOptional() @IsArray() @IsString({ each: true }) images?: string[];
   @ApiProperty({ type: Object, required: false }) @IsOptional() @IsObject() specifications?: Record<string, unknown>;
   @ApiProperty({ minimum: 0 }) @Type(() => Number) @IsNumber() @Min(0) regularPrice: number;
+  @ApiProperty({ minimum: 0.01, maximum: 100, required: false }) @IsOptional() @Type(() => Number) @IsNumber() @Min(0.01) @Max(100) maxDiscountPercent?: number;
   @ApiProperty({ minimum: 0, required: false }) @IsOptional() @Type(() => Number) @IsNumber() @Min(0) stockQuantity?: number;
   @ApiProperty() @IsString() city: string;
 }

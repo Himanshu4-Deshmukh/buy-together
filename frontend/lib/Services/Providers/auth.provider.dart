@@ -10,6 +10,13 @@ class AuthProvider extends ChangeNotifier {
 
   String? get authToken => _authToken;
 
+  Future<void> setTokens(String accessToken, String refreshToken) async {
+    _authToken = accessToken;
+    await _secureStorage.write(key: 'accessToken', value: accessToken);
+    await _secureStorage.write(key: 'refreshToken', value: refreshToken);
+    notifyListeners();
+  }
+
   Future<void> logout() async {
     try {
       if (_authToken != null) await ApiClient.instance.post('/auth/logout');

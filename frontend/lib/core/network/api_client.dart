@@ -9,6 +9,9 @@ const apiBaseUrl = String.fromEnvironment(
 );
 
 class ApiClient {
+  Future<Map<String, String>>? _refreshFuture;
+  String? _refreshSourceToken;
+
   ApiClient._() {
     dio = Dio(BaseOptions(
       baseUrl: apiBaseUrl,
@@ -24,6 +27,10 @@ class ApiClient {
       },
       onError: (error, handler) async {
         final request = error.requestOptions;
+        if (request.path.contains('/auth/')) {
+          handler.next(error);
+          return;
+        }
         if (error.response?.statusCode != 401 ||
             request.extra['refreshAttempted'] == true) {
           handler.next(error);
@@ -34,20 +41,26 @@ class ApiClient {
           handler.next(error);
           return;
         }
+        late final Map<String, String> tokens;
+        if (_refreshFuture == null || _refreshSourceToken != refreshToken) {
+          _refreshSourceToken = refreshToken;
+          _refreshFuture = _rotateTokens(refreshToken);
+        }
+        final sharedRefresh = _refreshFuture!;
         try {
-          final refreshDio = Dio(BaseOptions(baseUrl: apiBaseUrl));
-          final response = await refreshDio.post('/api/v1/auth/refresh',
-              data: {'refreshToken': refreshToken});
-          final access = response.data['accessToken'] as String;
-          final rotated = response.data['refreshToken'] as String;
-          await _storage.write(key: 'accessToken', value: access);
-          await _storage.write(key: 'refreshToken', value: rotated);
+          tokens = await sharedRefresh;
+        } catch (_) {
+          await _storage.delete(key: 'accessToken');
+          await _storage.delete(key: 'refreshToken');
+          handler.next(error);
+          return;
+        }
+        try {
+          final access = tokens['accessToken']!;
           request.headers['Authorization'] = 'Bearer $access';
           request.extra['refreshAttempted'] = true;
           handler.resolve(await dio.fetch(request));
         } catch (_) {
-          await _storage.delete(key: 'accessToken');
-          await _storage.delete(key: 'refreshToken');
           handler.next(error);
         }
       },
@@ -57,6 +70,17 @@ class ApiClient {
   static final ApiClient instance = ApiClient._();
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
   late final Dio dio;
+
+  Future<Map<String, String>> _rotateTokens(String refreshToken) async {
+    final refreshDio = Dio(BaseOptions(baseUrl: apiBaseUrl));
+    final response = await refreshDio.post('/api/v1/auth/refresh',
+        data: {'refreshToken': refreshToken});
+    final access = response.data['accessToken'] as String;
+    final rotated = response.data['refreshToken'] as String;
+    await _storage.write(key: 'accessToken', value: access);
+    await _storage.write(key: 'refreshToken', value: rotated);
+    return {'accessToken': access, 'refreshToken': rotated};
+  }
 
   String _path(String path) =>
       '/api/v1/${path.replaceFirst(RegExp(r'^/+'), '')}';

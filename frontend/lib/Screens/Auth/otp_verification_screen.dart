@@ -26,8 +26,8 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
     _startTimer();
   }
 
-  Future _verifyOTP(context, value) async {
-    return Navigator.of(context).pushNamedAndRemoveUntil(
+  Future<void> _verifyOTP(BuildContext context, String value) async {
+    await Navigator.of(context).pushNamedAndRemoveUntil(
       '/home',
       (route) => false,
     );
@@ -108,7 +108,7 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
                 maxLength: 6,
                 textEditingController: _otpController,
                 onFieldSubmitted: (value) {
-                  _verifyOTP(context, value);
+                  _verifyOTP(context, value ?? '');
                   return null;
                 },
               ),
