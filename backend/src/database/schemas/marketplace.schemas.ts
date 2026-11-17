@@ -3,7 +3,6 @@ import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 
 export type UserDocument = HydratedDocument<User>;
 export enum Role { CUSTOMER = 'CUSTOMER', SELLER = 'SELLER', ADMIN = 'ADMIN', SUPER_ADMIN = 'SUPER_ADMIN' }
-export enum CampaignStatus { DRAFT = 'DRAFT', PENDING_APPROVAL = 'PENDING_APPROVAL', ACTIVE = 'ACTIVE', QUALIFIED = 'QUALIFIED', CHECKOUT = 'CHECKOUT', COMPLETED = 'COMPLETED', EXPIRED = 'EXPIRED', CANCELLED = 'CANCELLED' }
 
 @Schema({ timestamps: true, collection: 'users' })
 export class User {
@@ -58,6 +57,7 @@ export class Product {
   @Prop({ type: [String], default: [] }) images: string[];
   @Prop({ type: MongooseSchema.Types.Mixed, default: {} }) specifications: Record<string, unknown>;
   @Prop({ required: true, min: 0 }) regularPrice: number;
+  @Prop({ min: 0.01, max: 100 }) maxDiscountPercent?: number;
   @Prop({ default: 0, min: 0 }) stockQuantity: number;
   @Prop({ required: true, index: true }) city: string;
   @Prop({ enum: ['PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'INACTIVE'], default: 'PENDING_APPROVAL', index: true }) status: string;
@@ -66,92 +66,57 @@ export const ProductSchema = SchemaFactory.createForClass(Product);
 ProductSchema.index({ categoryId: 1, status: 1, regularPrice: 1 });
 ProductSchema.index({ sellerId: 1, status: 1 });
 
-@Schema({ _id: false })
-export class PriceTier {
-  @Prop({ required: true, min: 1 }) buyers: number;
-  @Prop({ required: true, min: 0 }) unitPrice: number;
-}
-export const PriceTierSchema = SchemaFactory.createForClass(PriceTier);
+export enum SlotStatus { OPEN = 'OPEN', CLOSED = 'CLOSED', CANCELLED = 'CANCELLED' }
 
-@Schema({ timestamps: true, collection: 'campaigns' })
-export class Campaign {
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: SellerProfile.name, required: true, index: true }) sellerId: Types.ObjectId;
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Product.name, required: true, index: true }) productId: Types.ObjectId;
-  @Prop({ required: true, trim: true }) title: string;
-  @Prop({ required: true }) description: string;
-  @Prop({ required: true, min: 1 }) minimumBuyers: number;
-  @Prop({ required: true, min: 1 }) maximumBuyers: number;
-  @Prop({ default: 0, min: 0 }) currentEligibleBuyers: number;
-  @Prop({ type: [PriceTierSchema], required: true }) priceTiers: PriceTier[];
+@Schema({ timestamps: true, collection: 'slots' })
+export class Slot {
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true, index: true }) creatorId: Types.ObjectId;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Category.name, required: true, index: true }) categoryId: Types.ObjectId;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Product.name, index: true }) productId?: Types.ObjectId;
+  @Prop({ required: true, trim: true, maxlength: 150 }) productName: string;
+  @Prop({ required: true, trim: true, maxlength: 2000 }) description: string;
+  @Prop({ trim: true, maxlength: 150 }) brandModel?: string;
+  @Prop({ required: true, min: 1 }) quantityPerUser: number;
+  @Prop({ default: 1, min: 1 }) minParticipants: number;
+  @Prop({ required: true, trim: true, index: true }) city: string;
   @Prop({ required: true, index: true }) deadline: Date;
-  @Prop({ required: true }) location: string;
-  @Prop() termsAndConditions?: string;
-  @Prop({ enum: CampaignStatus, default: CampaignStatus.DRAFT, index: true }) status: CampaignStatus;
-  @Prop() qualifiedAt?: Date;
-  @Prop() lockedUnitPrice?: number;
+  @Prop({ default: 1, min: 0 }) participantCount: number;
+  @Prop({ enum: SlotStatus, default: SlotStatus.OPEN, index: true }) status: SlotStatus;
+  @Prop({ min: 0 }) lockedDiscountPercent?: number;
+  @Prop() bookingsCreatedAt?: Date;
+  @Prop() closedAt?: Date;
+  @Prop() cancelledAt?: Date;
+  @Prop({ trim: true, maxlength: 500 }) cancelReason?: string;
+  @Prop() cancellationNotifiedAt?: Date;
 }
-export const CampaignSchema = SchemaFactory.createForClass(Campaign);
-CampaignSchema.index({ status: 1, deadline: 1 });
-CampaignSchema.index({ productId: 1, status: 1 });
+export const SlotSchema = SchemaFactory.createForClass(Slot);
+SlotSchema.index({ status: 1, deadline: 1 });
+SlotSchema.index({ categoryId: 1, city: 1, status: 1, deadline: 1 });
 
-@Schema({ timestamps: true, collection: 'campaign_members' })
-export class CampaignMember {
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Campaign.name, required: true }) campaignId: Types.ObjectId;
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true }) userId: Types.ObjectId;
-  @Prop({ default: 1, min: 1 }) quantity: number;
-  @Prop({ enum: ['ELIGIBLE', 'CANCELLED', 'ORDERED'], default: 'ELIGIBLE', index: true }) membershipStatus: string;
+@Schema({ timestamps: true, collection: 'slot_members' })
+export class SlotMember {
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Slot.name, required: true, index: true }) slotId: Types.ObjectId;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true, index: true }) userId: Types.ObjectId;
+  @Prop({ required: true, min: 1 }) quantityPerUser: number;
   @Prop({ default: Date.now }) joinedAt: Date;
 }
-export const CampaignMemberSchema = SchemaFactory.createForClass(CampaignMember);
-CampaignMemberSchema.index({ campaignId: 1, userId: 1 }, { unique: true });
-CampaignMemberSchema.index({ campaignId: 1, membershipStatus: 1 });
+export const SlotMemberSchema = SchemaFactory.createForClass(SlotMember);
+SlotMemberSchema.index({ slotId: 1, userId: 1 }, { unique: true });
 
-@Schema({ timestamps: true, collection: 'group_requests' })
-export class GroupRequest {
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true, index: true }) createdBy: Types.ObjectId;
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Category.name, required: true, index: true }) categoryId: Types.ObjectId;
-  @Prop({ required: true }) productName: string;
-  @Prop() brand?: string;
-  @Prop({ required: true, min: 1 }) quantity: number;
-  @Prop({ required: true, min: 0 }) targetPrice: number;
-  @Prop({ required: true, index: true }) location: string;
-  @Prop({ required: true, index: true }) deadline: Date;
-  @Prop({ maxlength: 2000 }) description?: string;
-  @Prop({ enum: ['OPEN', 'FULFILLED', 'EXPIRED', 'CANCELLED'], default: 'OPEN', index: true }) status: string;
-  @Prop({ default: 1, min: 1 }) participantCount: number;
-  @Prop({ type: [MongooseSchema.Types.ObjectId], ref: User.name, default: [] }) participants: Types.ObjectId[];
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'SellerOffer' }) acceptedOfferId?: Types.ObjectId;
-}
-export const GroupRequestSchema = SchemaFactory.createForClass(GroupRequest);
-GroupRequestSchema.index({ categoryId: 1, status: 1, deadline: 1 });
-
-@Schema({ timestamps: true, collection: 'seller_offers' })
-export class SellerOffer {
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: GroupRequest.name, required: true, index: true }) groupRequestId: Types.ObjectId;
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: SellerProfile.name, required: true, index: true }) sellerId: Types.ObjectId;
-  @Prop({ required: true, min: 0 }) unitPrice: number;
-  @Prop({ required: true, min: 1 }) minimumQuantity: number;
-  @Prop({ required: true, min: 1 }) maximumQuantity: number;
-  @Prop({ required: true }) description: string;
-  @Prop({ required: true, index: true }) expiresAt: Date;
-  @Prop({ enum: ['PENDING', 'ACCEPTED', 'REJECTED', 'EXPIRED'], default: 'PENDING' }) status: string;
-}
-export const SellerOfferSchema = SchemaFactory.createForClass(SellerOffer);
-SellerOfferSchema.index({ groupRequestId: 1, sellerId: 1 }, { unique: true });
-
-@Schema({ timestamps: true, collection: 'orders' })
-export class Order {
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Campaign.name, required: true, index: true }) campaignId: Types.ObjectId;
+@Schema({ timestamps: true, collection: 'bookings' })
+export class Booking {
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Slot.name, required: true, index: true }) slotId: Types.ObjectId;
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true, index: true }) userId: Types.ObjectId;
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: SellerProfile.name, required: true, index: true }) sellerId: Types.ObjectId;
-  @Prop({ required: true, min: 1 }) quantity: number;
-  @Prop({ required: true, min: 0 }) unitPrice: number;
-  @Prop({ required: true, min: 0 }) totalAmount: number;
-  @Prop({ enum: ['PENDING_CONFIRMATION', 'CONFIRMED', 'PROCESSING', 'COMPLETED', 'CANCELLED'], default: 'PENDING_CONFIRMATION', index: true }) orderStatus: string;
-  @Prop({ enum: ['NOT_REQUIRED', 'PENDING', 'PAID', 'REFUNDED', 'FAILED'], default: 'NOT_REQUIRED' }) paymentStatus: string;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Category.name, required: true }) categoryId: Types.ObjectId;
+  @Prop({ required: true }) productName: string;
+  @Prop({ required: true, min: 1 }) quantityPerUser: number;
+  @Prop({ required: true, min: 0, max: 100 }) lockedDiscountPercent: number;
+  @Prop({ min: 0 }) productUnitPrice?: number;
+  @Prop({ min: 0 }) finalPrice?: number;
+  @Prop({ required: true }) slotDeadline: Date;
 }
-export const OrderSchema = SchemaFactory.createForClass(Order);
-OrderSchema.index({ campaignId: 1, userId: 1 }, { unique: true });
+export const BookingSchema = SchemaFactory.createForClass(Booking);
+BookingSchema.index({ slotId: 1, userId: 1 }, { unique: true });
 
 @Schema({ timestamps: true, collection: 'notifications' })
 export class Notification {
@@ -160,6 +125,7 @@ export class Notification {
   @Prop({ required: true }) message: string;
   @Prop({ required: true, index: true }) type: string;
   @Prop({ type: MongooseSchema.Types.Mixed }) data?: Record<string, unknown>;
+  @Prop({ unique: true, sparse: true, index: true }) dedupeKey?: string;
   @Prop({ default: false, index: true }) isRead: boolean;
 }
 export const NotificationSchema = SchemaFactory.createForClass(Notification);
@@ -180,22 +146,10 @@ export class Address {
 export const AddressSchema = SchemaFactory.createForClass(Address);
 AddressSchema.index({ userId: 1, isDefault: 1 }, { unique: true, partialFilterExpression: { isDefault: true } });
 
-@Schema({ timestamps: true, collection: 'reviews' })
-export class Review {
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Product.name, required: true, index: true }) productId: Types.ObjectId;
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true, index: true }) userId: Types.ObjectId;
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Order.name, required: true }) orderId: Types.ObjectId;
-  @Prop({ required: true, min: 1, max: 5 }) rating: number;
-  @Prop({ maxlength: 2000 }) comment?: string;
-}
-export const ReviewSchema = SchemaFactory.createForClass(Review);
-ReviewSchema.index({ orderId: 1, userId: 1 }, { unique: true });
-
 export const MARKETPLACE_SCHEMAS = [
   { name: User.name, schema: UserSchema }, { name: SellerProfile.name, schema: SellerProfileSchema },
   { name: Category.name, schema: CategorySchema }, { name: Product.name, schema: ProductSchema },
-  { name: Campaign.name, schema: CampaignSchema }, { name: CampaignMember.name, schema: CampaignMemberSchema },
-  { name: GroupRequest.name, schema: GroupRequestSchema }, { name: SellerOffer.name, schema: SellerOfferSchema },
-  { name: Order.name, schema: OrderSchema }, { name: Notification.name, schema: NotificationSchema },
-  { name: Address.name, schema: AddressSchema }, { name: Review.name, schema: ReviewSchema },
+  { name: Slot.name, schema: SlotSchema }, { name: SlotMember.name, schema: SlotMemberSchema },
+  { name: Booking.name, schema: BookingSchema },
+  { name: Notification.name, schema: NotificationSchema }, { name: Address.name, schema: AddressSchema },
 ];

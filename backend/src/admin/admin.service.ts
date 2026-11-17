@@ -1,17 +1,17 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { Campaign, Order, Product, SellerProfile, User } from '../database/schemas/marketplace.schemas';
+import { Booking, Product, SellerProfile, Slot, User } from '../database/schemas/marketplace.schemas';
 @Injectable()
 export class AdminService {
-  constructor(@InjectModel(User.name) private users: Model<User>, @InjectModel(SellerProfile.name) private sellers: Model<SellerProfile>, @InjectModel(Campaign.name) private campaigns: Model<Campaign>, @InjectModel(Product.name) private products: Model<Product>, @InjectModel(Order.name) private orders: Model<Order>) {}
+  constructor(@InjectModel(User.name) private users: Model<User>, @InjectModel(SellerProfile.name) private sellers: Model<SellerProfile>, @InjectModel(Slot.name) private slots: Model<Slot>, @InjectModel(Product.name) private products: Model<Product>, @InjectModel(Booking.name) private bookings: Model<Booking>) {}
   async dashboard() {
-    const [users, sellers, pendingSellers, products, pendingProducts, campaigns, activeCampaigns, orders] = await Promise.all([
+    const [users, sellers, pendingSellers, products, pendingProducts, slots, openSlots, bookings] = await Promise.all([
       this.users.countDocuments(), this.sellers.countDocuments(), this.sellers.countDocuments({ verificationStatus: 'PENDING' }),
-      this.products.countDocuments(), this.products.countDocuments({ status: 'PENDING_APPROVAL' }), this.campaigns.countDocuments(),
-      this.campaigns.countDocuments({ status: 'ACTIVE' }), this.orders.countDocuments(),
+      this.products.countDocuments(), this.products.countDocuments({ status: 'PENDING_APPROVAL' }), this.slots.countDocuments(),
+      this.slots.countDocuments({ status: 'OPEN' }), this.bookings.countDocuments(),
     ]);
-    return { users, sellers, pendingSellers, products, pendingProducts, campaigns, activeCampaigns, orders };
+    return { users, sellers, pendingSellers, products, pendingProducts, slots, openSlots, bookings };
   }
   async listUsers(page = 1, limit = 20) {
     const { skip, size } = this.pagination(page, limit); const filter = {};
@@ -32,14 +32,14 @@ export class AdminService {
     const [items, total] = await Promise.all([this.sellers.find(filter).populate('userId', 'fullName email').sort({ createdAt: -1 }).skip(skip).limit(size).lean(), this.sellers.countDocuments(filter)]);
     return { items, pagination: { page: Math.floor(skip / size) + 1, limit: size, total, pages: Math.ceil(total / size) } };
   }
-  async listCampaigns(page = 1, limit = 20, status?: string) {
+  async listSlots(page = 1, limit = 20, status?: string) {
     const { skip, size } = this.pagination(page, limit); const filter = status ? { status } : {};
-    const [items, total] = await Promise.all([this.campaigns.find(filter).populate('productId', 'name regularPrice').populate('sellerId', 'businessName city').sort({ createdAt: -1 }).skip(skip).limit(size).lean(), this.campaigns.countDocuments(filter)]);
+    const [items, total] = await Promise.all([this.slots.find(filter).populate('categoryId', 'name').populate('creatorId', 'fullName email').sort({ createdAt: -1 }).skip(skip).limit(size).lean(), this.slots.countDocuments(filter)]);
     return { items, pagination: { page: Math.floor(skip / size) + 1, limit: size, total, pages: Math.ceil(total / size) } };
   }
-  async listOrders(page = 1, limit = 20) {
+  async listBookings(page = 1, limit = 20) {
     const { skip, size } = this.pagination(page, limit); const filter = {};
-    const [items, total] = await Promise.all([this.orders.find(filter).populate('userId', 'fullName email').populate('sellerId', 'businessName').sort({ createdAt: -1 }).skip(skip).limit(size).lean(), this.orders.countDocuments(filter)]);
+    const [items, total] = await Promise.all([this.bookings.find(filter).populate('userId', 'fullName email').populate('categoryId', 'name').sort({ createdAt: -1 }).skip(skip).limit(size).lean(), this.bookings.countDocuments(filter)]);
     return { items, pagination: { page: Math.floor(skip / size) + 1, limit: size, total, pages: Math.ceil(total / size) } };
   }
   async listProducts(page = 1, limit = 20, status = 'PENDING_APPROVAL') {

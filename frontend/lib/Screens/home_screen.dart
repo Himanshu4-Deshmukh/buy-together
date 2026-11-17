@@ -14,11 +14,19 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedTab = 0;
   String _city = 'New Delhi';
   List<Map<String, dynamic>> _categories = [];
-  List<Map<String, dynamic>> _campaigns = [];
-  List<Map<String, dynamic>> _showrooms = [];
-  List<Map<String, dynamic>> _requests = [];
+  List<Map<String, dynamic>> _slots = [];
   bool _loading = true;
   String? _loadError;
+
+  List<Map<String, dynamic>> get _displayCategories =>
+      _categories.where((category) {
+        final slug = category['slug']?.toString().trim().toLowerCase();
+        final name = category['name']?.toString().trim().toLowerCase();
+        return slug != 'cars' &&
+            name != 'cars' &&
+            slug != 'flat' &&
+            name != 'flat';
+      }).toList();
 
   @override
   void initState() {
@@ -30,32 +38,15 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final results = await Future.wait([
         ApiClient.instance.list('/categories'),
-        ApiClient.instance.list('/campaigns', query: {'location': _city}),
-        ApiClient.instance.list('/products/showrooms', query: {'city': _city}),
-        ApiClient.instance
-            .list('/group-requests', query: {'location': _city, 'limit': 10}),
+        ApiClient.instance.list('/slots', query: {'city': _city}),
       ]);
       if (!mounted) return;
       setState(() {
         _categories = results[0]
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
-            .where((category) {
-              final name = category['name']?.toString().trim().toLowerCase();
-              final slug = category['slug']?.toString().trim().toLowerCase();
-              return !{'car', 'cars', 'flat', 'flats'}.contains(name) &&
-                  !{'car', 'cars', 'flat', 'flats'}.contains(slug);
-            })
             .toList();
-        _campaigns = results[1]
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-        _showrooms = results[2]
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-        _requests = results[3]
+        _slots = results[1]
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
@@ -117,7 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: _sectionHeader('Shop by category', 'See all')),
             SliverToBoxAdapter(child: _categoryList()),
             SliverToBoxAdapter(
-                child: _sectionHeader('Group deals near you', 'View all')),
+                child: _sectionHeader('Group bookings near you', 'View all')),
             if (_loading)
               const SliverToBoxAdapter(
                   child: Padding(
@@ -126,19 +117,17 @@ class _HomeScreenState extends State<HomeScreen> {
             else if (_loadError != null)
               SliverToBoxAdapter(
                   child: _stateMessage(_loadError!, onRetry: _loadMarketplace))
-            else if (_campaigns.isEmpty)
+            else if (_slots.isEmpty)
               SliverToBoxAdapter(
                   child: _stateMessage(
-                      'No live group deals yet. Check back soon.'))
+                      'No open slots in $_city yet. Create one and invite others.'))
             else
               SliverList.builder(
-                itemCount: _campaigns.length,
-                itemBuilder: (context, index) => _dealCard(_campaigns[index]),
+                itemCount: _slots.length,
+                itemBuilder: (context, index) => _dealCard(_slots[index]),
               ),
-            SliverToBoxAdapter(child: _sectionHeader('Nearby showrooms', '')),
-            SliverToBoxAdapter(child: _showroomList()),
             SliverToBoxAdapter(
-                child: _sectionHeader('Recently created groups', '')),
+                child: _sectionHeader('Recently created slots', '')),
             SliverToBoxAdapter(child: _recentGroups()),
             SliverToBoxAdapter(child: _requestBanner()),
             const SliverToBoxAdapter(child: SizedBox(height: 105)),
@@ -195,10 +184,14 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
         child: TextField(
           textInputAction: TextInputAction.search,
-          onSubmitted: (value) => Navigator.pushNamed(context, '/products',
-              arguments: {'categoryName': '', 'search': value}),
+          onSubmitted: (value) => Navigator.pushNamed(context, '/slots',
+              arguments: {
+                'categoryId': '',
+                'name': 'Search slots',
+                'search': value
+              }),
           decoration: InputDecoration(
-            hintText: 'Search products, brands, or deals',
+            hintText: 'Search open slots by product or brand',
             hintStyle: const TextStyle(fontSize: 14, color: Color(0xff8B938D)),
             prefixIcon: const Icon(Icons.search_rounded,
                 color: AppColors.primaryGreenColor),
@@ -249,11 +242,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontWeight: FontWeight.w800,
                         height: 1.04)),
                 const SizedBox(height: 7),
-                const Text('Join a group deal and save together.',
+                const Text('Join a slot and unlock a better discount.',
                     style: TextStyle(color: Color(0xffD5E8DC), fontSize: 12)),
                 const SizedBox(height: 13),
                 FilledButton(
-                    onPressed: () => Navigator.pushNamed(context, '/products'),
+                    onPressed: () => Navigator.pushNamed(context, '/slots',
+                        arguments: {'categoryId': '', 'name': 'All slots'}),
                     style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xffD9F36A),
                         foregroundColor: const Color(0xff123C2A),
@@ -261,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             horizontal: 14, vertical: 9),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                    child: const Text('Explore deals',
+                    child: const Text('Explore slots',
                         style: TextStyle(
                             fontSize: 12, fontWeight: FontWeight.bold)))
               ])),
@@ -292,172 +286,111 @@ class _HomeScreenState extends State<HomeScreen> {
         ]),
       );
 
-  Widget _categoryList() => SizedBox(
-        height: 91,
-        child: ListView.separated(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-          scrollDirection: Axis.horizontal,
-          itemCount: _categories.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 13),
-          itemBuilder: (context, index) {
-            final item = _categories[index];
-            final name = item['name']?.toString() ?? 'Category';
-            return GestureDetector(
-                onTap: () =>
-                    Navigator.pushNamed(context, '/products', arguments: name),
-                child: SizedBox(
-                    width: 65,
-                    child: Column(children: [
-                      Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(17)),
-                          child: Icon(
-                              _categoryIcon(item['slug']?.toString() ?? ''),
-                              color: AppColors.primaryGreenColor, size: 27)),
-                      const SizedBox(height: 4),
-                      Text(name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 11, fontWeight: FontWeight.w600))
-                    ])));
-          },
-        ),
-      );
-
-  Widget _showroomList() {
-    if (_showrooms.isEmpty) {
-      return const Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 18),
-          child: Text('No verified showrooms in this city yet.',
-              style: TextStyle(color: Color(0xff68736B))));
-    }
+  Widget _categoryList() {
+    final shopCategories = _displayCategories;
     return SizedBox(
-      height: 124,
+      height: 104,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
         scrollDirection: Axis.horizontal,
-        itemCount: _showrooms.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemCount: shopCategories.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 13),
         itemBuilder: (context, index) {
-          final seller = _showrooms[index];
-          return Container(
-            width: 240,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(16)),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(seller['businessName']?.toString() ?? 'Showroom',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 5),
-                  Text(
-                      '${seller['businessType'] ?? 'Verified seller'} · ${seller['city'] ?? _city}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Color(0xff68736B))),
-                  const SizedBox(height: 7),
-                  Text('${seller['activeProductCount'] ?? 0} active products',
-                      style: const TextStyle(
-                          color: AppColors.primaryGreenColor,
-                          fontWeight: FontWeight.w600)),
-                ]),
-          );
+          final item = shopCategories[index];
+          final name = item['name']?.toString() ?? 'Category';
+          return GestureDetector(
+              onTap: () => Navigator.pushNamed(context, '/slots',
+                  arguments: {'_id': item['_id'], 'name': name}),
+              child: SizedBox(
+                  width: 116,
+                  child: Column(children: [
+                    Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(17)),
+                        child: Icon(
+                            _categoryIcon(item['slug']?.toString() ?? ''),
+                            color: AppColors.primaryGreenColor,
+                            size: 27)),
+                    const SizedBox(height: 4),
+                    Text(name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w600))
+                  ])));
         },
       ),
     );
   }
 
   Widget _recentGroups() {
-    if (_requests.isEmpty) {
+    if (_slots.isEmpty) {
       return const Padding(
           padding: EdgeInsets.fromLTRB(20, 0, 20, 18),
-          child: Text('No open group requests in this city yet.',
+          child: Text('No recent open slots in this city yet.',
               style: TextStyle(color: Color(0xff68736B))));
     }
     return Column(
-      children: _requests.take(4).map((request) {
-        final category = request['categoryId'] is Map
-            ? (request['categoryId'] as Map)['name']
-            : null;
+      children: _slots.take(4).map((slot) {
+        final category = slot['categoryId'] is Map
+            ? (slot['categoryId'] as Map)['name']
+            : 'Group booking';
         return Card(
           margin: const EdgeInsets.fromLTRB(18, 0, 18, 8),
           color: Colors.white,
           child: ListTile(
-            leading: const Icon(Icons.groups_outlined,
+            leading: const Icon(Icons.event_available_outlined,
                 color: AppColors.primaryGreenColor),
-            title: Text(request['productName']?.toString() ?? 'Group request'),
+            title: Text(slot['productName']?.toString() ?? 'Group slot'),
             subtitle: Text(
-                '${category ?? 'Group buy'} · ${request['participantCount'] ?? 1} people · ${request['location'] ?? _city}'),
+                '$category · ${slot['participantCount'] ?? 1} people · ${slot['city'] ?? _city} · ${((slot['currentDiscountPercent'] as num?)?.toDouble() ?? 1.0).toStringAsFixed(2)}% off'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.pushNamed(context, '/groups'),
+            onTap: () => Navigator.pushNamed(context, '/slots/detail',
+                arguments: slot['_id']),
           ),
         );
       }).toList(),
     );
   }
 
-  Widget _dealCard(Map<String, dynamic> campaign) {
-    final product = campaign['productId'] is Map
-        ? Map<String, dynamic>.from(campaign['productId'] as Map)
-        : <String, dynamic>{};
-    final seller = campaign['sellerId'] is Map
-        ? Map<String, dynamic>.from(campaign['sellerId'] as Map)
-        : <String, dynamic>{};
-    final joined = (campaign['currentEligibleBuyers'] as num?)?.toInt() ?? 0;
-    final goal = (campaign['minimumBuyers'] as num?)?.toInt() ?? 1;
-    final regularPrice = (product['regularPrice'] as num?)?.toDouble();
-    final currentPrice = (campaign['currentUnitPrice'] as num?)?.toDouble();
-    final savings = regularPrice != null && currentPrice != null
-        ? (regularPrice - currentPrice).round()
-        : null;
-    final deadline = DateTime.tryParse(campaign['deadline']?.toString() ?? '');
-    final Duration? remaining =
-        deadline == null ? null : deadline.difference(DateTime.now());
-    final timeLeft = deadline == null
-        ? 'Limited time'
-        : remaining!.isNegative
+  Widget _dealCard(Map<String, dynamic> slot) {
+    final joined = (slot['participantCount'] as num?)?.toInt() ?? 0;
+    final discount =
+        (slot['currentDiscountPercent'] as num?)?.toDouble() ?? 1.0;
+    final maxDiscount =
+        (slot['finalDiscountPercent'] as num?)?.toDouble() ?? 1.5;
+    final deadline = DateTime.tryParse(slot['deadline']?.toString() ?? '');
+    final remaining = deadline?.difference(DateTime.now());
+    final timeLeft = remaining == null
+        ? 'Deadline pending'
+        : remaining.isNegative
             ? 'Closing soon'
             : '${remaining.inDays}d ${remaining.inHours % 24}h left';
-    final images =
-        product['images'] is List ? product['images'] as List : const [];
-    final imageUrl = images.isEmpty ? null : images.first.toString();
     return _buildDealCard(
-      campaignId: campaign['_id']?.toString() ?? '',
-      title: campaign['title']?.toString() ??
-          product['name']?.toString() ??
-          'Group deal',
+      slotId: slot['_id']?.toString() ?? '',
+      title: slot['productName']?.toString() ?? 'Group booking slot',
       subtitle:
-          '${product['name'] ?? ''} • ${seller['city'] ?? campaign['location'] ?? ''}',
-      imageUrl: imageUrl,
-      original:
-          regularPrice == null ? null : '₹${regularPrice.toStringAsFixed(0)}',
-      group: currentPrice == null
-          ? 'See tiers'
-          : '₹${currentPrice.toStringAsFixed(0)}',
-      joined: joined,
-      goal: goal,
+          '${slot['brandModel'] ?? 'Any brand'} • ${slot['city'] ?? _city}',
+      imageUrl: null,
+      discount: discount,
+      maxDiscount: maxDiscount,
+      participants: joined,
       time: timeLeft,
-      badge: savings == null || savings <= 0 ? 'GROUP PRICE' : 'SAVE ₹$savings',
+      badge: 'OPEN SLOT',
     );
   }
 
   Widget _buildDealCard(
-      {required String campaignId,
+      {required String slotId,
       required String title,
       required String subtitle,
       required String? imageUrl,
-      required String? original,
-      required String group,
-      required int joined,
-      required int goal,
+      required double discount,
+      required double maxDiscount,
+      required int participants,
       required String time,
       required String badge}) {
     return Container(
@@ -520,19 +453,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontSize: 11, color: Color(0xff7D867F))),
                 const SizedBox(height: 7),
                 Row(children: [
-                  Text(group,
+                  Text(
+                      '${discount.toStringAsFixed(discount.truncateToDouble() == discount ? 0 : 1)}% off',
                       style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
                           color: AppColors.primaryGreenColor)),
-                  if (original != null) ...[
-                    const SizedBox(width: 6),
-                    Text(original,
-                        style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xff8B938D),
-                            decoration: TextDecoration.lineThrough))
-                  ]
                 ]),
               ])),
         ]),
@@ -542,12 +468,14 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ClipRRect(
                   borderRadius: BorderRadius.circular(5),
                   child: LinearProgressIndicator(
-                      value: (joined / goal).clamp(0, 1).toDouble(),
+                      value: (discount / (maxDiscount <= 0 ? 10 : maxDiscount))
+                          .clamp(0, 1)
+                          .toDouble(),
                       minHeight: 7,
                       color: AppColors.primaryGreenColor,
                       backgroundColor: const Color(0xffE9EEE9)))),
           const SizedBox(width: 9),
-          Text('$joined/$goal joined',
+          Text('$participants participants',
               style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))
         ]),
         const SizedBox(height: 10),
@@ -561,19 +489,45 @@ class _HomeScreenState extends State<HomeScreen> {
           SizedBox(
               height: 34,
               child: FilledButton(
-                  onPressed: () => Navigator.pushNamed(
-                      context, '/campaigns/detail', arguments: campaignId),
+                  onPressed: () => Navigator.pushNamed(context, '/slots/detail',
+                      arguments: slotId),
                   style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primaryGreenColor,
                       padding: const EdgeInsets.symmetric(horizontal: 15),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10))),
-                  child: const Text('Join deal',
+                  child: const Text('View slot',
                       style: TextStyle(
                           fontSize: 11, fontWeight: FontWeight.bold))))
         ]),
       ]),
     );
+  }
+
+  Future<void> _createSlot() async {
+    final category = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 14),
+              child: Text('Choose a category',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+          ..._displayCategories.map((item) => ListTile(
+                leading: Icon(_categoryIcon(item['slug']?.toString() ?? ''),
+                    color: AppColors.primaryGreenColor),
+                title: Text(item['name']?.toString() ?? 'Category'),
+                onTap: () => Navigator.pop(sheetContext, item),
+              )),
+        ]),
+      ),
+    );
+    if (category == null || !mounted) return;
+    await Navigator.pushNamed(context, '/slots/create', arguments: {
+      'categoryId': category['_id']?.toString(),
+      'categoryName': category['name']?.toString(),
+    });
   }
 
   Widget _requestBanner() => Container(
@@ -590,15 +544,14 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                Text('Can’t find your deal?',
+                Text('Can’t find your group booking?',
                     style:
                         TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                Text('Start a group request and invite others.',
+                Text('Create a slot and invite others to join.',
                     style: TextStyle(fontSize: 11, color: Color(0xff667068)))
               ])),
           TextButton(
-              onPressed: () =>
-                  Navigator.pushNamed(context, '/group-requests/create'),
+              onPressed: _createSlot,
               child: const Text('Create',
                   style: TextStyle(
                       color: AppColors.primaryGreenColor,
@@ -611,15 +564,17 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: (index) {
           setState(() => _selectedTab = index);
           final route = switch (index) {
-            1 => '/products',
-            2 => '/groups',
-            3 => '/orders',
+            1 => '/slots',
+            2 => '/bookings',
+            3 => '/notifications',
             4 => '/profile',
             _ => null
           };
           if (route != null) {
             Navigator.pushNamed(context, route,
-                    arguments: index == 1 ? '' : null)
+                    arguments: index == 1
+                        ? {'categoryId': '', 'name': 'All slots'}
+                        : null)
                 .then((_) {
               if (mounted) setState(() => _selectedTab = 0);
             });
@@ -639,9 +594,9 @@ class _HomeScreenState extends State<HomeScreen> {
           BottomNavigationBarItem(
               icon: Icon(Icons.search_rounded), label: 'Explore'),
           BottomNavigationBarItem(
-              icon: Icon(Icons.groups_outlined), label: 'Groups'),
+              icon: Icon(Icons.event_available_outlined), label: 'Bookings'),
           BottomNavigationBarItem(
-              icon: Icon(Icons.receipt_long_outlined), label: 'Orders'),
+              icon: Icon(Icons.notifications_none_rounded), label: 'Updates'),
           BottomNavigationBarItem(
               icon: Icon(Icons.person_outline_rounded), label: 'Profile'),
         ],

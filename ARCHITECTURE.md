@@ -1,36 +1,34 @@
 # BuyTogether architecture
 
-BuyTogether is a Flutter client backed by one modular NestJS application and MongoDB. The Flutter app owns presentation and navigation; the API owns authentication, roles, prices, eligibility, campaign state transitions, and order creation. No client-provided campaign status, price, or participant count is authoritative.
-
-## Repository layout
-
-```text
-frontend/lib/                Flutter app (feature-first migration in Phase 4)
-backend/src/
-  common/                    guards, decorators, shared types
-  config/                    validated runtime configuration
-  database/schemas/          MongoDB persistence models
-  auth/                      register, login, refresh, logout
-  users/                     authenticated profile endpoints
-  sellers/ categories/       Phase 2
-  products/                  Phase 2
-  campaigns/ group-requests/ Phase 3
-  orders/ notifications/     Phase 5
-```
+BuyTogether is a Flutter client backed by a modular NestJS API and MongoDB. The core workflow is a slot-based group booking: each open slot has a category, requested product details, quantity per user, city, and deadline. Its creator is automatically the first member. Participants can join or leave while the slot remains open and before the deadline; there is no participant cap.
 
 ## Data boundaries
 
-Users, seller profiles, categories, products, campaigns, campaign memberships, customer group requests, seller offers, individual orders, notifications, addresses, and reviews are separate collections. Membership rows are unique by campaign and user. Orders are per customer and are separate from memberships. Campaign and membership services own all counters and transitions. MongoDB transactions are used when deployed on a replica set; atomic conditional writes and unique indexes protect joins against duplicate or over-capacity membership.
+The primary collections are users, categories, slots, slot members, bookings, notifications, and addresses. A unique `(slotId, userId)` index enforces one active membership record per user and slot. Slot counters are maintained with conditional atomic writes. At closure, a unique `(slotId, userId)` booking index and upsert writes make booking creation idempotent. Notification dedupe keys make create/join congratulations and closure confirmations idempotent.
 
-## Delivery phases
+The API owns membership, participant counts, discount calculation, deadline closure, bookings, and notifications. Discount is time-based: `base + (final - base) * clamp((now - createdAt) / (deadline - createdAt), 0, 1)`. Defaults are `BASE_DISCOUNT_PERCENT=1.0` and `FINAL_DISCOUNT_PERCENT=1.5`; an optional linked product's `maxDiscountPercent` caps the final value. Discount is independent of participant count.
 
-1. NestJS, MongoDB, auth, user profile, Swagger, and schemas.
-2. Categories, products, seller registration and verification.
-3. Campaigns, group requests, joins, pricing and qualification.
-4. Flutter auth and customer browsing/group flows connected to the API.
-5. Seller, order, admin and notification interfaces.
-6. Automated tests, security review and deployment preparation. A development Docker Compose stack is included for the API and a MongoDB replica set.
+## Backend modules
 
-## Local backend
+- `auth/`, `users/`: registration, login, refresh rotation, password reset, profiles, and user's slot/bookings overview.
+- `categories/`: public active-category browsing and admin category management.
+- `slots/`: create/list/detail, join/leave, discount calculation, and one-minute deadline scheduler.
+- `bookings/`: authenticated user's bookings.
+- `notifications/`, `addresses/`: in-app notifications and customer address management.
+- `admin/`: account moderation and slot/booking summaries.
 
-Copy `backend/.env.example` to `backend/.env`, set unique secrets, then run `npm install`, `npm run start:dev`, and open `/api/docs`. Or use `docker compose up --build` for the API and a persistent MongoDB replica set.
+Some product/seller schemas and endpoints remain for future marketplace extensions. Campaigns, group requests, offers, old orders, and product reviews are removed from the active application.
+
+## Transactions and scheduler
+
+MongoDB transactions are used for multi-document slot membership and closure operations when the database is a replica set. The checked-in Docker Compose stack starts MongoDB with replica set `rs0`. Conditional updates and unique indexes provide a standalone fallback, though a replica set is recommended for production consistency.
+
+The `@nestjs/schedule` job runs every minute. It conditionally changes due slots from `OPEN` to `CLOSED`, locks the final discount, bulk-upserts bookings for current members, and upserts one confirmation notification per booking. A run may be repeated safely.
+
+## Flutter client
+
+`frontend/lib/Screens` contains the category, slot list/detail/create, booking, notification, profile, and address screens. `route_generator.dart` uses named Navigator routes. `AuthProvider` is wired at the app root, and `core/network/api_client.dart` uses Dio, secure token storage, and a shared refresh future so concurrent 401s reuse the same token rotation.
+
+## Local development
+
+See [README.md](README.md) for exact setup, seed commands, demo accounts, and API routes. The API uses the `/api/v1` prefix; Swagger is available at `/api/docs`.

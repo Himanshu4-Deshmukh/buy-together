@@ -6,13 +6,12 @@ import { UsersModule } from './users/users.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ProductsModule } from './products/products.module';
 import { SellersModule } from './sellers/sellers.module';
-import { CampaignsModule } from './campaigns/campaigns.module';
-import { GroupRequestsModule } from './group-requests/group-requests.module';
-import { OrdersModule } from './orders/orders.module';
 import { AdminModule } from './admin/admin.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AddressesModule } from './addresses/addresses.module';
-import { ReviewsModule } from './reviews/reviews.module';
+import { SlotsModule } from './slots/slots.module';
+import { BookingsModule } from './bookings/bookings.module';
+import { ScheduleModule } from '@nestjs/schedule';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
@@ -20,6 +19,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env', 'backend/.env'] }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    ScheduleModule.forRoot(),
     // Keep Mongo indexes enabled for this MVP so unique membership and order
     // constraints are guaranteed on first boot in every environment.
     MongooseModule.forRootAsync({ imports: [ConfigModule], inject: [ConfigService], useFactory: (config: ConfigService) => ({ uri: config.getOrThrow<string>('MONGODB_URI'), autoIndex: true }) }),
@@ -28,13 +28,11 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
     CategoriesModule,
     ProductsModule,
     SellersModule,
-    CampaignsModule,
-    GroupRequestsModule,
-    OrdersModule,
     AdminModule,
     NotificationsModule,
     AddressesModule,
-    ReviewsModule,
+    SlotsModule,
+    BookingsModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

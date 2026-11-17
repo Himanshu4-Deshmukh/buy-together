@@ -20,11 +20,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _load() async {
     try {
       final rows = await ApiClient.instance.list('/notifications');
-      if (mounted)
+      if (mounted) {
         setState(() => _items = rows
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList());
+      }
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);

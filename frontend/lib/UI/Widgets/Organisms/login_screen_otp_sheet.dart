@@ -28,9 +28,9 @@ class _LoginwithMobileWidgetState extends State<LoginwithMobileWidget> {
     _textEditingController.dispose();
   }
 
-  Future _authorizeWithPhoneNumber(context) async {
+  Future<void> _authorizeWithPhoneNumber(BuildContext context) async {
     FocusScope.of(context).unfocus();
-    return Navigator.of(context).popAndPushNamed(
+    await Navigator.of(context).popAndPushNamed(
       '/otp/verify',
       arguments: {
         "phoneNumber": _textEditingController.text,

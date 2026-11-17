@@ -12,7 +12,7 @@ export class SellersController {
   @Get('profile') profile(@Req() req: any) { return this.sellers.profile(req.user.userId); }
   @Patch('profile') updateProfile(@Req() req: any, @Body() dto: UpdateSellerProfileDto) { return this.sellers.updateProfile(req.user.userId, dto); }
   @Get('products') products(@Req() req: any) { return this.sellers.productsFor(req.user.userId); }
-  @Get('campaigns') campaigns(@Req() req: any) { return this.sellers.campaignsFor(req.user.userId); }
+  @Get('slots') slots(@Req() req: any) { return this.sellers.slotsFor(req.user.userId); }
   @Get('admin/applications') @UseGuards(RolesGuard) @Roles('ADMIN', 'SUPER_ADMIN') @ApiQuery({ name: 'status', required: false }) applications(@Query('status') status?: string) { return this.sellers.listApplications(status); }
   @Patch('admin/:id/approve') @UseGuards(RolesGuard) @Roles('ADMIN', 'SUPER_ADMIN') approve(@Param('id') id: string) { return this.sellers.decide(id, true); }
   @Patch('admin/:id/reject') @UseGuards(RolesGuard) @Roles('ADMIN', 'SUPER_ADMIN') reject(@Param('id') id: string) { return this.sellers.decide(id, false); }

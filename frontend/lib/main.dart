@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import 'package:ecom/route_generator.dart';
 import 'package:ecom/app_theme.dart';
+import 'package:provider/provider.dart';
+import 'package:ecom/Services/Providers/auth.provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,7 +15,10 @@ void main() async {
       statusBarIconBrightness: Brightness.dark,
     ),
   );
-  runApp(const MainApp());
+  runApp(ChangeNotifierProvider(
+    create: (_) => AuthProvider()..getAuthToken(),
+    child: const MainApp(),
+  ));
 }
 
 class MainApp extends StatelessWidget {

@@ -14,7 +14,7 @@ class UpdateProfileDto {
 export class UsersController {
   constructor(private users: UsersService) {}
   @Get('me') me(@Req() req: any) { return this.users.getProfile(req.user.userId); }
-  @Get('me/groups') groups(@Req() req: any) { return this.users.getGroups(req.user.userId); }
+  @Get('me/slots') slots(@Req() req: any) { return this.users.getSlots(req.user.userId); }
   @Get('me/wishlist') wishlist(@Req() req: any) { return this.users.getWishlist(req.user.userId); }
   @Post('me/wishlist/:productId') addWishlist(@Req() req: any, @Param('productId') productId: string) { return this.users.addWishlistItem(req.user.userId, productId); }
   @Delete('me/wishlist/:productId') removeWishlist(@Req() req: any, @Param('productId') productId: string) { return this.users.removeWishlistItem(req.user.userId, productId); }

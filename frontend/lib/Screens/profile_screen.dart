@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-
 import '../app_colors.dart';
 import '../core/network/api_client.dart';
+import '../Services/Providers/auth.provider.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -77,33 +76,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                       letterSpacing: .6))),
-          _tile(Icons.groups_outlined, 'My groups',
-              () => Navigator.pushNamed(context, '/groups')),
-          _tile(Icons.receipt_long_outlined, 'My orders',
-              () => Navigator.pushNamed(context, '/orders')),
-          _tile(Icons.favorite_border, 'Wishlist',
-              () => Navigator.pushNamed(context, '/wishlist')),
+          _tile(Icons.event_available_outlined, 'My bookings',
+              () => Navigator.pushNamed(context, '/bookings')),
+          _tile(Icons.notifications_none, 'Notifications',
+              () => Navigator.pushNamed(context, '/notifications')),
           _tile(Icons.location_on_outlined, 'Addresses',
               () => Navigator.pushNamed(context, '/user/address')),
           _tile(Icons.help_outline, 'Help and support',
               () => Navigator.pushNamed(context, '/help')),
-          const SizedBox(height: 18),
-          const Padding(
-              padding: EdgeInsets.only(left: 4, bottom: 8),
-              child: Text('SELL WITH US',
-                  style: TextStyle(
-                      color: Color(0xff7D867F),
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: .6))),
-          _tile(Icons.storefront_outlined, 'Seller registration and dashboard',
-              () => Navigator.pushNamed(context, '/seller')),
-          if ((_user?['roles'] as List? ?? const [])
-              .any((role) => role == 'ADMIN' || role == 'SUPER_ADMIN')) ...[
-            const SizedBox(height: 18),
-            _tile(Icons.admin_panel_settings_outlined, 'Admin console',
-                () => Navigator.pushNamed(context, '/admin')),
-          ],
           const SizedBox(height: 18),
           _tile(
               Icons.logout,
@@ -127,7 +107,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 class _LogoutDialog extends StatelessWidget {
   const _LogoutDialog();
-  static const _storage = FlutterSecureStorage();
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('Log out?'),
@@ -138,14 +117,11 @@ class _LogoutDialog extends StatelessWidget {
               child: const Text('Cancel')),
           FilledButton(
               onPressed: () async {
-                try {
-                  await ApiClient.instance.post('/auth/logout');
-                } catch (_) {}
-                await _storage.delete(key: 'accessToken');
-                await _storage.delete(key: 'refreshToken');
-                if (context.mounted)
+                await AuthProvider.of(context).logout();
+                if (context.mounted) {
                   Navigator.of(context)
                       .pushNamedAndRemoveUntil('/', (_) => false);
+                }
               },
               child: const Text('Log out'))
         ],

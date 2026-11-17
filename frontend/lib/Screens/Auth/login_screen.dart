@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../../app_colors.dart';
 import '../../core/network/api_client.dart';
+import '../../Services/Providers/auth.provider.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -75,12 +76,14 @@ class _LoginScreenState extends State<LoginScreen> {
             content: Text('Password reset. Log in with your new password.')));
         return;
       }
-      await _storage.write(
-          key: 'accessToken', value: data['accessToken'] as String);
-      await _storage.write(
-          key: 'refreshToken', value: data['refreshToken'] as String);
-      if (mounted)
+      if (!mounted) return;
+      await AuthProvider.of(context).setTokens(
+        data['accessToken'] as String,
+        data['refreshToken'] as String,
+      );
+      if (mounted) {
         Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
+      }
     } catch (error) {
       if (!mounted) return;
       final responseData = error is DioException ? error.response?.data : null;
@@ -120,9 +123,10 @@ class _LoginScreenState extends State<LoginScreen> {
               ? 'Check your email for the one-time reset token.'
               : 'Development reset token loaded.')));
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Could not request a reset token. Try again.')));
+      }
     }
   }
 
