@@ -1,17 +1,23 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../app_colors.dart';
 import '../core/network/api_client.dart';
+import '../ui/design_system.dart';
 
 class SlotsScreen extends StatefulWidget {
-  const SlotsScreen(
-      {super.key,
-      required this.categoryId,
-      required this.categoryName,
-      this.searchQuery = ''});
+  const SlotsScreen({
+    super.key,
+    required this.categoryId,
+    required this.categoryName,
+    this.searchQuery = '',
+  });
+
   final String categoryId;
   final String categoryName;
   final String searchQuery;
+
   @override
   State<SlotsScreen> createState() => _SlotsScreenState();
 }
@@ -24,6 +30,8 @@ class _SlotsScreenState extends State<SlotsScreen> {
   Timer? _clock;
   Timer? _poller;
   DateTime _loadedAt = DateTime.now();
+  String _sort = 'ending';
+
   @override
   void initState() {
     super.initState();
@@ -59,6 +67,7 @@ class _SlotsScreenState extends State<SlotsScreen> {
                   .toLowerCase()
                   .contains(query))
           .toList();
+      _sortItems(items);
       setState(() {
         _slots = items;
         _loadedAt = DateTime.now();
@@ -73,6 +82,25 @@ class _SlotsScreenState extends State<SlotsScreen> {
         });
       }
     }
+  }
+
+  void _sortItems(List<Map<String, dynamic>> items) {
+    if (_sort == 'discount') {
+      items.sort((a, b) => _currentPercent(b).compareTo(_currentPercent(a)));
+      return;
+    }
+    items.sort((a, b) {
+      final aMs = (a['timeLeftMs'] as num?)?.toInt() ?? 0;
+      final bMs = (b['timeLeftMs'] as num?)?.toInt() ?? 0;
+      return aMs.compareTo(bMs);
+    });
+  }
+
+  void _changeSort(String value) {
+    setState(() => _sort = value);
+    final items = List<Map<String, dynamic>>.from(_slots);
+    _sortItems(items);
+    setState(() => _slots = items);
   }
 
   String _remaining(dynamic value) {
@@ -107,93 +135,343 @@ class _SlotsScreenState extends State<SlotsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xffF6F7F5),
+        backgroundColor: AppColors.canvasColor,
         appBar: AppBar(
-            title: Text(widget.categoryName),
-            backgroundColor: const Color(0xffF6F7F5),
-            actions: [
-              IconButton(
-                  onPressed: () => Navigator.pushNamed(context, '/bookings'),
-                  icon: const Icon(Icons.event_available_outlined))
-            ]),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.categoryName),
+              if (widget.searchQuery.isNotEmpty)
+                Text(
+                  'Results for “${widget.searchQuery}”',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                ),
+            ],
+          ),
+          actions: [
+            AppIconButton(
+              icon: AppIcons.orders,
+              tooltip: 'My bookings',
+              onPressed: () => Navigator.pushNamed(context, '/bookings'),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+        ),
         floatingActionButton: widget.categoryId.isEmpty
             ? null
             : FloatingActionButton.extended(
-                backgroundColor: AppColors.primaryGreenColor,
-                foregroundColor: Colors.white,
                 onPressed: () => Navigator.pushNamed(context, '/slots/create',
-                        arguments: {
-                          'categoryId': widget.categoryId,
-                          'categoryName': widget.categoryName
-                        }),
-                icon: const Icon(Icons.add),
-                label: const Text('Create slot')),
-        body: Column(children: [
-          Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    arguments: {
+                      'categoryId': widget.categoryId,
+                      'categoryName': widget.categoryName
+                    }),
+                icon: const Icon(AppIcons.plus),
+                label: const Text('Create slot'),
+              ),
+        bottomNavigationBar: AppBottomNavigationBar(
+          currentIndex: 1,
+          onTap: (index) => AppNavigation.go(context, index),
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
               child: TextField(
-                  controller: _city,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _load(),
-                  decoration: InputDecoration(
-                      hintText: 'Filter by city',
-                      prefixIcon: const Icon(Icons.location_city),
-                      suffixIcon: IconButton(
-                          onPressed: _load, icon: const Icon(Icons.search)),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none)))),
-          Expanded(
+                controller: _city,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _load(),
+                decoration: InputDecoration(
+                  hintText: 'Filter by city',
+                  prefixIcon: const Icon(AppIcons.mapPin, size: 19),
+                  suffixIcon: IconButton(
+                    onPressed: _load,
+                    tooltip: 'Apply city filter',
+                    icon: const Icon(AppIcons.search, size: 19),
+                  ),
+                  filled: true,
+                  fillColor: AppColors.surface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderSide: const BorderSide(color: AppColors.borderColor),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderSide: const BorderSide(color: AppColors.borderColor),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
+              child: Row(
+                children: [
+                  _FilterChip(
+                    label: 'Ending soon',
+                    icon: AppIcons.clock,
+                    selected: _sort == 'ending',
+                    onTap: () => _changeSort('ending'),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  _FilterChip(
+                    label: 'Best discount',
+                    icon: AppIcons.percent,
+                    selected: _sort == 'discount',
+                    onTap: () => _changeSort('discount'),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${_slots.length} live',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const AppSkeletonList(count: 5)
                   : _error != null
-                      ? Center(
-                          child: TextButton(
-                              onPressed: _load, child: Text('$_error Retry')))
+                      ? AppStateView(
+                          icon: AppIcons.alert,
+                          title: 'Could not load slots',
+                          description: _error,
+                          actionLabel: 'Retry',
+                          onAction: _load,
+                          error: true,
+                        )
                       : RefreshIndicator(
+                          color: AppColors.royalBlueColor,
                           onRefresh: _load,
                           child: _slots.isEmpty
-                              ? ListView(children: const [
-                                  SizedBox(height: 160),
-                                  Center(
-                                      child: Text(
-                                          'No open slots in this category yet.'))
-                                ])
-                              : ListView.builder(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                              ? ListView(
+                                  children: const [
+                                    SizedBox(height: 96),
+                                    AppStateView(
+                                      icon: AppIcons.search,
+                                      title: 'No open slots found',
+                                      description:
+                                          'Try another city, category or search term.',
+                                    ),
+                                  ],
+                                )
+                              : ListView.separated(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.lg,
+                                    0,
+                                    AppSpacing.lg,
+                                    100,
+                                  ),
                                   itemCount: _slots.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: AppSpacing.md),
                                   itemBuilder: (_, index) {
                                     final slot = _slots[index];
                                     final discount = _currentPercent(slot);
-                                    return Card(
-                                        color: Colors.white,
-                                        margin:
-                                            const EdgeInsets.only(bottom: 12),
-                                        child: ListTile(
-                                            isThreeLine: true,
-                                            contentPadding:
-                                                const EdgeInsets.all(14),
-                                            title:
-                                                Text(slot['productName']?.toString() ?? 'Group booking',
-                                                    style: const TextStyle(
-                                                        fontWeight:
-                                                            FontWeight.bold)),
-                                            subtitle: Padding(
-                                                padding: const EdgeInsets.only(
-                                                    top: 8),
-                                                child: Text(
-                                                    '${slot['brandModel'] ?? 'Any brand'} · ${slot['city'] ?? ''}\n${slot['participantCount'] ?? 0} participants · ${_remaining(slot['timeLeftMs'])}')),
-                                            trailing: Text(
-                                                '${discount.toStringAsFixed(2)}%\noff',
-                                                textAlign: TextAlign.center,
-                                                style: const TextStyle(
-                                                    color: AppColors.primaryGreenColor,
-                                                    fontWeight: FontWeight.w800)),
-                                            onTap: () => Navigator.pushNamed(context, '/slots/detail', arguments: slot['_id'].toString()).then((_) => _load())));
-                                  }))),
-        ]),
+                                    return _slotCard(slot, discount);
+                                  },
+                                ),
+                        ),
+            ),
+          ],
+        ),
       );
+
+  Widget _slotCard(Map<String, dynamic> slot, double discount) {
+    final finalPercent =
+        (slot['finalDiscountPercent'] as num?)?.toDouble() ?? 1.5;
+    final participants = (slot['participantCount'] as num?)?.toInt() ?? 0;
+    final remaining = _remaining(slot['timeLeftMs']);
+    final closing = remaining == 'Closing';
+    return AppCard(
+      onTap: () => Navigator.pushNamed(context, '/slots/detail',
+              arguments: slot['_id'].toString())
+          .then((_) => _load()),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.tealSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: const Icon(
+                  AppIcons.package,
+                  size: 23,
+                  color: AppColors.tealAccent,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      slot['productName']?.toString() ?? 'Group booking',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '${slot['brandModel'] ?? 'Any brand'} · ${slot['city'] ?? 'Any city'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '${discount.toStringAsFixed(2)}%',
+                    style: const TextStyle(
+                      color: AppColors.tealAccent,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const Text(
+                    'OFF NOW',
+                    style: TextStyle(
+                      color: AppColors.mutedTextColor,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          AppProgress(
+            value: finalPercent <= 0
+                ? 1
+                : (discount / finalPercent).clamp(0.0, 1.0),
+            color: closing ? AppColors.warningColor : AppColors.tealAccent,
+            backgroundColor: AppColors.canvasColor,
+            label: 'Discount growth',
+            trailing: '${finalPercent.toStringAsFixed(2)}% max',
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Icon(
+                closing ? AppIcons.warning : AppIcons.clock,
+                size: 14,
+                color: closing
+                    ? AppColors.warningColor
+                    : AppColors.mutedTextColor,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                remaining,
+                style: TextStyle(
+                  color: closing ? AppColors.warningColor : AppColors.mutedTextColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              const Icon(
+                AppIcons.groups,
+                size: 14,
+                color: AppColors.mutedTextColor,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                '$participants joined',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              const Icon(
+                AppIcons.chevronRight,
+                size: 16,
+                color: AppColors.mutedTextColor,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: AppMotion.fast,
+      child: Material(
+        color: selected ? AppColors.navyColor : AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(
+                color: selected
+                    ? AppColors.navyColor
+                    : AppColors.borderColor,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 14,
+                  color: selected ? Colors.white : AppColors.mutedTextColor,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: selected ? Colors.white : AppColors.mutedTextColor,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

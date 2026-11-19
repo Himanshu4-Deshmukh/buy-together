@@ -1,10 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:dio/dio.dart';
 
 import '../../app_colors.dart';
 import '../../core/network/api_client.dart';
 import '../../Services/Providers/auth.provider.dart';
+import '../../ui/design_system.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -130,142 +131,338 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _switchMode({required bool registering}) {
+    setState(() {
+      _registering = registering;
+      _resetting = false;
+      _resetToken.clear();
+    });
+  }
+
+  String get _title => _resetting
+      ? 'Reset your password'
+      : _registering
+          ? 'Join the community'
+          : 'Welcome to BuyTogether';
+
+  String get _subtitle => _resetting
+      ? 'Choose a new password for your account.'
+      : _registering
+          ? 'Create an account and start saving together.'
+          : 'Sign in to keep your group buying journey going.';
+
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final isWide = size.width >= 900;
+
     return Scaffold(
-      backgroundColor: const Color(0xffF6F7F5),
+      backgroundColor: AppColors.canvasColor,
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(22),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: isWide ? _wideLayout() : _compactLayout(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _wideLayout() => Row(
+        children: [
+          Expanded(child: _brandPanel(compact: false)),
+          const SizedBox(width: AppSpacing.xxxl),
+          SizedBox(width: 420, child: _formPanel()),
+        ],
+      );
+
+  Widget _compactLayout() => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          children: [
+            _brandPanel(compact: true),
+            const SizedBox(height: AppSpacing.xl),
+            _formPanel(),
+          ],
+        ),
+      );
+
+  Widget _brandPanel({required bool compact}) => Container(
+        padding: EdgeInsets.all(compact ? AppSpacing.xl : AppSpacing.xxl),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          gradient: const LinearGradient(
+            colors: [AppColors.navyColor, AppColors.royalBlueColor],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
+          children: [
+            Row(
+              children: [
+                const BrandMark(size: 44, showShadow: false),
+                const SizedBox(width: AppSpacing.md),
+                const Text(
+                  'BuyTogether',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: compact ? AppSpacing.xl : AppSpacing.xxxl),
+            Text(
+              'Buy together.\nSave together.',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: compact ? 30 : 46,
+                height: 1.08,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1.2,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: const Text(
+                'Verified buying groups, transparent discounts and one simple checkout when the group closes.',
+                style: TextStyle(
+                  color: Color(0xFFDCE6FF),
+                  fontSize: 15,
+                  height: 1.55,
+                ),
+              ),
+            ),
+            if (!compact) const Spacer(),
+            SizedBox(height: compact ? AppSpacing.xl : AppSpacing.xxl),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: const [
+                _TrustChip(icon: AppIcons.shieldCheck, label: 'Verified groups'),
+                _TrustChip(icon: AppIcons.percent, label: 'Live discounts'),
+                _TrustChip(icon: AppIcons.inbox, label: 'Auto bookings'),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  Widget _formPanel() => AppCard(
+        padding: const EdgeInsets.all(AppSpacing.xxl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!_resetting)
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.xs),
+                decoration: BoxDecoration(
+                  color: AppColors.canvasColor,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _ModeTab(
+                        label: 'Log in',
+                        selected: !_registering,
+                        onTap: () => _switchMode(registering: false),
+                      ),
+                    ),
+                    Expanded(
+                      child: _ModeTab(
+                        label: 'Sign up',
+                        selected: _registering,
+                        onTap: () => _switchMode(registering: true),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            SizedBox(height: _resetting ? 0 : AppSpacing.xl),
+            Text(_title, style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              _subtitle,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.mutedTextColor,
+                  ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Form(
+              key: _formKey,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                        color: AppColors.primaryGreenColor,
-                        borderRadius: BorderRadius.circular(18)),
-                    child: const Icon(Icons.handshake_outlined,
-                        color: Colors.white, size: 30),
+                  if (_registering) ...[
+                    AppTextField(
+                      label: 'Full name',
+                      controller: _name,
+                      icon: AppIcons.user,
+                      validator: (value) =>
+                          value == null || value.trim().length < 2
+                              ? 'Enter your name'
+                              : null,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (!_resetting)
+                    AppTextField(
+                      label: 'Email address',
+                      controller: _email,
+                      icon: AppIcons.mail,
+                      keyboardType: TextInputType.emailAddress,
+                      validator: (value) =>
+                          value == null || !value.contains('@')
+                              ? 'Enter a valid email'
+                              : null,
+                    ),
+                  if (_resetting)
+                    AppTextField(
+                      label: 'One-time token from your email',
+                      controller: _resetToken,
+                      icon: AppIcons.key,
+                      validator: (value) =>
+                          value == null || value.length < 32
+                              ? 'Enter the reset token'
+                              : null,
+                    ),
+                  if (_resetting) const SizedBox(height: AppSpacing.md),
+                  AppTextField(
+                    label: _resetting ? 'New password' : 'Password',
+                    controller: _password,
+                    icon: AppIcons.lock,
+                    obscureText: _obscure,
+                    suffixIcon: IconButton(
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                      tooltip: _obscure ? 'Show password' : 'Hide password',
+                      icon: Icon(
+                        _obscure ? AppIcons.eye : AppIcons.eyeOff,
+                        size: 18,
+                        color: AppColors.mutedTextColor,
+                      ),
+                    ),
+                    validator: (value) => value == null || value.length < 8
+                        ? 'Use at least 8 characters'
+                        : null,
                   ),
-                  const SizedBox(height: 25),
-                  Text(
-                      _resetting
-                          ? 'Reset your password'
-                          : _registering
-                              ? 'Join the community'
-                              : 'Welcome to BuyTogether',
-                      style: const TextStyle(
-                          fontSize: 27,
-                          fontWeight: FontWeight.w800,
-                          height: 1.1)),
-                  const SizedBox(height: 8),
-                  const Text('Buy Together. Save Together.',
-                      style: TextStyle(fontSize: 15, color: Color(0xff667068))),
-                  const SizedBox(height: 28),
-                  Form(
-                    key: _formKey,
-                    child: Column(children: [
-                      if (_registering) ...[
-                        _field(_name, 'Full name',
-                            icon: Icons.person_outline,
-                            validator: (value) =>
-                                value == null || value.trim().length < 2
-                                    ? 'Enter your name'
-                                    : null),
-                        const SizedBox(height: 12),
-                      ],
-                      if (!_resetting)
-                        _field(_email, 'Email address',
-                            icon: Icons.mail_outline,
-                            keyboardType: TextInputType.emailAddress,
-                            validator: (value) =>
-                                value == null || !value.contains('@')
-                                    ? 'Enter a valid email'
-                                    : null),
-                      if (_resetting)
-                        _field(_resetToken, 'One-time token from your email',
-                            icon: Icons.key_outlined,
-                            validator: (value) =>
-                                value == null || value.length < 32
-                                    ? 'Enter the reset token'
-                                    : null),
-                      const SizedBox(height: 12),
-                      _field(
-                          _password, _resetting ? 'New password' : 'Password',
-                          icon: Icons.lock_outline,
-                          obscure: _obscure,
-                          suffix: IconButton(
-                              onPressed: () =>
-                                  setState(() => _obscure = !_obscure),
-                              icon: Icon(_obscure
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined)),
-                          validator: (value) =>
-                              value == null || value.length < 8
-                                  ? 'Use at least 8 characters'
-                                  : null),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: FilledButton(
-                              onPressed: _busy ? null : _submit,
-                              style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.primaryGreenColor,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14))),
-                              child: _busy
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2, color: Colors.white))
-                                  : Text(
-                                      _resetting
-                                          ? 'Save new password'
-                                          : _registering
-                                              ? 'Create account'
-                                              : 'Log in',
-                                      style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.bold)))),
-                    ]),
+                  const SizedBox(height: AppSpacing.xl),
+                  AppButton(
+                    label: _resetting
+                        ? 'Save new password'
+                        : _registering
+                            ? 'Create account'
+                            : 'Log in',
+                    onPressed: _submit,
+                    loading: _busy,
+                    expanded: true,
+                    icon: _resetting ? null : AppIcons.arrowRight,
                   ),
-                  const SizedBox(height: 15),
-                  if (!_registering && !_resetting)
-                    Center(
-                        child: TextButton(
-                            onPressed: _busy ? null : _forgotPassword,
-                            child: const Text('Forgot password?',
-                                style: TextStyle(
-                                    color: AppColors.primaryGreenColor)))),
-                  Center(
-                      child: TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => setState(() {
-                                    if (_resetting) {
-                                      _resetting = false;
-                                      _resetToken.clear();
-                                    } else {
-                                      _registering = !_registering;
-                                    }
-                                  }),
-                          child: Text(
-                              _resetting
-                                  ? 'Back to log in'
-                                  : _registering
-                                      ? 'Already have an account? Log in'
-                                      : 'New to BuyTogether? Create an account',
-                              style: const TextStyle(
-                                  color: AppColors.primaryGreenColor,
-                                  fontWeight: FontWeight.bold)))),
                 ],
+              ),
+            ),
+            if (!_registering && !_resetting) ...[
+              const SizedBox(height: AppSpacing.md),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _busy ? null : _forgotPassword,
+                  child: const Text('Forgot password?'),
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  _resetting
+                      ? 'Remembered it?'
+                      : _registering
+                          ? 'Already have an account?'
+                          : 'New to BuyTogether?',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          if (_resetting) {
+                            setState(() {
+                              _resetting = false;
+                              _resetToken.clear();
+                            });
+                          } else {
+                            _switchMode(registering: !_registering);
+                          }
+                        },
+                  child: Text(
+                    _resetting
+                        ? 'Back to log in'
+                        : _registering
+                            ? 'Log in'
+                            : 'Create an account',
+                  ),
+                ),
+              ],
+            ),
+            Center(
+              child: TextButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed('/onboarding'),
+                icon: const Icon(AppIcons.sparkles, size: 15),
+                label: const Text('See how it works'),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _ModeTab extends StatelessWidget {
+  const _ModeTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: AppMotion.fast,
+      decoration: BoxDecoration(
+        color: selected ? AppColors.navyColor : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Container(
+            height: 42,
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : AppColors.mutedTextColor,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                fontSize: 13,
               ),
             ),
           ),
@@ -273,33 +470,41 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
 
-  Widget _field(TextEditingController controller, String label,
-          {required IconData icon,
-          TextInputType? keyboardType,
-          bool obscure = false,
-          Widget? suffix,
-          String? Function(String?)? validator}) =>
-      TextFormField(
-        controller: controller,
-        keyboardType: keyboardType,
-        obscureText: obscure,
-        validator: validator,
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon, color: AppColors.primaryGreenColor),
-          suffixIcon: suffix,
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none),
-          enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none),
-          focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.primaryGreenColor)),
-        ),
-      );
+class _TrustChip extends StatelessWidget {
+  const _TrustChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: Colors.white),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

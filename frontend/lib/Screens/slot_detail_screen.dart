@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../app_colors.dart';
 import '../core/network/api_client.dart';
+import '../ui/design_system.dart';
 
 typedef SlotFetcher = Future<Map<String, dynamic>> Function(String slotId);
 typedef SlotMutation = Future<Map<String, dynamic>> Function(String slotId);
@@ -116,23 +117,18 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
         await showModalBottomSheet<void>(
           context: context,
           showDragHandle: true,
-          builder: (context) => SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Congratulations!',
-                      style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 12),
-                  Text(congratulation is Map
-                      ? congratulation['message']?.toString() ??
-                          'You joined this slot.'
-                      : 'You joined this slot.'),
-                ],
-              ),
-            ),
+          backgroundColor: AppColors.surface,
+          builder: (context) => SuccessSheet(
+            title: 'Congratulations!',
+            message: congratulation is Map
+                ? congratulation['message']?.toString() ??
+                    'You joined this slot.'
+                : 'You joined this slot.',
+            actionLabel: 'View my groups',
+            onAction: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, '/groups');
+            },
           ),
         );
         await _load(quiet: true);
@@ -168,9 +164,11 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Keep my place'),
           ),
-          FilledButton(
+          AppButton(
+            label: 'Leave slot',
+            compact: true,
+            variant: AppButtonVariant.danger,
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Leave slot'),
           ),
         ],
       ),
@@ -230,57 +228,115 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
     final current = _currentDiscount(slot);
     final finalDiscount = _finalDiscount(slot);
     final deadline = _deadline(slot);
-    return Card(
-      color: AppColors.primaryGreenColor,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Text('${current.toStringAsFixed(2)}% now',
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                              )),
-                ),
-                Text('${finalDiscount.toStringAsFixed(2)}% at deadline',
-                    textAlign: TextAlign.right,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        )),
-              ],
-            ),
-            const SizedBox(height: 18),
-            LinearProgressIndicator(
-              value: _elapsedProgress(slot),
-              minHeight: 9,
-              borderRadius: BorderRadius.circular(8),
-              color: Colors.white,
-              backgroundColor: Colors.white.withValues(alpha: .28),
-            ),
-            const SizedBox(height: 10),
-            const Text('Discount grows a little every day',
-                style: TextStyle(color: Colors.white)),
-            const SizedBox(height: 12),
-            Text('Final discount at deadline: ${_formatDeadline(deadline)}',
-                style: const TextStyle(color: Colors.white)),
-            const SizedBox(height: 8),
-            SlotCountdown(
-              key: ValueKey('${slot['deadline']}:${slot['serverTime']}'),
-              deadline: deadline,
-              clockOffset: _clockOffset,
-              onReachedZero: _refreshAfterDeadline,
-            ),
-          ],
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        gradient: const LinearGradient(
+          colors: [AppColors.navyColor, AppColors.royalBlueColor],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.royalBlueColor.withValues(alpha: 0.2),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'CURRENT DISCOUNT',
+                      style: TextStyle(
+                        color: Color(0xFFDCE6FF),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '${current.toStringAsFixed(2)}% now',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.7,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Text(
+                    'FINAL TARGET',
+                    style: TextStyle(
+                      color: Color(0xFFDCE6FF),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    '${finalDiscount.toStringAsFixed(2)}%',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: _elapsedProgress(slot)),
+              duration: AppMotion.normal,
+              curve: AppMotion.curve,
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 9,
+                color: AppColors.tealAccent,
+                backgroundColor: Colors.white.withValues(alpha: 0.24),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          const Text(
+            'Discount grows a little every day',
+            style: TextStyle(color: Color(0xFFDCE6FF), fontSize: 12),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Final discount at deadline: ${_formatDeadline(deadline)}',
+            style: const TextStyle(color: Colors.white, fontSize: 12.5),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SlotCountdown(
+            key: ValueKey('${slot['deadline']}:${slot['serverTime']}'),
+            deadline: deadline,
+            clockOffset: _clockOffset,
+            onReachedZero: _refreshAfterDeadline,
+          ),
+        ],
       ),
     );
   }
@@ -290,36 +346,106 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
     final minimum = (slot['minParticipants'] as num?)?.toInt() ?? 1;
     final stock = (slot['stockQuantity'] as num?)?.toInt();
     final quantity = (slot['quantityPerUser'] as num?)?.toInt() ?? 1;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Group', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 6),
-        Text('$count joined', style: Theme.of(context).textTheme.bodyMedium),
-        if (stock != null && stock < count) ...[
-          const SizedBox(height: 6),
-          const Text('Limited stock, first come first served'),
-        ],
-        if (minimum > 1) ...[
-          const SizedBox(height: 14),
-          Text('Minimum $minimum needed: ${count.clamp(0, minimum)}/$minimum'),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: (count / minimum).clamp(0.0, 1.0).toDouble(),
-            minHeight: 7,
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text(
+                'Group',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textColor,
+                ),
+              ),
+              const Spacer(),
+              StatusPill(
+                label: '$count joined',
+                icon: AppIcons.groups,
+                color: AppColors.royalBlueColor,
+                backgroundColor: AppColors.royalSoft,
+                compact: true,
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'If the minimum is not reached, this slot is cancelled and no booking is made.',
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            slot['status'] == 'OPEN'
+                ? '${count + 1} people are saving together on this slot.'
+                : '$count people were part of this slot.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.mutedTextColor,
+                ),
           ),
+          if (stock != null && stock < count) ...[
+            const SizedBox(height: AppSpacing.md),
+            _inlineNotice(
+              icon: AppIcons.warning,
+              color: AppColors.warningColor,
+              background: AppColors.warningSoft,
+              text: 'Limited stock, first come first served',
+            ),
+          ],
+          if (minimum > 1) ...[
+            const SizedBox(height: AppSpacing.lg),
+            AppProgress(
+              value: (count / minimum).clamp(0.0, 1.0).toDouble(),
+              color: AppColors.tealAccent,
+              backgroundColor: AppColors.canvasColor,
+              label: 'Minimum $minimum needed: ${count.clamp(0, minimum)}/$minimum',
+              trailing: '${((count / minimum).clamp(0.0, 1.0) * 100).round()}%',
+            ),
+            const SizedBox(height: AppSpacing.md),
+            _inlineNotice(
+              icon: AppIcons.info,
+              color: AppColors.mutedTextColor,
+              background: AppColors.canvasColor,
+              text:
+                  'If the minimum is not reached, this slot is cancelled and no booking is made.',
+            ),
+          ],
+          if (quantity > 1) ...[
+            const SizedBox(height: AppSpacing.md),
+            _inlineNotice(
+              icon: AppIcons.package,
+              color: AppColors.royalBlueColor,
+              background: AppColors.royalSoft,
+              text: 'Quantity per user: $quantity',
+            ),
+          ],
         ],
-        if (quantity > 1) ...[
-          const SizedBox(height: 8),
-          Text('Quantity per user: $quantity'),
-        ],
-      ],
+      ),
     );
   }
+
+  Widget _inlineNotice({
+    required IconData icon,
+    required Color color,
+    required Color background,
+    required String text,
+  }) =>
+      Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(color: color, fontSize: 12, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _buildActions(Map<String, dynamic> slot) {
     final status = slot['status']?.toString();
@@ -329,36 +455,38 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
         deadline == null || deadline.isAfter(DateTime.now().add(_clockOffset));
     if (status == 'CANCELLED') return const SizedBox.shrink();
     if (status == 'CLOSED' && slot['myBookingId'] != null) {
-      return SizedBox(
-        width: double.infinity,
-        child: FilledButton(
-          onPressed: _busy ? null : _openBooking,
-          child: const Text('View my booking'),
-        ),
+      return AppButton(
+        label: 'View my booking',
+        icon: AppIcons.orders,
+        onPressed: _busy ? null : _openBooking,
+        expanded: true,
       );
     }
     if (status == 'CLOSED') {
-      return const SizedBox(
-        width: double.infinity,
-        child: FilledButton(onPressed: null, child: Text('Slot closed')),
+      return AppButton(
+        label: 'Slot closed',
+        onPressed: null,
+        expanded: true,
+        variant: AppButtonVariant.secondary,
       );
     }
     if (status != 'OPEN' || !beforeDeadline) {
-      return const SizedBox(
-        width: double.infinity,
-        child: FilledButton(onPressed: null, child: Text('Closing…')),
+      return AppButton(
+        label: 'Closing…',
+        onPressed: null,
+        expanded: true,
+        variant: AppButtonVariant.secondary,
       );
     }
     if (isMember) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: null,
-              child: const Text("You're in ✓"),
-            ),
+          AppButton(
+            label: "You're in ✓",
+            icon: AppIcons.checkCircle,
+            onPressed: null,
+            expanded: true,
           ),
           TextButton(
             onPressed: _busy ? null : _confirmLeave,
@@ -367,22 +495,12 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
         ],
       );
     }
-    return SizedBox(
-      width: double.infinity,
-      child: FilledButton(
-        onPressed: _busy ? null : () => _performAction(join: true),
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primaryGreenColor,
-          padding: const EdgeInsets.symmetric(vertical: 14),
-        ),
-        child: _busy
-            ? const SizedBox.square(
-                dimension: 22,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Colors.white),
-              )
-            : const Text('Join slot'),
-      ),
+    return AppButton(
+      label: 'Join slot',
+      icon: AppIcons.groups,
+      onPressed: _busy ? null : () => _performAction(join: true),
+      loading: _busy,
+      expanded: true,
     );
   }
 
@@ -398,94 +516,175 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
     final category = slot?['categoryId'];
     final categoryName =
         category is Map ? category['name']?.toString().trim() : null;
+    final status = slot?['status']?.toString();
     return Scaffold(
-      backgroundColor: const Color(0xffF6F7F5),
+      backgroundColor: AppColors.canvasColor,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: IconButton(
-          tooltip: '',
-          onPressed: () => Navigator.maybePop(context),
-          icon: const BackButtonIcon(),
+        leading: Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.md),
+          child: AppIconButton(
+            icon: AppIcons.chevronLeft,
+            tooltip: 'Back',
+            onPressed: () => Navigator.maybePop(context),
+          ),
         ),
         title: const Text('Slot details'),
-        backgroundColor: const Color(0xffF6F7F5),
         actions: [
-          IconButton(
+          AppIconButton(
+            icon: AppIcons.share,
             tooltip: 'Share slot',
             onPressed: slot == null ? null : () => _share(slot),
-            icon: const Icon(Icons.share_outlined),
           ),
+          const SizedBox(width: AppSpacing.sm),
         ],
       ),
       body: _loading && slot == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.royalBlueColor),
+            )
           : slot == null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error ?? 'Could not load this slot.'),
-                      const SizedBox(height: 8),
-                      TextButton(onPressed: _load, child: const Text('Retry')),
-                    ],
-                  ),
+              ? AppStateView(
+                  icon: AppIcons.alert,
+                  title: _error ?? 'Could not load this slot.',
+                  description: 'Check your connection and try again.',
+                  actionLabel: 'Retry',
+                  onAction: () => _load(),
+                  error: true,
                 )
               : SizedBox.expand(
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 600),
+                      constraints: const BoxConstraints(maxWidth: 720),
                       child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.md,
+                          AppSpacing.lg,
+                          AppSpacing.xl,
+                        ),
                         children: [
                           if (slot['status'] == 'CANCELLED')
                             Container(
-                              margin: const EdgeInsets.only(bottom: 16),
-                              padding: const EdgeInsets.all(14),
+                              margin: const EdgeInsets.only(
+                                bottom: AppSpacing.lg,
+                              ),
+                              padding: const EdgeInsets.all(AppSpacing.lg),
                               decoration: BoxDecoration(
-                                color: Colors.grey.shade300,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                'This slot was cancelled${slot['cancelReason'] == null ? '.' : ': ${slot['cancelReason']}'}',
-                              ),
-                            ),
-                          Text(title,
-                              style: Theme.of(context).textTheme.headlineSmall),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              if (categoryName != null &&
-                                  categoryName.isNotEmpty)
-                                Chip(label: Text(categoryName)),
-                              if (slot['city']?.toString().isNotEmpty == true)
-                                Chip(label: Text(slot['city'].toString())),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          _buildHeroCard(slot),
-                          if (slot['isMember'] == true &&
-                              slot['status'] == 'OPEN')
-                            Card(
-                              color: Colors.white,
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Text(
-                                  'Your discount: ${_currentDiscount(slot).toStringAsFixed(2)}% now, ${_finalDiscount(slot).toStringAsFixed(2)}% at the deadline',
+                                color: AppColors.errorSoft,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.lg),
+                                border: Border.all(
+                                  color: AppColors.errorColor.withValues(
+                                    alpha: 0.18,
+                                  ),
                                 ),
                               ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    AppIcons.warning,
+                                    color: AppColors.errorColor,
+                                    size: 19,
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      'This slot was cancelled${slot['cancelReason'] == null ? '.' : ': ${slot['cancelReason']}'}',
+                                      style: const TextStyle(
+                                        color: AppColors.errorColor,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          const SizedBox(height: 12),
+                          Text(
+                            title,
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.sm,
+                            children: [
+                              if (status != null)
+                                StatusPill(
+                                  label: status.toLowerCase(),
+                                  color: switch (status) {
+                                    'OPEN' => AppColors.successColor,
+                                    'CLOSED' => AppColors.royalBlueColor,
+                                    _ => AppColors.errorColor,
+                                  },
+                                  backgroundColor: switch (status) {
+                                    'OPEN' => AppColors.successSoft,
+                                    'CLOSED' => AppColors.royalSoft,
+                                    _ => AppColors.errorSoft,
+                                  },
+                                  icon: status == 'OPEN'
+                                      ? AppIcons.checkCircle
+                                      : AppIcons.info,
+                                ),
+                              if (categoryName != null &&
+                                  categoryName.isNotEmpty)
+                                StatusPill(
+                                  label: categoryName,
+                                  color: AppColors.navyColor,
+                                  backgroundColor: AppColors.navySoft,
+                                ),
+                              if (slot['city']?.toString().isNotEmpty == true)
+                                StatusPill(
+                                  label: slot['city'].toString(),
+                                  icon: AppIcons.mapPin,
+                                  color: AppColors.mutedTextColor,
+                                  backgroundColor: AppColors.canvasColor,
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          _buildHeroCard(slot),
+                          if (slot['isMember'] == true &&
+                              slot['status'] == 'OPEN') ...[
+                            const SizedBox(height: AppSpacing.md),
+                            _inlineNotice(
+                              icon: AppIcons.percent,
+                              color: AppColors.tealAccent,
+                              background: AppColors.tealSoft,
+                              text:
+                                  'Your discount: ${_currentDiscount(slot).toStringAsFixed(2)}% now, ${_finalDiscount(slot).toStringAsFixed(2)}% at the deadline',
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.lg),
                           _buildGroupSection(slot),
                           if (productDescription != null &&
                               productDescription.isNotEmpty) ...[
-                            const SizedBox(height: 20),
-                            Text('About',
-                                style: Theme.of(context).textTheme.titleMedium),
-                            const SizedBox(height: 6),
-                            Text(productDescription),
+                            const SizedBox(height: AppSpacing.xl),
+                            Text(
+                              'About',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              productDescription,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    color: AppColors.mutedTextColor,
+                                    height: 1.55,
+                                  ),
+                            ),
                           ],
+                          const SizedBox(height: AppSpacing.xl),
+                          _inlineNotice(
+                            icon: AppIcons.shieldCheck,
+                            color: AppColors.royalBlueColor,
+                            background: AppColors.royalSoft,
+                            text:
+                                'Verified group slot · A booking is created automatically when the slot closes.',
+                          ),
                         ],
                       ),
                     ),
@@ -499,9 +698,20 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                 alignment: Alignment.center,
                 heightFactor: 1,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 600),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      border: Border(
+                        top: BorderSide(color: AppColors.borderColor),
+                      ),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                    ),
                     child: _buildActions(slot),
                   ),
                 ),
@@ -596,10 +806,20 @@ class _SlotCountdownState extends State<SlotCountdown> {
   }
 
   @override
-  Widget build(BuildContext context) => Text(
-        SlotCountdown.formatRemaining(_remaining()),
-        key: const ValueKey('slot-countdown'),
-        style:
-            const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.schedule, size: 15, color: Colors.white),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            SlotCountdown.formatRemaining(_remaining()),
+            key: const ValueKey('slot-countdown'),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+            ),
+          ),
+        ],
       );
 }
