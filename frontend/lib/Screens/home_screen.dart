@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
 import '../core/network/api_client.dart';
+import '../ui/design_system.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -69,19 +70,23 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Choose your city'),
-        content: TextField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'City')),
+        content: AppTextField(
+          label: 'City',
+          controller: controller,
+          icon: AppIcons.mapPin,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () =>
-                  Navigator.pop(dialogContext, controller.text.trim()),
-              child: const Text('Apply')),
+          AppButton(
+            label: 'Apply',
+            compact: true,
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+          ),
         ],
       ),
     );
@@ -95,93 +100,191 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xffF6F7F5),
+      backgroundColor: AppColors.canvasColor,
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(child: _header()),
-            SliverToBoxAdapter(child: _search()),
-            SliverToBoxAdapter(child: _hero()),
-            SliverToBoxAdapter(
-                child: _sectionHeader('Shop by category', 'See all')),
-            SliverToBoxAdapter(child: _categoryList()),
-            SliverToBoxAdapter(
-                child: _sectionHeader('Group bookings near you', 'View all')),
-            if (_loading)
+        child: RefreshIndicator(
+          color: AppColors.royalBlueColor,
+          onRefresh: _loadMarketplace,
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            slivers: [
+              SliverToBoxAdapter(child: _header()),
+              SliverToBoxAdapter(child: _search()),
+              SliverToBoxAdapter(child: _hero()),
+              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
               const SliverToBoxAdapter(
-                  child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator())))
-            else if (_loadError != null)
-              SliverToBoxAdapter(
-                  child: _stateMessage(_loadError!, onRetry: _loadMarketplace))
-            else if (_slots.isEmpty)
-              SliverToBoxAdapter(
-                  child: _stateMessage(
-                      'No open slots in $_city yet. Create one and invite others.'))
-            else
-              SliverList.builder(
-                itemCount: _slots.length,
-                itemBuilder: (context, index) => _dealCard(_slots[index]),
+                child: SectionHeading(
+                  title: 'Shop by category',
+                  subtitle: 'Pick what you want to buy together',
+                ),
               ),
-            SliverToBoxAdapter(
-                child: _sectionHeader('Recently created slots', '')),
-            SliverToBoxAdapter(child: _recentGroups()),
-            SliverToBoxAdapter(child: _requestBanner()),
-            const SliverToBoxAdapter(child: SizedBox(height: 105)),
-          ],
+              SliverToBoxAdapter(child: _categoryList()),
+              const SliverToBoxAdapter(
+                child: SectionHeading(
+                  title: 'Group bookings near you',
+                  subtitle: 'Live slots with discounts that keep growing',
+                ),
+              ),
+              if (_loading)
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 320,
+                    child: AppSkeletonList(count: 3, itemHeight: 92),
+                  ),
+                )
+              else if (_loadError != null)
+                SliverToBoxAdapter(
+                  child: _stateMessage(_loadError!, onRetry: _loadMarketplace),
+                )
+              else if (_slots.isEmpty)
+                SliverToBoxAdapter(
+                  child: _stateMessage(
+                      'No open slots in $_city yet. Create one and invite others.'),
+                )
+              else
+                SliverList.builder(
+                  itemCount: _slots.length,
+                  itemBuilder: (context, index) => _dealCard(_slots[index]),
+                ),
+              const SliverToBoxAdapter(
+                child: SectionHeading(
+                  title: 'Recently created slots',
+                  subtitle: 'Fresh groups from your community',
+                ),
+              ),
+              SliverToBoxAdapter(child: _recentGroups()),
+              SliverToBoxAdapter(child: _requestBanner()),
+              const SliverToBoxAdapter(child: SizedBox(height: 104)),
+            ],
+          ),
         ),
       ),
-      bottomNavigationBar: _bottomNav(),
+      bottomNavigationBar: AppBottomNavigationBar(
+        currentIndex: _selectedTab,
+        onTap: (index) {
+          setState(() => _selectedTab = index);
+          final current = ModalRoute.of(context)?.settings.name;
+          final route = AppNavigation.tabRoutes[index];
+          if (index == 0 || current == route) return;
+          Navigator.of(context)
+              .pushNamed(
+                route,
+                arguments: index == 1
+                    ? {'categoryId': '', 'name': 'All slots'}
+                    : null,
+              )
+              .then((_) {
+            if (mounted) setState(() => _selectedTab = 0);
+          });
+        },
+      ),
     );
   }
 
+  String get _greeting {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   Widget _header() => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.sm,
+        ),
         child: Row(
           children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                  color: AppColors.primaryGreenColor,
-                  borderRadius: BorderRadius.circular(14)),
-              child: const Icon(Icons.handshake_outlined, color: Colors.white),
-            ),
-            const SizedBox(width: 11),
             Expanded(
-              child: InkWell(
-                onTap: _selectCity,
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('BuyTogether',
-                          style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              height: 1.1)),
-                      Row(children: [
-                        Icon(Icons.location_on,
-                            size: 14, color: AppColors.primaryGreenColor),
-                        SizedBox(width: 3),
-                        Text('Delivering to  $_city',
-                            style: TextStyle(
-                                fontSize: 12, color: Color(0xff667068)))
-                      ])
-                    ]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _greeting,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  const Text(
+                    'BuyTogether',
+                    style: TextStyle(
+                      color: AppColors.navyColor,
+                      fontSize: 23,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                    ),
+                  ),
+                ],
               ),
             ),
-            IconButton(
-                onPressed: () => Navigator.pushNamed(context, '/notifications'),
-                icon: const Icon(Icons.notifications_none_rounded, size: 25)),
+            InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              onTap: _selectCity,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.borderColor),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      AppIcons.mapPin,
+                      size: 15,
+                      color: AppColors.royalBlueColor,
+                    ),
+                    const SizedBox(width: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 110),
+                      child: Text(
+                        _city,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.navyColor,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      AppIcons.chevronRight,
+                      size: 13,
+                      color: AppColors.mutedTextColor,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            AppIconButton(
+              icon: AppIcons.notifications,
+              tooltip: 'Notifications',
+              badge: true,
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/notifications'),
+            ),
           ],
         ),
       );
 
   Widget _search() => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.xs,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
         child: TextField(
           textInputAction: TextInputAction.search,
           onSubmitted: (value) => Navigator.pushNamed(context, '/slots',
@@ -191,136 +294,223 @@ class _HomeScreenState extends State<HomeScreen> {
                 'search': value
               }),
           decoration: InputDecoration(
-            hintText: 'Search open slots by product or brand',
-            hintStyle: const TextStyle(fontSize: 14, color: Color(0xff8B938D)),
-            prefixIcon: const Icon(Icons.search_rounded,
-                color: AppColors.primaryGreenColor),
-            suffixIcon:
-                const Icon(Icons.tune_rounded, color: Color(0xff68736B)),
+            hintText: 'Search products, brands or groups',
+            prefixIcon: const Icon(AppIcons.search, size: 20),
+            suffixIcon: Padding(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppColors.navySoft,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: const Icon(
+                  AppIcons.filter,
+                  size: 17,
+                  color: AppColors.navyColor,
+                ),
+              ),
+            ),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: AppColors.surface,
             contentPadding: const EdgeInsets.symmetric(vertical: 14),
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(15),
-                borderSide: BorderSide.none),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderSide: const BorderSide(color: AppColors.borderColor),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderSide: const BorderSide(color: AppColors.borderColor),
+            ),
           ),
         ),
       );
 
   Widget _hero() => Container(
-        margin: const EdgeInsets.fromLTRB(18, 0, 18, 20),
-        padding: const EdgeInsets.fromLTRB(20, 18, 16, 17),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          gradient: const LinearGradient(
-              colors: [Color(0xff0A4F36), Color(0xff16734B)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight),
+        margin: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.md,
         ),
-        child: Row(children: [
-          Expanded(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.xl,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          gradient: const LinearGradient(
+            colors: [AppColors.navyColor, AppColors.royalBlueColor],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.royalBlueColor.withValues(alpha: 0.22),
+              blurRadius: 30,
+              offset: const Offset(0, 14),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
               child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .14),
-                        borderRadius: BorderRadius.circular(20)),
-                    child: const Text('THE MORE, THE MERRIER',
-                        style: TextStyle(
-                            color: Colors.white,
-                            letterSpacing: .8,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold))),
-                const SizedBox(height: 10),
-                const Text('Big buys.\nBetter prices.',
-                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: const Text(
+                      'VERIFIED GROUP BUYING',
+                      style: TextStyle(
                         color: Colors.white,
-                        fontSize: 25,
+                        letterSpacing: 0.8,
+                        fontSize: 9,
                         fontWeight: FontWeight.w800,
-                        height: 1.04)),
-                const SizedBox(height: 7),
-                const Text('Join a slot and unlock a better discount.',
-                    style: TextStyle(color: Color(0xffD5E8DC), fontSize: 12)),
-                const SizedBox(height: 13),
-                FilledButton(
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const Text(
+                    'Big buys.\nBetter prices.',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      height: 1.06,
+                      letterSpacing: -0.6,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  const Text(
+                    'Join a slot and unlock a better discount with every passing day.',
+                    style: TextStyle(color: Color(0xFFDCE6FF), fontSize: 12.5),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  FilledButton.icon(
                     onPressed: () => Navigator.pushNamed(context, '/slots',
                         arguments: {'categoryId': '', 'name': 'All slots'}),
                     style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xffD9F36A),
-                        foregroundColor: const Color(0xff123C2A),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 9),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                    child: const Text('Explore slots',
-                        style: TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.bold)))
-              ])),
-          const SizedBox(width: 8),
-          Container(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.navyColor,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: 10,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                    ),
+                    icon: const Icon(AppIcons.arrowRight, size: 16),
+                    label: const Text(
+                      'Explore slots',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Container(
               width: 82,
               height: 82,
               decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .12),
-                  shape: BoxShape.circle),
-              child: const Icon(Icons.groups_2_outlined,
-                  size: 52, color: Color(0xffD9F36A))),
-        ]),
-      );
-
-  Widget _sectionHeader(String title, String action) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 2, 18, 12),
-        child:
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(title,
-              style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          Text(action,
-              style: const TextStyle(
-                  color: AppColors.primaryGreenColor,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold))
-        ]),
+                color: Colors.white.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+              ),
+              child: const Icon(
+                AppIcons.groups,
+                size: 42,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
       );
 
   Widget _categoryList() {
     final shopCategories = _displayCategories;
+    if (shopCategories.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
+        child: Text(
+          'Categories will appear here once they are available.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
+    }
     return SizedBox(
-      height: 104,
+      height: 116,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
         scrollDirection: Axis.horizontal,
         itemCount: shopCategories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 13),
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
         itemBuilder: (context, index) {
           final item = shopCategories[index];
           final name = item['name']?.toString() ?? 'Category';
-          return GestureDetector(
+          return SizedBox(
+            width: 104,
+            child: AppCard(
+              padding: const EdgeInsets.all(AppSpacing.md),
               onTap: () => Navigator.pushNamed(context, '/slots',
                   arguments: {'_id': item['_id'], 'name': name}),
-              child: SizedBox(
-                  width: 116,
-                  child: Column(children: [
-                    Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(17)),
-                        child: Icon(
-                            _categoryIcon(item['slug']?.toString() ?? ''),
-                            color: AppColors.primaryGreenColor,
-                            size: 27)),
-                    const SizedBox(height: 4),
-                    Text(name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w600))
-                  ])));
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppColors.royalSoft,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: Icon(
+                      _categoryIcon(item['slug']?.toString() ?? ''),
+                      color: AppColors.royalBlueColor,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    name,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
         },
       ),
     );
@@ -328,28 +518,80 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _recentGroups() {
     if (_slots.isEmpty) {
-      return const Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 18),
-          child: Text('No recent open slots in this city yet.',
-              style: TextStyle(color: Color(0xff68736B))));
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Text(
+          'No recent open slots in this city yet.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
     }
     return Column(
       children: _slots.take(4).map((slot) {
         final category = slot['categoryId'] is Map
             ? (slot['categoryId'] as Map)['name']
             : 'Group booking';
-        return Card(
-          margin: const EdgeInsets.fromLTRB(18, 0, 18, 8),
-          color: Colors.white,
-          child: ListTile(
-            leading: const Icon(Icons.event_available_outlined,
-                color: AppColors.primaryGreenColor),
-            title: Text(slot['productName']?.toString() ?? 'Group slot'),
-            subtitle: Text(
-                '$category · ${slot['participantCount'] ?? 1} people · ${slot['city'] ?? _city} · ${((slot['currentDiscountPercent'] as num?)?.toDouble() ?? 1.0).toStringAsFixed(2)}% off'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.pushNamed(context, '/slots/detail',
-                arguments: slot['_id']),
+        return AppCard(
+          margin: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          onTap: () => Navigator.pushNamed(context, '/slots/detail',
+              arguments: slot['_id']),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.tealSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: const Icon(
+                  AppIcons.groups,
+                  size: 19,
+                  color: AppColors.tealAccent,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      slot['productName']?.toString() ?? 'Group slot',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textColor,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '$category · ${slot['participantCount'] ?? 1} people · ${slot['city'] ?? _city}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                AppIcons.chevronRight,
+                size: 17,
+                color: AppColors.mutedTextColor,
+              ),
+            ],
           ),
         );
       }).toList(),
@@ -383,124 +625,146 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildDealCard(
-      {required String slotId,
-      required String title,
-      required String subtitle,
-      required String? imageUrl,
-      required double discount,
-      required double maxDiscount,
-      required int participants,
-      required String time,
-      required String badge}) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(18, 0, 18, 13),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(19),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: .035),
-                blurRadius: 12,
-                offset: const Offset(0, 4))
-          ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-              width: 92,
-              height: 92,
-              decoration: BoxDecoration(
-                  color: const Color(0xffF5F6F3),
-                  borderRadius: BorderRadius.circular(14)),
-              child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
+  Widget _buildDealCard({
+    required String slotId,
+    required String title,
+    required String subtitle,
+    required String? imageUrl,
+    required double discount,
+    required double maxDiscount,
+    required int participants,
+    required String time,
+    required String badge,
+  }) {
+    return AppCard(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      onTap: () =>
+          Navigator.pushNamed(context, '/slots/detail', arguments: slotId),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 88,
+                height: 88,
+                decoration: BoxDecoration(
+                  color: AppColors.canvasColor,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   child: imageUrl == null
-                      ? const Icon(Icons.inventory_2_outlined,
-                          size: 40, color: Color(0xff87958A))
-                      : Image.network(imageUrl,
+                      ? const Icon(
+                          AppIcons.package,
+                          size: 36,
+                          color: AppColors.mutedTextColor,
+                        )
+                      : Image.network(
+                          imageUrl,
                           fit: BoxFit.contain,
                           errorBuilder: (_, __, ___) => const Icon(
-                              Icons.inventory_2_outlined,
-                              size: 40,
-                              color: Color(0xff87958A))))),
-          const SizedBox(width: 12),
-          Expanded(
-              child: Column(
+                            AppIcons.package,
+                            size: 36,
+                            color: AppColors.mutedTextColor,
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                        color: const Color(0xffE9F5EC),
-                        borderRadius: BorderRadius.circular(5)),
-                    child: Text(badge,
-                        style: const TextStyle(
-                            fontSize: 9,
-                            color: AppColors.primaryGreenColor,
-                            fontWeight: FontWeight.w800))),
-                const SizedBox(height: 5),
-                Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 14)),
-                Text(subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11, color: Color(0xff7D867F))),
-                const SizedBox(height: 7),
-                Row(children: [
-                  Text(
-                      '${discount.toStringAsFixed(discount.truncateToDouble() == discount ? 0 : 1)}% off',
+                    StatusPill(
+                      label: badge,
+                      color: AppColors.tealAccent,
+                      backgroundColor: AppColors.tealSoft,
+                      compact: true,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      '${discount.toStringAsFixed(discount.truncateToDouble() == discount ? 0 : 2)}% off',
                       style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primaryGreenColor)),
-                ]),
-              ])),
-        ]),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-              child: ClipRRect(
-                  borderRadius: BorderRadius.circular(5),
-                  child: LinearProgressIndicator(
-                      value: (discount / (maxDiscount <= 0 ? 10 : maxDiscount))
-                          .clamp(0, 1)
-                          .toDouble(),
-                      minHeight: 7,
-                      color: AppColors.primaryGreenColor,
-                      backgroundColor: const Color(0xffE9EEE9)))),
-          const SizedBox(width: 9),
-          Text('$participants participants',
-              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          const Icon(Icons.schedule_rounded,
-              size: 14, color: Color(0xff7D867F)),
-          const SizedBox(width: 4),
-          Text(time,
-              style: const TextStyle(fontSize: 11, color: Color(0xff68736B))),
-          const Spacer(),
-          SizedBox(
-              height: 34,
-              child: FilledButton(
-                  onPressed: () => Navigator.pushNamed(context, '/slots/detail',
-                      arguments: slotId),
-                  style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primaryGreenColor,
-                      padding: const EdgeInsets.symmetric(horizontal: 15),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10))),
-                  child: const Text('View slot',
-                      style: TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.bold))))
-        ]),
-      ]),
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.tealAccent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          AppProgress(
+            value: (discount / (maxDiscount <= 0 ? 10 : maxDiscount))
+                .clamp(0, 1)
+                .toDouble(),
+            color: AppColors.tealAccent,
+            backgroundColor: AppColors.canvasColor,
+            label: 'Discount towards target',
+            trailing: '${maxDiscount.toStringAsFixed(2)}% max',
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              const Icon(
+                AppIcons.clock,
+                size: 14,
+                color: AppColors.mutedTextColor,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                time,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              const Icon(
+                AppIcons.groups,
+                size: 14,
+                color: AppColors.mutedTextColor,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                '$participants joined',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const Spacer(),
+              AppButton(
+                label: 'View slot',
+                compact: true,
+                onPressed: () => Navigator.pushNamed(
+                  context,
+                  '/slots/detail',
+                  arguments: slotId,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -508,15 +772,26 @@ class _HomeScreenState extends State<HomeScreen> {
     final category = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       showDragHandle: true,
+      backgroundColor: AppColors.surface,
       builder: (sheetContext) => SafeArea(
         child: ListView(shrinkWrap: true, children: [
           const Padding(
-              padding: EdgeInsets.fromLTRB(20, 8, 20, 14),
-              child: Text('Choose a category',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.md,
+            ),
+            child: Text(
+              'Choose a category',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+          ),
           ..._displayCategories.map((item) => ListTile(
-                leading: Icon(_categoryIcon(item['slug']?.toString() ?? ''),
-                    color: AppColors.primaryGreenColor),
+                leading: Icon(
+                  _categoryIcon(item['slug']?.toString() ?? ''),
+                  color: AppColors.royalBlueColor,
+                ),
                 title: Text(item['name']?.toString() ?? 'Category'),
                 onTap: () => Navigator.pop(sheetContext, item),
               )),
@@ -531,110 +806,100 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _requestBanner() => Container(
-        margin: const EdgeInsets.fromLTRB(18, 4, 18, 0),
-        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          0,
+        ),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
-            color: const Color(0xffEAF3EC),
-            borderRadius: BorderRadius.circular(17)),
-        child: Row(children: [
-          const Icon(Icons.add_circle_outline_rounded,
-              color: AppColors.primaryGreenColor, size: 28),
-          const SizedBox(width: 11),
-          const Expanded(
+          color: AppColors.navySoft,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppColors.royalSoft),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: const Icon(
+                AppIcons.plus,
+                color: AppColors.royalBlueColor,
+                size: 21,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            const Expanded(
               child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text('Can’t find your group booking?',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                Text('Create a slot and invite others to join.',
-                    style: TextStyle(fontSize: 11, color: Color(0xff667068)))
-              ])),
-          TextButton(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Can’t find your group booking?',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      color: AppColors.navyColor,
+                    ),
+                  ),
+                  SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Create a slot and invite others to join.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.mutedTextColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            AppButton(
+              label: 'Create',
+              compact: true,
+              variant: AppButtonVariant.secondary,
               onPressed: _createSlot,
-              child: const Text('Create',
-                  style: TextStyle(
-                      color: AppColors.primaryGreenColor,
-                      fontWeight: FontWeight.bold)))
-        ]),
-      );
-
-  Widget _bottomNav() => BottomNavigationBar(
-        currentIndex: _selectedTab,
-        onTap: (index) {
-          setState(() => _selectedTab = index);
-          final route = switch (index) {
-            1 => '/slots',
-            2 => '/bookings',
-            3 => '/notifications',
-            4 => '/profile',
-            _ => null
-          };
-          if (route != null) {
-            Navigator.pushNamed(context, route,
-                    arguments: index == 1
-                        ? {'categoryId': '', 'name': 'All slots'}
-                        : null)
-                .then((_) {
-              if (mounted) setState(() => _selectedTab = 0);
-            });
-          }
-        },
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        selectedItemColor: AppColors.primaryGreenColor,
-        unselectedItemColor: const Color(0xff87918A),
-        selectedFontSize: 10,
-        unselectedFontSize: 10,
-        items: const [
-          BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home_rounded),
-              label: 'Home'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.search_rounded), label: 'Explore'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.event_available_outlined), label: 'Bookings'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.notifications_none_rounded), label: 'Updates'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline_rounded), label: 'Profile'),
-        ],
+            ),
+          ],
+        ),
       );
 
   Widget _stateMessage(String message, {VoidCallback? onRetry}) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-              color: Colors.white, borderRadius: BorderRadius.circular(16)),
-          child: Column(children: [
-            Text(message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xff68736B))),
-            if (onRetry != null)
-              TextButton(onPressed: onRetry, child: const Text('Try again'))
-          ]),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: AppStateView(
+          icon: AppIcons.alert,
+          title: 'Could not load slots',
+          description: message,
+          actionLabel: onRetry == null ? null : 'Try again',
+          onAction: onRetry,
+          error: true,
         ),
       );
 
   IconData _categoryIcon(String slug) {
     switch (slug) {
       case 'automobile':
-        return Icons.directions_car_outlined;
+        return AppIcons.mapPin;
       case 'electronics-gadgets':
-        return Icons.devices_outlined;
+        return AppIcons.sparkles;
       case 'machinery':
-        return Icons.precision_manufacturing_outlined;
+        return AppIcons.package;
       case 'construction-material':
-        return Icons.construction_outlined;
+        return AppIcons.tag;
       case 'property-buying':
-        return Icons.real_estate_agent_outlined;
+        return AppIcons.shieldCheck;
       case 'flat':
-        return Icons.apartment_outlined;
+        return AppIcons.home;
       default:
-        return Icons.category_outlined;
+        return AppIcons.tag;
     }
   }
 }

@@ -1,12 +1,17 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
 import '../app_colors.dart';
 import '../core/network/api_client.dart';
+import '../ui/design_system.dart';
 
 class SlotCreateScreen extends StatefulWidget {
   const SlotCreateScreen({super.key, this.categoryId, this.categoryName});
+
   final String? categoryId;
   final String? categoryName;
+
   @override
   State<SlotCreateScreen> createState() => _SlotCreateScreenState();
 }
@@ -20,6 +25,7 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
   final _city = TextEditingController();
   DateTime _deadline = DateTime.now().add(const Duration(days: 1));
   bool _saving = false;
+
   @override
   void dispose() {
     _name.dispose();
@@ -99,65 +105,281 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      backgroundColor: const Color(0xffF6F7F5),
-      appBar: AppBar(
+        backgroundColor: AppColors.canvasColor,
+        appBar: AppBar(
           title: const Text('Create a slot'),
-          backgroundColor: const Color(0xffF6F7F5)),
-      body: Form(
+          actions: [
+            AppIconButton(
+              icon: AppIcons.info,
+              tooltip: 'How slots work',
+              onPressed: () => Navigator.pushNamed(context, '/help'),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+        ),
+        body: Form(
           key: _form,
-          child: ListView(padding: const EdgeInsets.all(18), children: [
-            Text(
-                'Category: ${widget.categoryName ?? 'Select a category first'}',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 14),
-            _field(_name, 'Product name', min: 2),
-            const SizedBox(height: 12),
-            _field(_description, 'Description', min: 3, lines: 3),
-            const SizedBox(height: 12),
-            _field(_brand, 'Brand / model (optional)', optional: true),
-            const SizedBox(height: 12),
-            _field(_quantity, 'Quantity per user', number: true),
-            const SizedBox(height: 12),
-            _field(_city, 'City', min: 2),
-            const SizedBox(height: 14),
-            OutlinedButton.icon(
-                onPressed: _pickDeadline,
-                icon: const Icon(Icons.schedule),
-                label: const Text('Slot closes on')),
-            const SizedBox(height: 22),
-            FilledButton(
-                onPressed: _saving ? null : _submit,
-                style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primaryGreenColor,
-                    padding: const EdgeInsets.all(15)),
-                child: _saving
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('Create slot')),
-          ])));
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              120,
+            ),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  gradient: const LinearGradient(
+                    colors: [AppColors.navyColor, AppColors.royalBlueColor],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                      child: const Icon(
+                        AppIcons.groups,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Start a buying group',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'You are the first member. Invite others before the deadline.',
+                            style: TextStyle(
+                              color: Color(0xFFDCE6FF),
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              _sectionTitle('Category'),
+              AppCard(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Row(
+                  children: [
+                    const Icon(
+                      AppIcons.tag,
+                      color: AppColors.royalBlueColor,
+                      size: 20,
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Selected category',
+                            style: TextStyle(
+                              color: AppColors.mutedTextColor,
+                              fontSize: 11,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            widget.categoryName ?? 'Select a category first',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const StatusPill(
+                      label: 'ready',
+                      color: AppColors.tealAccent,
+                      backgroundColor: AppColors.tealSoft,
+                      compact: true,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              _sectionTitle('Product details'),
+              AppCard(
+                child: Column(
+                  children: [
+                    _field(_name, 'Product name', icon: AppIcons.package, min: 2),
+                    const SizedBox(height: AppSpacing.md),
+                    _field(
+                      _description,
+                      'Description',
+                      icon: AppIcons.info,
+                      min: 3,
+                      lines: 3,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _field(
+                      _brand,
+                      'Brand / model (optional)',
+                      icon: AppIcons.tag,
+                      optional: true,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              _sectionTitle('Group settings'),
+              AppCard(
+                child: Column(
+                  children: [
+                    _field(
+                      _quantity,
+                      'Quantity per user',
+                      icon: AppIcons.groups,
+                      number: true,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _field(
+                      _city,
+                      'City',
+                      icon: AppIcons.mapPin,
+                      min: 2,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      onTap: _pickDeadline,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          14,
+                          AppSpacing.lg,
+                          14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.canvasColor,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          border: Border.all(color: AppColors.borderColor),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              AppIcons.calendar,
+                              size: 19,
+                              color: AppColors.mutedTextColor,
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Slot closes on',
+                                    style: TextStyle(
+                                      color: AppColors.mutedTextColor,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Text(
+                                    DateFormat('d MMM y, h:mm a')
+                                        .format(_deadline),
+                                    style: const TextStyle(
+                                      color: AppColors.textColor,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              AppIcons.chevronRight,
+                              size: 16,
+                              color: AppColors.mutedTextColor,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.sm,
+            ),
+            child: AppButton(
+              label: 'Create slot',
+              icon: AppIcons.plus,
+              onPressed: _submit,
+              loading: _saving,
+              expanded: true,
+            ),
+          ),
+        ),
+      );
 
-  Widget _field(TextEditingController controller, String label,
-          {int min = 1,
-          bool optional = false,
-          bool number = false,
-          int lines = 1}) =>
-      TextFormField(
-          controller: controller,
-          maxLines: lines,
-          keyboardType: number ? TextInputType.number : TextInputType.text,
-          decoration: InputDecoration(
-              labelText: label,
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none)),
-          validator: (value) {
-            final text = value?.trim() ?? '';
-            if (optional && text.isEmpty) return null;
-            if (text.length < min) return 'Enter at least $min characters';
-            if (number && (int.tryParse(text) == null || int.parse(text) < 1)) {
-              return 'Enter a positive whole number';
-            }
-            return null;
-          });
+  Widget _sectionTitle(String title) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.navyColor,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    int min = 1,
+    bool optional = false,
+    bool number = false,
+    int lines = 1,
+    IconData? icon,
+  }) =>
+      AppTextField(
+        controller: controller,
+        label: label,
+        icon: icon,
+        maxLines: lines,
+        keyboardType: number ? TextInputType.number : TextInputType.text,
+        validator: (value) {
+          final text = value?.trim() ?? '';
+          if (optional && text.isEmpty) return null;
+          if (text.length < min) return 'Enter at least $min characters';
+          if (number && (int.tryParse(text) == null || int.parse(text) < 1)) {
+            return 'Enter a positive whole number';
+          }
+          return null;
+        },
+      );
 }

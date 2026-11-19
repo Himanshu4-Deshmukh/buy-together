@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../app_colors.dart';
 import '../core/network/api_client.dart';
+import '../ui/design_system.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -11,6 +13,11 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
+  String? _error;
+
+  int get _unreadCount =>
+      _items.where((item) => item['isRead'] != true).length;
+
   @override
   void initState() {
     super.initState();
@@ -18,6 +25,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _load() async {
+    setState(() => _error = null);
     try {
       final rows = await ApiClient.instance.list('/notifications');
       if (mounted) {
@@ -27,6 +35,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             .toList());
       }
     } catch (_) {
+      if (mounted) {
+        setState(
+            () => _error = 'Could not load notifications. Check your connection.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -36,51 +48,158 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     try {
       await ApiClient.instance.patch('/notifications/$id/read');
       await _load();
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not mark this update as read.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _readAll() async {
+    try {
+      await ApiClient.instance.patch('/notifications/read-all');
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not mark all updates as read.')),
+        );
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      backgroundColor: const Color(0xffF6F7F5),
-      appBar: AppBar(
+        backgroundColor: AppColors.canvasColor,
+        appBar: AppBar(
           title: const Text('Notifications'),
-          backgroundColor: const Color(0xffF6F7F5),
           actions: [
-            TextButton(
-                onPressed: () async {
-                  try {
-                    await ApiClient.instance.patch('/notifications/read-all');
-                    await _load();
-                  } catch (_) {}
-                },
-                child: const Text('Mark all read'))
-          ]),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _items.isEmpty
-              ? const Center(child: Text('You’re all caught up.'))
-              : ListView.builder(
-                  padding: const EdgeInsets.all(14),
-                  itemCount: _items.length,
-                  itemBuilder: (_, i) {
-                    final n = _items[i];
-                    final read = n['isRead'] == true;
-                    return Card(
-                        color: read ? Colors.white : const Color(0xffEAF3EC),
-                        child: ListTile(
-                            leading: Icon(
-                                read
-                                    ? Icons.notifications_none
-                                    : Icons.notifications_active_outlined,
-                                color: AppColors.primaryGreenColor),
-                            title: Text(n['title']?.toString() ?? 'Update',
-                                style: TextStyle(
-                                    fontWeight: read
-                                        ? FontWeight.normal
-                                        : FontWeight.bold)),
-                            subtitle: Text(n['message']?.toString() ?? ''),
-                            onTap: read
-                                ? null
-                                : () => _read(n['_id'].toString())));
-                  }));
+            AppButton(
+              label: 'Mark all read',
+              onPressed: _unreadCount == 0 || _loading ? null : _readAll,
+              variant: AppButtonVariant.secondary,
+              compact: true,
+            ),
+            const SizedBox(width: AppSpacing.md),
+          ],
+        ),
+        bottomNavigationBar: AppBottomNavigationBar(
+          currentIndex: 3,
+          onTap: (index) => AppNavigation.go(context, index),
+        ),
+        body: _loading
+            ? const AppSkeletonList(count: 5, itemHeight: 96)
+            : _error != null
+                ? AppStateView(
+                    icon: AppIcons.alert,
+                    title: 'Unable to load updates',
+                    description: _error,
+                    actionLabel: 'Try again',
+                    onAction: _load,
+                    error: true,
+                  )
+                : _items.isEmpty
+                    ? const AppStateView(
+                        icon: AppIcons.inbox,
+                        title: 'You’re all caught up.',
+                        description:
+                            'Booking confirmations and group updates will appear here.',
+                      )
+                    : RefreshIndicator(
+                        color: AppColors.royalBlueColor,
+                        onRefresh: _load,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.lg,
+                            AppSpacing.md,
+                            AppSpacing.lg,
+                            100,
+                          ),
+                          children: [
+                            if (_unreadCount > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: AppSpacing.md,
+                                ),
+                                child: StatusPill(
+                                  label: '$_unreadCount unread',
+                                  icon: AppIcons.notifications,
+                                  color: AppColors.royalBlueColor,
+                                  backgroundColor: AppColors.royalSoft,
+                                ),
+                              ),
+                            ..._items.map(_notificationCard),
+                          ],
+                        ),
+                      ),
+      );
+
+  Widget _notificationCard(Map<String, dynamic> n) {
+    final read = n['isRead'] == true;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: AppCard(
+        onTap: read ? null : () => _read(n['_id'].toString()),
+        color: read ? AppColors.surface : AppColors.royalSoft,
+        borderColor: read
+            ? AppColors.borderColor
+            : AppColors.royalBlueColor.withValues(alpha: 0.18),
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: read ? AppColors.canvasColor : AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: Icon(
+                read ? AppIcons.inbox : AppIcons.notifications,
+                size: 20,
+                color: read
+                    ? AppColors.mutedTextColor
+                    : AppColors.royalBlueColor,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    n['title']?.toString() ?? 'Update',
+                    style: TextStyle(
+                      color: AppColors.textColor,
+                      fontSize: 14,
+                      fontWeight: read ? FontWeight.w600 : FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    n['message']?.toString() ?? '',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          height: 1.45,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            if (!read)
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: AppColors.royalBlueColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
