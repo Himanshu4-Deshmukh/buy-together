@@ -1,9 +1,10 @@
 import 'dart:async';
 
-import 'package:ecom/UI/Widgets/Atoms/custom_text_field.dart';
-import 'package:ecom/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../../app_colors.dart';
+import '../../ui/design_system.dart';
 
 class OTPVerificationScreen extends StatefulWidget {
   const OTPVerificationScreen({super.key, this.data});
@@ -15,14 +16,20 @@ class OTPVerificationScreen extends StatefulWidget {
 }
 
 class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
-  late TextEditingController _otpController;
+  final TextEditingController _otpController = TextEditingController();
+  Timer? _timer;
   int _secondsRemaining = 30;
-  late Timer _timer;
+
+  String get _phone {
+    if (widget.data is Map) {
+      return widget.data['phoneNumber']?.toString() ?? 'your number';
+    }
+    return 'your number';
+  }
 
   @override
   void initState() {
     super.initState();
-    _otpController = TextEditingController();
     _startTimer();
   }
 
@@ -34,35 +41,21 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
   }
 
   void _startTimer() {
-    const oneSec = Duration(seconds: 1);
-    _timer = Timer.periodic(
-      oneSec,
-      (Timer timer) {
-        if (_secondsRemaining == 1) {
-          timer.cancel();
-          setState(() {});
-        } else {
-          setState(() {
-            _secondsRemaining--;
-          });
-        }
-      },
-    );
-  }
-
-  void _restartTimer() {
-    if (_timer.isActive) {
-      _timer.cancel();
-    }
-    setState(() {
-      _secondsRemaining = 30;
+    _timer?.cancel();
+    setState(() => _secondsRemaining = 30);
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_secondsRemaining <= 1) {
+        timer.cancel();
+        setState(() => _secondsRemaining = 0);
+        return;
+      }
+      setState(() => _secondsRemaining--);
     });
-    _startTimer();
   }
 
   @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
     _otpController.dispose();
     super.dispose();
   }
@@ -72,71 +65,85 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
+        statusBarIconBrightness: Brightness.dark,
       ),
     );
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('OTP verification'),
-      ),
-      body: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 16,
-        ),
-        child: Center(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Text("We've sent a verification code to "),
-              Text(
-                "+91 ${widget.data['phoneNumber']}",
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
+      backgroundColor: AppColors.ivory,
+      appBar: AppBar(title: const Text('Verify your number')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const BrandMark(size: 52),
+                const SizedBox(height: AppSpacing.xxl),
+                Text(
+                  'Enter the code sent to $_phone',
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
-              ),
-              const SizedBox(
-                height: 10,
-              ),
-              const Text("Enter the code below to verify your account"),
-              const SizedBox(
-                height: 10,
-              ),
-              customTextField(
-                hintText: "Please enter OTP",
-                isPhoneNumberField: true,
-                maxLength: 6,
-                textEditingController: _otpController,
-                onFieldSubmitted: (value) {
-                  _verifyOTP(context, value ?? '');
-                  return null;
-                },
-              ),
-              const SizedBox(
-                height: 10,
-              ),
-              _timer.isActive
-                  ? Text(
-                      'Resend OTP in $_secondsRemaining',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
+                const SizedBox(height: AppSpacing.sm),
+                const Text(
+                  'Use the 6-digit code to verify your account and continue to your groups.',
+                  style: TextStyle(
+                    color: AppColors.bodyColor,
+                    fontSize: 13,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                AppCard(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Column(
+                    children: [
+                      AppTextField(
+                        label: 'Verification code',
+                        controller: _otpController,
+                        icon: AppIcons.key,
+                        hintText: '6-digit code',
+                        keyboardType: TextInputType.number,
+                        textCapitalization: TextCapitalization.none,
+                        maxLength: 6,
+                        autofocus: true,
+                        onSubmitted: (value) => _verifyOTP(context, value),
                       ),
-                    )
-                  : Container(),
-              _timer.isActive == false
-                  ? TextButton(
-                      onPressed: _restartTimer,
-                      child: const Text(
-                        "Resend OTP",
-                        style: TextStyle(
-                          color: AppColors.primaryGreenColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _secondsRemaining > 0
+                                  ? 'Resend in ${_secondsRemaining}s'
+                                  : 'Didn’t receive it?',
+                              style: const TextStyle(
+                                color: AppColors.bodyColor,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed:
+                                _secondsRemaining > 0 ? null : _startTimer,
+                            child: const Text('Resend code'),
+                          ),
+                        ],
                       ),
-                    )
-                  : Container()
-            ],
+                      const SizedBox(height: AppSpacing.md),
+                      AppButton(
+                        label: 'Verify and continue',
+                        icon: AppIcons.shieldCheck,
+                        onPressed: () =>
+                            _verifyOTP(context, _otpController.text),
+                        expanded: true,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

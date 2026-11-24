@@ -21,6 +21,8 @@ dependencies:
   dio: ^5.3.0
   intl: ^0.20.2
   cupertino_icons: ^1.0.8
+  lucide_icons_flutter: ^4.0.3
+  google_fonts: ^9.0.0
 
 dev_dependencies:
   flutter_test:
@@ -29,12 +31,12 @@ dev_dependencies:
   flutter_native_splash:
 
 flutter_native_splash:
-  color: "#0A4F36"
+  color: "#0F3D2E"
   ios: true
   web: false
   android_12:
-    color: "#0A4F36"
-    icon_background_color: "#0A4F36"
+    color: "#0F3D2E"
+    icon_background_color: "#0F3D2E"
 
 
 flutter:
@@ -49,6 +51,9 @@ flutter:
 
 
   fonts:
+    - family: Playfair Display
+      fonts:
+        - asset: Assets/Fonts/PlayfairDisplay.ttf
     - family: Catamaran
       fonts:
         - asset: Assets/Fonts/Catamaran-Regular.ttf

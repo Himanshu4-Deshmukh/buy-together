@@ -46,6 +46,7 @@ To start Flutter, from `frontend/`:
 
 ```sh
 flutter pub get
+flutter run -d web-server --web-port 8080
 flutter run
 ```
 

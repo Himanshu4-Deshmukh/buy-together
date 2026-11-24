@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../core/network/api_client.dart';
 
 class AuthProvider extends ChangeNotifier {
+  AuthProvider({String? authToken}) : _authToken = authToken;
+
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   String? _authToken;
 

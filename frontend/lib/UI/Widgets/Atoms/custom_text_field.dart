@@ -1,7 +1,8 @@
+import '../../../app_colors.dart';
 import 'package:flutter/material.dart';
 
 const kBorderTextField = OutlineInputBorder(
-  borderSide: BorderSide(color: Colors.grey, width: 1.0),
+  borderSide: BorderSide(color: AppColors.captionColor, width: 1.0),
   borderRadius: BorderRadius.all(Radius.circular(8.0)),
 );
 
@@ -24,7 +25,7 @@ Widget customTextField({
       validator: validator,
       textCapitalization: TextCapitalization.characters,
       autofocus: isAutoFocus ?? true,
-      cursorColor: Colors.grey,
+      cursorColor: AppColors.captionColor,
       keyboardType:
           isPhoneNumberField ? TextInputType.phone : TextInputType.text,
       decoration: InputDecoration(
@@ -48,7 +49,7 @@ Widget customTextField({
               onPressed: () => textEditingController!.clear(),
               icon: const Icon(
                 Icons.cancel,
-                color: Colors.black,
+                color: AppColors.headingColor,
               ),
             ),
       ),

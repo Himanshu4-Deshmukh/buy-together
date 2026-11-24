@@ -1,3 +1,4 @@
+import '../../../app_colors.dart';
 import 'package:flutter/material.dart';
 
 import '../Organisms/product_description_modal_opener.dart';
@@ -26,7 +27,7 @@ class ProductCardForList extends StatelessWidget {
           children: [
             Container(
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade200, width: 1),
+                border: Border.all(color: AppColors.stone, width: 1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: ClipRRect(
@@ -49,7 +50,7 @@ class ProductCardForList extends StatelessWidget {
             const Text(
               "300gms",
               style: TextStyle(
-                color: Colors.black,
+                color: AppColors.headingColor,
               ),
             ),
             const Row(
@@ -67,7 +68,7 @@ class ProductCardForList extends StatelessWidget {
                   "₹ 120",
                   style: TextStyle(
                     decoration: TextDecoration.lineThrough,
-                    color: Colors.grey,
+                    color: AppColors.captionColor,
                   ),
                 ),
               ],

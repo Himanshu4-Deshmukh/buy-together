@@ -5,6 +5,7 @@ import '../core/network/api_client.dart';
 import '../core/utils/deadline_format.dart';
 
 typedef BookingsFetcher = Future<List<dynamic>> Function();
+import '../ui/design_system.dart';
 
 class BookingsScreen extends StatefulWidget {
   const BookingsScreen({super.key, this.fetchBookings, this.initialBookingId});
@@ -57,20 +58,28 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xffF6F7F5),
+        backgroundColor: AppColors.ivory,
         appBar: AppBar(
           title: const Text('My bookings'),
           backgroundColor: const Color(0xffF6F7F5),
           actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
         ),
         body: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const AppSkeletonList(count: 4)
             : _error != null
-                ? Center(child: Text(_error!))
+                ? AppStateView(
+                    icon: AppIcons.alert,
+                    title: 'Unable to load orders',
+                    description: _error,
+                    actionLabel: 'Try again',
+                    onAction: _load,
+                    error: true,
+                  )
                 : _items.isEmpty
                     ? const Center(
                         child: Text('Bookings appear here when a buying period ends.'))
                     : RefreshIndicator(
+                        color: AppColors.emeraldLight,
                         onRefresh: _load,
                         child: ListView.builder(
                           padding: const EdgeInsets.all(14),
@@ -118,5 +127,40 @@ class _BookingsScreenState extends State<BookingsScreen> {
                           },
                         ),
                       ),
+                    ],
+                  ),
+                ),
+                if (price != null)
+                  Text(
+                    '₹${price.toString()}',
+                    style: const TextStyle(
+                      color: AppColors.emerald,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.goldSoft,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: Text(
+                '${discount.toStringAsFixed(2)}% off locked',
+                style: const TextStyle(
+                  color: AppColors.goldDeep,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
       );
 }

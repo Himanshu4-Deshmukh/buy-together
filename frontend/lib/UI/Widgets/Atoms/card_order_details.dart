@@ -1,3 +1,4 @@
+import '../../../app_colors.dart';
 import 'package:flutter/material.dart';
 
 class OrderDetailsCard extends StatelessWidget {
@@ -20,7 +21,7 @@ class OrderDetailsCard extends StatelessWidget {
           Text(
             'Orders details',
             style: TextStyle(
-              color: Colors.black,
+              color: AppColors.headingColor,
               fontWeight: FontWeight.bold,
               fontSize: 18,
             ),
@@ -33,7 +34,7 @@ class OrderDetailsCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 15,
-              color: Colors.grey,
+              color: AppColors.captionColor,
             ),
           ),
           Text(
@@ -41,7 +42,7 @@ class OrderDetailsCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 15,
-              color: Colors.grey,
+              color: AppColors.captionColor,
             ),
           ),
           SizedBox(
@@ -52,7 +53,7 @@ class OrderDetailsCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 15,
-              color: Colors.grey,
+              color: AppColors.captionColor,
             ),
           ),
           Text(
@@ -60,7 +61,7 @@ class OrderDetailsCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 15,
-              color: Colors.grey,
+              color: AppColors.captionColor,
             ),
           ),
           SizedBox(
@@ -71,7 +72,7 @@ class OrderDetailsCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 15,
-              color: Colors.grey,
+              color: AppColors.captionColor,
             ),
           ),
           Text(
@@ -80,7 +81,7 @@ class OrderDetailsCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 15,
-              color: Colors.grey,
+              color: AppColors.captionColor,
             ),
           ),
           SizedBox(
@@ -91,7 +92,7 @@ class OrderDetailsCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 15,
-              color: Colors.grey,
+              color: AppColors.captionColor,
             ),
           ),
           Text(
@@ -100,7 +101,7 @@ class OrderDetailsCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 15,
-              color: Colors.grey,
+              color: AppColors.captionColor,
             ),
           ),
         ],

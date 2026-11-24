@@ -1,3 +1,4 @@
+import '../../../app_colors.dart';
 import 'package:flutter/material.dart';
 
 class HomeScreenAppBar extends StatelessWidget {
@@ -16,7 +17,7 @@ class HomeScreenAppBar extends StatelessWidget {
             decoration: BoxDecoration(
               border: Border.all(
                 width: 2,
-                color: Colors.black,
+                color: AppColors.headingColor,
               ),
               borderRadius: BorderRadius.circular(50),
             ),

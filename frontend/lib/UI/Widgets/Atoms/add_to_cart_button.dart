@@ -5,29 +5,29 @@ import '../../../app_colors.dart';
 
 Widget buildAddToCartButton() {
   return InkWell(
-    splashColor: AppColors.primaryGreenColor,
+    splashColor: AppColors.emerald,
     onTap: () {
       Fluttertoast.showToast(
         msg: 'Product Added To Cart',
         backgroundColor: Colors.white,
-        textColor: Colors.black,
+        textColor: AppColors.headingColor,
         gravity: ToastGravity.BOTTOM,
       );
     },
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 2),
       decoration: BoxDecoration(
-          color: AppColors.primaryGreenColor.withValues(alpha: 0.1),
+          color: AppColors.emerald.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(10.0),
           border: Border.all(
             width: 1,
-            color: AppColors.primaryGreenColor,
+            color: AppColors.emerald,
           )),
       child: const Text(
         "Add",
         style: TextStyle(
           fontSize: 15,
-          color: AppColors.primaryGreenColor,
+          color: AppColors.emerald,
         ),
       ),
     ),
@@ -45,12 +45,12 @@ Widget buildAddToCartButton() {
 //       shape: RoundedRectangleBorder(
 //         borderRadius: BorderRadius.circular(10),
 //         side: const BorderSide(
-//           color: AppColors.primaryGreenColor,
+//           color: AppColors.emerald,
 //           width: 1,
 //         ),
 //       ),
-//       foregroundColor: AppColors.primaryGreenColor,
-//       backgroundColor: AppColors.primaryGreenColor.withOpacity(0.10),
+//       foregroundColor: AppColors.emerald,
+//       backgroundColor: AppColors.emerald.withOpacity(0.10),
 //     ),
 //   ,
 //   )

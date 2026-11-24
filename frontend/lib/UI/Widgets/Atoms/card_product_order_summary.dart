@@ -1,3 +1,4 @@
+import '../../../app_colors.dart';
 import 'package:flutter/material.dart';
 
 import '../../../constants.dart';
@@ -24,7 +25,7 @@ class OrderSummaryProductCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   border: Border.all(
                     width: 1.0,
-                    color: Colors.grey.shade200,
+                    color: AppColors.stone,
                   ),
                   borderRadius: BorderRadius.circular(
                     10.0,
@@ -57,7 +58,7 @@ class OrderSummaryProductCard extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w400,
                         fontSize: 15,
-                        color: Colors.grey,
+                        color: AppColors.captionColor,
                       ),
                     ),
                     SizedBox(
@@ -73,7 +74,7 @@ class OrderSummaryProductCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 15,
-              color: Colors.grey,
+              color: AppColors.captionColor,
             ),
           )
         ],

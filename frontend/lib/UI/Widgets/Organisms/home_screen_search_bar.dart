@@ -29,7 +29,7 @@ class HomeScreenSearchBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.2),
+            color: AppColors.captionColor.withValues(alpha: 0.2),
             spreadRadius: 1,
             blurRadius: 1,
             offset: const Offset(0, 1), // changes position of shadow
@@ -40,7 +40,7 @@ class HomeScreenSearchBar extends StatelessWidget {
         decoration: InputDecoration(
           hintText: 'Search',
           filled: true,
-          fillColor: AppColors.greyWhiteColor,
+          fillColor: AppColors.ivory,
           prefixIcon: Icon(
             Icons.search,
             color: Theme.of(context).iconTheme.color,

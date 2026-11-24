@@ -27,7 +27,7 @@ class RepeatOrderContainer extends StatelessWidget {
               Navigator.of(context).popAndPushNamed('/cart');
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryGreenColor,
+              backgroundColor: AppColors.emerald,
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
               textStyle: const TextStyle(
                 fontSize: 16,
