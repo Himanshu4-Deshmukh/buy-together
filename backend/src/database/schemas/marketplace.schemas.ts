@@ -85,6 +85,7 @@ export class Slot {
   @Prop({ min: 0 }) lockedDiscountPercent?: number;
   @Prop() bookingsCreatedAt?: Date;
   @Prop() closedAt?: Date;
+  @Prop() discountRevealAt?: Date;
   @Prop() cancelledAt?: Date;
   @Prop({ trim: true, maxlength: 500 }) cancelReason?: string;
   @Prop() cancellationNotifiedAt?: Date;
@@ -114,9 +115,13 @@ export class Booking {
   @Prop({ min: 0 }) productUnitPrice?: number;
   @Prop({ min: 0 }) finalPrice?: number;
   @Prop({ required: true }) slotDeadline: Date;
+  @Prop({ required: true }) discountRevealAt: Date;
+  @Prop({ default: false, index: true }) discountVisible: boolean;
+  @Prop({ default: false }) discountRevealNotified: boolean;
 }
 export const BookingSchema = SchemaFactory.createForClass(Booking);
 BookingSchema.index({ slotId: 1, userId: 1 }, { unique: true });
+BookingSchema.index({ discountVisible: 1, discountRevealAt: 1 });
 
 @Schema({ timestamps: true, collection: 'notifications' })
 export class Notification {

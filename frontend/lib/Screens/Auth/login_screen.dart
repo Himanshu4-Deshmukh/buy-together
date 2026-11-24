@@ -7,7 +7,9 @@ import '../../core/network/api_client.dart';
 import '../../Services/Providers/auth.provider.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.returnSlotId});
+
+  final String? returnSlotId;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -34,7 +36,16 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _continueSession() async {
     final token = await _storage.read(key: 'accessToken');
     if (token != null && mounted) {
-      Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
+      _navigateAfterLogin();
+    }
+  }
+
+  void _navigateAfterLogin() {
+    final navigator = Navigator.of(context);
+    navigator.pushNamedAndRemoveUntil('/home', (_) => false);
+    final slotId = widget.returnSlotId;
+    if (slotId != null && slotId.isNotEmpty) {
+      navigator.pushNamed('/slots/detail', arguments: slotId);
     }
   }
 
@@ -82,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
         data['refreshToken'] as String,
       );
       if (mounted) {
-        Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
+        _navigateAfterLogin();
       }
     } catch (error) {
       if (!mounted) return;

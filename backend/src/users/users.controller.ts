@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
@@ -14,7 +14,7 @@ class UpdateProfileDto {
 export class UsersController {
   constructor(private users: UsersService) {}
   @Get('me') me(@Req() req: any) { return this.users.getProfile(req.user.userId); }
-  @Get('me/slots') slots(@Req() req: any) { return this.users.getSlots(req.user.userId); }
+  @Get('me/slots') slots(@Req() req: any, @Query('limit') limit?: string, @Query('cursor') cursor?: string) { return this.users.getSlots(req.user.userId, limit, cursor); }
   @Get('me/wishlist') wishlist(@Req() req: any) { return this.users.getWishlist(req.user.userId); }
   @Post('me/wishlist/:productId') addWishlist(@Req() req: any, @Param('productId') productId: string) { return this.users.addWishlistItem(req.user.userId, productId); }
   @Delete('me/wishlist/:productId') removeWishlist(@Req() req: any, @Param('productId') productId: string) { return this.users.removeWishlistItem(req.user.userId, productId); }

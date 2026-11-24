@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
 import '../core/network/api_client.dart';
+import '../core/utils/deadline_format.dart';
+import '../core/my_slots_refresh.dart';
+import '../Services/Providers/auth.provider.dart';
+import '../Widgets/my_slots_section.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -10,7 +14,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _selectedTab = 0;
   String _city = 'New Delhi';
   List<Map<String, dynamic>> _categories = [];
@@ -31,7 +35,27 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadMarketplace();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadMarketplace();
+      notifyMySlotsChanged();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _refreshHome() async {
+    await _loadMarketplace();
+    notifyMySlotsChanged();
   }
 
   Future<void> _loadMarketplace() async {
@@ -98,41 +122,50 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: const Color(0xffF6F7F5),
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(child: _header()),
-            SliverToBoxAdapter(child: _search()),
-            SliverToBoxAdapter(child: _hero()),
-            SliverToBoxAdapter(
-                child: _sectionHeader('Shop by category', 'See all')),
-            SliverToBoxAdapter(child: _categoryList()),
-            SliverToBoxAdapter(
-                child: _sectionHeader('Group bookings near you', 'View all')),
-            if (_loading)
-              const SliverToBoxAdapter(
-                  child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator())))
-            else if (_loadError != null)
-              SliverToBoxAdapter(
-                  child: _stateMessage(_loadError!, onRetry: _loadMarketplace))
-            else if (_slots.isEmpty)
-              SliverToBoxAdapter(
-                  child: _stateMessage(
-                      'No open slots in $_city yet. Create one and invite others.'))
-            else
-              SliverList.builder(
-                itemCount: _slots.length,
-                itemBuilder: (context, index) => _dealCard(_slots[index]),
-              ),
-            SliverToBoxAdapter(
-                child: _sectionHeader('Recently created slots', '')),
-            SliverToBoxAdapter(child: _recentGroups()),
-            SliverToBoxAdapter(child: _requestBanner()),
-            const SliverToBoxAdapter(child: SizedBox(height: 105)),
-          ],
-        ),
+        child: RefreshIndicator(
+            onRefresh: _refreshHome,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(child: _header()),
+                SliverToBoxAdapter(child: _search()),
+                SliverToBoxAdapter(child: _hero()),
+                SliverToBoxAdapter(
+                    child: MySlotsSection(
+                        isLoggedIn:
+                            AuthProvider.of(context).authToken?.isNotEmpty ==
+                                true)),
+                SliverToBoxAdapter(
+                    child: _sectionHeader('Shop by category', 'See all')),
+                SliverToBoxAdapter(child: _categoryList()),
+                SliverToBoxAdapter(
+                    child:
+                        _sectionHeader('Group bookings near you', 'View all')),
+                if (_loading)
+                  const SliverToBoxAdapter(
+                      child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: CircularProgressIndicator())))
+                else if (_loadError != null)
+                  SliverToBoxAdapter(
+                      child:
+                          _stateMessage(_loadError!, onRetry: _loadMarketplace))
+                else if (_slots.isEmpty)
+                  SliverToBoxAdapter(
+                      child: _stateMessage(
+                          'No open slots in $_city yet. Create one and invite others.'))
+                else
+                  SliverList.builder(
+                    itemCount: _slots.length,
+                    itemBuilder: (context, index) => _dealCard(_slots[index]),
+                  ),
+                SliverToBoxAdapter(
+                    child: _sectionHeader('Recently created slots', '')),
+                SliverToBoxAdapter(child: _recentGroups()),
+                SliverToBoxAdapter(child: _requestBanner()),
+                const SliverToBoxAdapter(child: SizedBox(height: 105)),
+              ],
+            )),
       ),
       bottomNavigationBar: _bottomNav(),
     );
@@ -346,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: AppColors.primaryGreenColor),
             title: Text(slot['productName']?.toString() ?? 'Group slot'),
             subtitle: Text(
-                '$category · ${slot['participantCount'] ?? 1} people · ${slot['city'] ?? _city} · ${((slot['currentDiscountPercent'] as num?)?.toDouble() ?? 1.0).toStringAsFixed(2)}% off'),
+                '$category · ${slot['participantCount'] ?? 1} people · ${slot['city'] ?? _city} · ${((slot['currentDiscountPercent'] as num?)?.toDouble() ?? 1.0).toStringAsFixed(2)}% today'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.pushNamed(context, '/slots/detail',
                 arguments: slot['_id']),
@@ -360,26 +393,36 @@ class _HomeScreenState extends State<HomeScreen> {
     final joined = (slot['participantCount'] as num?)?.toInt() ?? 0;
     final discount =
         (slot['currentDiscountPercent'] as num?)?.toDouble() ?? 1.0;
-    final maxDiscount =
-        (slot['finalDiscountPercent'] as num?)?.toDouble() ?? 1.5;
     final deadline = DateTime.tryParse(slot['deadline']?.toString() ?? '');
-    final remaining = deadline?.difference(DateTime.now());
-    final timeLeft = remaining == null
-        ? 'Deadline pending'
-        : remaining.isNegative
-            ? 'Closing soon'
-            : '${remaining.inDays}d ${remaining.inHours % 24}h left';
+    final lastDate = formatBuyingPeriodEndDate(
+      lastJoinDate: slot['lastJoinDate']?.toString(),
+      endTimestamp: slot['deadline']?.toString(),
+    );
+    final name = slot['productName']?.toString() ?? 'Group booking slot';
+    final brand = slot['brandModel']?.toString().trim() ?? '';
+    final productName =
+        brand.isNotEmpty && !name.toLowerCase().contains(brand.toLowerCase())
+            ? '$name $brand'
+            : name;
+    final createdAt = DateTime.tryParse(slot['createdAt']?.toString() ?? '');
+    final timeProgress = createdAt == null || deadline == null
+        ? 0.0
+        : (DateTime.now().difference(createdAt).inMilliseconds /
+                deadline.difference(createdAt).inMilliseconds)
+            .clamp(0.0, 1.0)
+            .toDouble();
     return _buildDealCard(
       slotId: slot['_id']?.toString() ?? '',
-      title: slot['productName']?.toString() ?? 'Group booking slot',
+      title: productName,
       subtitle:
           '${slot['brandModel'] ?? 'Any brand'} • ${slot['city'] ?? _city}',
       imageUrl: null,
       discount: discount,
-      maxDiscount: maxDiscount,
+      timeProgress: timeProgress,
       participants: joined,
-      time: timeLeft,
+      time: 'Ends $lastDate',
       badge: 'OPEN SLOT',
+      isMember: slot['isMember'] == true,
     );
   }
 
@@ -389,10 +432,11 @@ class _HomeScreenState extends State<HomeScreen> {
       required String subtitle,
       required String? imageUrl,
       required double discount,
-      required double maxDiscount,
+      required double timeProgress,
       required int participants,
       required String time,
-      required String badge}) {
+      required String badge,
+      bool isMember = false}) {
     return Container(
       margin: const EdgeInsets.fromLTRB(18, 0, 18, 13),
       padding: const EdgeInsets.all(12),
@@ -429,17 +473,34 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                        color: const Color(0xffE9F5EC),
-                        borderRadius: BorderRadius.circular(5)),
-                    child: Text(badge,
-                        style: const TextStyle(
-                            fontSize: 9,
-                            color: AppColors.primaryGreenColor,
-                            fontWeight: FontWeight.w800))),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: const Color(0xffE9F5EC),
+                          borderRadius: BorderRadius.circular(5)),
+                      child: Text(badge,
+                          style: const TextStyle(
+                              fontSize: 9,
+                              color: AppColors.primaryGreenColor,
+                              fontWeight: FontWeight.w800))),
+                  if (isMember) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: const Color(0xffE7F2E8),
+                          borderRadius: BorderRadius.circular(5)),
+                      child: const Text('Joined',
+                          style: TextStyle(
+                              fontSize: 9,
+                              color: AppColors.primaryGreenColor,
+                              fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ]),
                 const SizedBox(height: 5),
                 Text(title,
                     maxLines: 1,
@@ -453,8 +514,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontSize: 11, color: Color(0xff7D867F))),
                 const SizedBox(height: 7),
                 Row(children: [
-                  Text(
-                      '${discount.toStringAsFixed(discount.truncateToDouble() == discount ? 0 : 1)}% off',
+                  Text('${discount.toStringAsFixed(2)}% today',
                       style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -468,9 +528,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ClipRRect(
                   borderRadius: BorderRadius.circular(5),
                   child: LinearProgressIndicator(
-                      value: (discount / (maxDiscount <= 0 ? 10 : maxDiscount))
-                          .clamp(0, 1)
-                          .toDouble(),
+                      value: timeProgress,
                       minHeight: 7,
                       color: AppColors.primaryGreenColor,
                       backgroundColor: const Color(0xffE9EEE9)))),

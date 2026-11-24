@@ -1,6 +1,6 @@
 # BuyTogether
 
-BuyTogether is a slot-based group booking app. A customer creates a slot for a product and category, then joins are open to other customers until the deadline. The creator is the first participant. There is no participant cap or fixed product price. Discount grows with elapsed slot time from a base to a final percentage. At the deadline, one booking is created for every member still in the slot.
+BuyTogether is a slot-based group booking app. A customer starts a buying period for a product and category, then other customers can join until it ends. The creator is the first participant. There is no participant cap or fixed product price. The current discount grows each day during the buying period. At its end, one booking is created for every member still in the slot. The final discount is hidden until it is revealed in My Bookings.
 
 ## Repository
 
@@ -67,21 +67,22 @@ Demo data includes open slots in multiple categories, a closed slot with generat
 
 For a separate initial admin bootstrap, set `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (at least 16 characters), and `SEED_ADMIN_NAME` in `backend/.env`, then run `npm run seed:admin` from `backend/`. Existing accounts require `npm run seed:admin -- --promote` before their admin roles are changed.
 
-## Time-based discount
+## Discount visibility
 
-The API computes `base + (final - base) * clamp((now - createdAt) / (deadline - createdAt), 0, 1)` using timestamps. Defaults are 1.0% and 1.5%, configured by `BASE_DISCOUNT_PERCENT` and `FINAL_DISCOUNT_PERCENT`. A linked product's optional `maxDiscountPercent` caps the final percentage. Values retain full precision internally and are rounded to two decimals for display. `perDayIncreasePercent` is derived from the actual slot duration.
+The API returns only the current discount while a buying period is open. It stores the final booking discount internally when the period ends, then reveals it after `DISCOUNT_REVEAL_DELAY_DAYS` (default 7, allowed range 1–14). A linked product's optional maximum discount can cap the stored value. Creators select an end date in IST; the API closes the slot at 00:00 IST on the following day and returns `lastJoinDate` as `YYYY-MM-DD` with the end timestamp.
 
 ## API flow
 
 - `GET /api/v1/categories`: browse active categories.
-- `GET /api/v1/slots?categoryId=<id>&city=<city>`: list open slots with base/current/final discounts, per-day increase, participant count, and time remaining.
-- `POST /api/v1/slots`: create a slot; creator is automatically added as its first member.
-- `POST /api/v1/slots/:id/join` and `/leave`: join or leave before the deadline.
+- `GET /api/v1/slots/config`: read the discount starting percentage and reveal delay.
+- `GET /api/v1/slots?categoryId=<id>&city=<city>`: list open slots with `lastJoinDate`, current discount, participant count, and time remaining.
+- `POST /api/v1/slots`: create a slot from a `lastDate` (`YYYY-MM-DD`) or legacy end timestamp; creator is automatically added as its first member.
+- `POST /api/v1/slots/:id/join` and `/leave`: join or leave while the buying period is open.
 - `GET /api/v1/slots/:id`: get slot details and membership state when authenticated.
 - `GET /api/v1/bookings/me` and `/bookings/:id`: view a user's bookings.
 - `GET /api/v1/notifications`: view booking-confirmation notifications.
 
-The scheduler checks once per minute. When a deadline passes, it atomically changes an `OPEN` slot to `CLOSED`, locks the final discount (including any product cap), upserts one booking per remaining member, and upserts a deduplicated in-app confirmation notification per booking. Create and join also return and notify the member with the current discount.
+One scheduler checks every minute and closes due slots atomically, locks the final discount, creates a booking per remaining member, and sends a notice without a percentage. A second scheduler checks every five minutes, reveals due booking discounts, and sends one deduplicated ready notice. Create and join return and notify the member with the current discount.
 
 ## Tests
 

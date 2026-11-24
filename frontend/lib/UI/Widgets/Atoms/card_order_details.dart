@@ -95,7 +95,7 @@ class OrderDetailsCard extends StatelessWidget {
             ),
           ),
           Text(
-            'Placed on Sun, 02 Jul\'23, 9:22 PM',
+            'Placed on 2 Jul 2023',
             maxLines: 1,
             style: TextStyle(
               fontWeight: FontWeight.w400,

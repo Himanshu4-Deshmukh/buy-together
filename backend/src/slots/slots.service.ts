@@ -1,15 +1,18 @@
-import { ConflictException, ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Booking, Category, Notification, Product, Slot, SlotMember, SlotStatus } from '../database/schemas/marketplace.schemas';
 import { CreateSlotDto } from './dto/slot.dto';
-import { currentDiscountPercent, effectiveFinalDiscountPercent, formatDiscountPercent, perDayIncreasePercent } from './discount.util';
+import { currentDiscountPercent, effectiveFinalDiscountPercent, formatDiscountPercent } from './discount.util';
+import { lastJoinDateFromDeadline, normalizeSlotDeadline } from './deadline.util';
+import { presentSlot } from './slot-public.util';
 
 @Injectable()
 export class SlotsService {
   private readonly baseDiscountPercent: number;
   private readonly configuredFinalDiscountPercent: number;
+  private readonly discountRevealDelayDays: number;
 
   constructor(
     @InjectModel(Slot.name) private readonly slots: Model<Slot>,
@@ -22,15 +25,106 @@ export class SlotsService {
   ) {
     this.baseDiscountPercent = this.configPercent(config, 'BASE_DISCOUNT_PERCENT', 1);
     this.configuredFinalDiscountPercent = this.configPercent(config, 'FINAL_DISCOUNT_PERCENT', 1.5);
+    this.discountRevealDelayDays = this.configDays(config, 'DISCOUNT_REVEAL_DELAY_DAYS', 7);
   }
 
-  async list(categoryId?: string, city?: string) {
+  async list(categoryId?: string, city?: string, userId?: string) {
     const now = new Date();
     const filter: any = { status: SlotStatus.OPEN, deadline: { $gt: now } };
     if (categoryId) filter.categoryId = categoryId;
     if (city?.trim()) filter.city = new RegExp(`^${this.escape(city.trim())}$`, 'i');
     const rows = await this.slots.find(filter).sort({ deadline: 1 }).populate('categoryId', 'name slug').populate('creatorId', 'fullName').populate('productId', 'name description regularPrice maxDiscountPercent stockQuantity').lean();
-    return Promise.all(rows.map((slot: any) => this.enrich(slot, now)));
+    const memberIds = userId
+      ? new Set((await this.members.find({ userId, slotId: { $in: rows.map((slot: any) => slot._id) } }).select('slotId').lean()).map((row: any) => String(row.slotId)))
+      : new Set<string>();
+    return Promise.all(rows.map(async (slot: any) => ({
+      ...(await this.enrich(slot, now)),
+      isMember: memberIds.has(String(slot._id)),
+    })));
+  }
+
+  async mine(userId: string, limitInput?: string | number, cursor?: string) {
+    const parsedLimit = Number(limitInput ?? 10);
+    const limit = Number.isFinite(parsedLimit) ? Math.min(50, Math.max(1, Math.floor(parsedLimit))) : 10;
+    const now = new Date();
+    const memberships = await this.members.find({ userId })
+      .sort({ joinedAt: -1 })
+      .populate({ path: 'slotId', populate: [{ path: 'categoryId', select: 'name' }] })
+      .lean();
+    const liveMemberships = memberships.filter((membership: any) => membership.slotId && typeof membership.slotId === 'object');
+    const slotIds = liveMemberships.map((membership: any) => membership.slotId._id);
+    const bookings = await this.bookings.find({ userId, slotId: { $in: slotIds } })
+      .select('_id slotId discountVisible discountRevealAt')
+      .lean();
+    const bookingBySlot = new Map(bookings.map((booking: any) => [String(booking.slotId), booking]));
+    const revealCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const cancelledCutoff = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
+
+    const eligible = liveMemberships.filter((membership: any) => {
+      const slot = membership.slotId;
+      if (slot.status === SlotStatus.OPEN) return true;
+      if (slot.status === SlotStatus.CLOSED) {
+        const booking: any = bookingBySlot.get(String(slot._id));
+        return !!booking && (booking.discountVisible !== true || new Date(booking.discountRevealAt).getTime() >= revealCutoff.getTime());
+      }
+      return slot.status === SlotStatus.CANCELLED && slot.cancelledAt && new Date(slot.cancelledAt).getTime() >= cancelledCutoff.getTime();
+    });
+
+    eligible.sort((left: any, right: any) => {
+      const a = left.slotId;
+      const b = right.slotId;
+      const aOpen = a.status === SlotStatus.OPEN;
+      const bOpen = b.status === SlotStatus.OPEN;
+      if (aOpen !== bOpen) return aOpen ? -1 : 1;
+      if (aOpen) {
+        const byEnd = new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
+        if (byEnd !== 0) return byEnd;
+      } else {
+        const byNewestEnd = new Date(b.deadline).getTime() - new Date(a.deadline).getTime();
+        if (byNewestEnd !== 0) return byNewestEnd;
+      }
+      const byJoined = new Date(right.joinedAt).getTime() - new Date(left.joinedAt).getTime();
+      return byJoined || String(a._id).localeCompare(String(b._id));
+    });
+
+    let startIndex = 0;
+    if (cursor) {
+      startIndex = eligible.findIndex((membership: any) => String(membership.slotId._id) === cursor) + 1;
+      if (startIndex === 0) throw new BadRequestException('Invalid slot cursor');
+    }
+    const page = eligible.slice(startIndex, startIndex + limit);
+    const items = await Promise.all(page.map(async (membership: any) => {
+      const slot: any = membership.slotId;
+      const booking: any = bookingBySlot.get(String(slot._id));
+      const enriched = await this.enrich(slot, now);
+      return presentSlot({
+        id: String(slot._id),
+        productName: slot.productName,
+        categoryName: slot.categoryId?.name ?? null,
+        city: slot.city,
+        status: slot.status,
+        currentDiscountPercent: slot.status === SlotStatus.OPEN ? enriched.currentDiscountPercent : null,
+        lastJoinDate: enriched.lastJoinDate,
+        deadline: slot.deadline,
+        serverTime: now,
+        myBookingId: booking ? String(booking._id) : null,
+        ...(booking && { discountStatus: booking.discountVisible === true ? 'READY' : 'BEING_FINALISED' }),
+        cancelReason: slot.cancelReason ?? null,
+        joinedAt: membership.joinedAt,
+      });
+    }));
+    const hasMore = startIndex + items.length < eligible.length;
+    return {
+      items,
+      nextCursor: hasMore && items.length ? items[items.length - 1].id : null,
+      hasMore,
+      limit,
+      serverTime: now,
+    };
+  }
+
+  configuration() {
+    return { discountStartsPercent: this.baseDiscountPercent, discountRevealDelayDays: this.discountRevealDelayDays };
   }
 
   async get(id: string, userId?: string) {
@@ -52,11 +146,14 @@ export class SlotsService {
   }
 
   async create(userId: string, dto: CreateSlotDto) {
-    const deadline = new Date(dto.deadline);
-    const duration = deadline.getTime() - Date.now();
-    if (duration < 60 * 60 * 1000 || duration > 30 * 24 * 60 * 60 * 1000) {
-      throw new ConflictException('Deadline must be between 1 hour and 30 days from now');
+    const productName = dto.productName.trim();
+    if (productName.length < 3 || productName.length > 80 || productName.split(/\s+/).length < 2) {
+      throw new ConflictException('Please write brand and model, e.g. Asus TUF F15');
     }
+    let normalizedDeadline: ReturnType<typeof normalizeSlotDeadline>;
+    try { normalizedDeadline = normalizeSlotDeadline(dto, new Date()); }
+    catch (error: any) { throw new ConflictException(error?.message ?? 'Invalid buying period end date'); }
+    const { deadline } = normalizedDeadline;
     if (!(await this.categories.exists({ _id: dto.categoryId, isActive: true }))) throw new NotFoundException('Active category not found');
     const product = dto.productId ? await this.products.findOne({ _id: dto.productId, categoryId: dto.categoryId, status: 'ACTIVE' }).lean() : null;
     if (dto.productId && !product) throw new NotFoundException('Active product not found in this category');
@@ -66,14 +163,14 @@ export class SlotsService {
     try {
       await this.inTransactionOrFallback(session, async (activeSession) => {
         const rows = await this.slots.create([{
-          ...dto, creatorId: userId, deadline, city: dto.city.trim(), productName: dto.productName.trim(),
-          description: dto.description.trim(), brandModel: dto.brandModel?.trim(), participantCount: 1, status: SlotStatus.OPEN,
+          ...dto, creatorId: userId, deadline, city: dto.city.trim(), productName,
+          description: dto.description?.trim() ?? '', brandModel: dto.brandModel?.trim(), participantCount: 1, status: SlotStatus.OPEN,
         }], activeSession ? { session: activeSession } : {});
         created = rows[0];
         await this.members.create([{ slotId: created._id, userId, quantityPerUser: dto.quantityPerUser }], activeSession ? { session: activeSession } : {});
         const finalPercent = this.effectiveFinal(product?.maxDiscountPercent);
         const currentPercent = currentDiscountPercent(new Date(), created.createdAt, created.deadline, this.baseDiscountPercent, finalPercent);
-        await this.notifyCongratulations(created, userId, currentPercent, finalPercent, activeSession);
+        await this.notifyCongratulations(created, userId, currentPercent, activeSession);
       });
       const slot = await this.get(String(created._id), userId);
       return { slot, congratulation: this.congratulation(slot) };
@@ -88,7 +185,7 @@ export class SlotsService {
         const slot: any = await this.slots.findOne({ _id: slotId, status: SlotStatus.OPEN, deadline: { $gt: now } }).session(activeSession ?? null);
         if (!slot) {
           if (!(await this.slots.exists({ _id: slotId }))) throw new NotFoundException('Slot not found');
-          throw new ConflictException('Slot is closed or past its deadline');
+          throw new ConflictException('This buying period has ended');
         }
         const quantity = requestedQuantity ?? slot.quantityPerUser;
         if (quantity !== slot.quantityPerUser) throw new ConflictException('This slot has a fixed quantity per user');
@@ -103,7 +200,7 @@ export class SlotsService {
         const product = await this.getProduct(slot, activeSession);
         const finalPercent = this.effectiveFinal(product?.maxDiscountPercent);
         const currentPercent = currentDiscountPercent(new Date(), slot.createdAt, slot.deadline, this.baseDiscountPercent, finalPercent);
-        await this.notifyCongratulations(slot, userId, currentPercent, finalPercent, activeSession);
+        await this.notifyCongratulations(slot, userId, currentPercent, activeSession);
       });
       const slot = await this.get(slotId, userId);
       return { slot, congratulation: this.congratulation(slot) };
@@ -118,7 +215,7 @@ export class SlotsService {
         const slot = await this.slots.findOne({ _id: slotId, status: SlotStatus.OPEN, deadline: { $gt: now } }).session(activeSession ?? null);
         if (!slot) {
           if (!(await this.slots.exists({ _id: slotId }))) throw new NotFoundException('Slot not found');
-          throw new ConflictException('You can leave only while the slot is open and before its deadline');
+          throw new ConflictException('You can leave only while the buying period is open');
         }
         const removed = await this.members.findOneAndDelete({ slotId, userId }, activeSession ? { session: activeSession } : {});
         if (!removed) throw new ConflictException('You have not joined this slot');
@@ -153,7 +250,7 @@ export class SlotsService {
           members = await this.members.find({ slotId }).session(activeSession ?? null).lean();
           const minimum = Number(due.minParticipants ?? 1);
           if (members.length < minimum) {
-            const cancelReason = `Minimum of ${minimum} participants was not reached before the deadline.`;
+            const cancelReason = `Minimum of ${minimum} participants was not reached during the buying period.`;
             slot = await this.slots.findOneAndUpdate(
               { _id: slotId, status: SlotStatus.OPEN, deadline: { $lte: now } },
               { $set: { status: SlotStatus.CANCELLED, cancelReason, cancelledAt: now, participantCount: members.length } },
@@ -173,7 +270,12 @@ export class SlotsService {
           const lockedDiscountPercent = this.effectiveFinal(product?.maxDiscountPercent);
           slot = await this.slots.findOneAndUpdate(
             { _id: slotId, status: SlotStatus.OPEN, deadline: { $lte: now } },
-            { $set: { status: SlotStatus.CLOSED, closedAt: now, lockedDiscountPercent } }, options,
+            { $set: {
+              status: SlotStatus.CLOSED,
+              closedAt: now,
+              discountRevealAt: this.discountRevealAt(now),
+              lockedDiscountPercent,
+            } }, options,
           );
         } else {
           slot = await this.slots.findOne({ _id: slotId, status: SlotStatus.CLOSED, bookingsCreatedAt: { $exists: false } }).session(activeSession ?? null).lean();
@@ -194,6 +296,13 @@ export class SlotsService {
         }
         if (!slot) return;
 
+        slot.discountRevealAt ??= this.discountRevealAt(slot.closedAt ?? now);
+        await this.slots.updateOne(
+          { _id: slot._id, status: SlotStatus.CLOSED, discountRevealAt: { $exists: false } },
+          { $set: { discountRevealAt: slot.discountRevealAt } },
+          activeSession ? { session: activeSession } : {},
+        );
+
         members ??= await this.members.find({ slotId }).session(activeSession ?? null).lean();
         const count = members.length;
         const product = await this.getProduct(slot, activeSession);
@@ -204,6 +313,7 @@ export class SlotsService {
           return {
             slotId: slot._id, userId: member.userId, categoryId: slot.categoryId, productName: slot.productName,
             quantityPerUser: member.quantityPerUser, lockedDiscountPercent, slotDeadline: slot.deadline,
+            discountRevealAt: slot.discountRevealAt, discountVisible: false,
             ...(originalPrice != null && { productUnitPrice: originalPrice }),
             ...(finalPrice != null && { finalPrice }),
           };
@@ -217,8 +327,8 @@ export class SlotsService {
           await this.notifications.bulkWrite(bookings.map((booking: any) => ({ updateOne: {
             filter: { dedupeKey: `booking-confirmed:${booking._id}` },
             update: { $setOnInsert: {
-              userId: booking.userId, title: 'Booking confirmed',
-              message: `Booking confirmed, final discount ${formatDiscountPercent(lockedDiscountPercent)}%`,
+              userId: booking.userId, title: 'Buying period ended',
+              message: `Buying period ended for ${booking.productName}. Your final discount will appear in My Bookings within ${this.discountRevealDelayDays} days.`,
               type: 'BOOKING_CONFIRMED', data: { bookingId: String(booking._id), slotId: String(slot._id) }, dedupeKey: `booking-confirmed:${booking._id}`,
             } }, upsert: true,
           } })), { ordered: false, ...(activeSession && { session: activeSession }) });
@@ -233,20 +343,22 @@ export class SlotsService {
   private async enrich(slot: any, now: Date) {
     const product = await this.getProduct(slot);
     const finalPercent = slot.lockedDiscountPercent ?? this.effectiveFinal(product?.maxDiscountPercent);
-    const currentPercent = slot.lockedDiscountPercent ?? currentDiscountPercent(now, slot.createdAt, slot.deadline, this.baseDiscountPercent, finalPercent);
+    const currentPercent = slot.status === SlotStatus.OPEN
+      ? currentDiscountPercent(now, slot.createdAt, slot.deadline, this.baseDiscountPercent, finalPercent)
+      : null;
     return {
-      ...slot,
+      ...presentSlot(slot),
+      lastJoinDate: slot.lastJoinDate ?? lastJoinDateFromDeadline(slot.deadline),
       participantCount: Number(slot.participantCount ?? 0),
       minParticipants: Number(slot.minParticipants ?? 1),
       cancelReason: slot.cancelReason ?? null,
       serverTime: now,
+      discountRevealDelayDays: this.discountRevealDelayDays,
+      discountRevealAt: slot.discountRevealAt ?? (slot.closedAt ? this.discountRevealAt(slot.closedAt) : null),
       linkedProductName: product?.name ?? null,
       linkedProductDescription: product?.description ?? null,
       stockQuantity: product ? Number(product.stockQuantity ?? 0) : null,
-      baseDiscountPercent: this.baseDiscountPercent,
       currentDiscountPercent: currentPercent,
-      finalDiscountPercent: finalPercent,
-      perDayIncreasePercent: perDayIncreasePercent(slot.createdAt, slot.deadline, this.baseDiscountPercent, finalPercent),
       timeLeftMs: Math.max(0, new Date(slot.deadline).getTime() - now.getTime()),
     };
   }
@@ -265,20 +377,19 @@ export class SlotsService {
 
   private congratulation(slot: any) {
     const discountPercent = Number(slot.currentDiscountPercent);
-    const finalDiscountPercent = Number(slot.finalDiscountPercent);
     return {
-      discountPercent,
-      finalDiscountPercent,
-      message: `Congrats! You got ${formatDiscountPercent(discountPercent)}% discount on ${slot.productName}. It keeps increasing daily and will reach ${formatDiscountPercent(finalDiscountPercent)}% by the deadline.`,
+      currentDiscountPercent: discountPercent,
+      message: `Congrats! You got ${formatDiscountPercent(discountPercent)}% discount on ${slot.productName}. It keeps growing every day during the buying period.`,
     };
   }
 
-  private async notifyCongratulations(slot: any, userId: string, discountPercent: number, finalDiscountPercent: number, session?: any) {
+  private async notifyCongratulations(slot: any, userId: string, discountPercent: number, session?: any) {
     const key = `slot-congrats:${slot._id}:${userId}`;
-    const message = `Congrats! You got ${formatDiscountPercent(discountPercent)}% discount on ${slot.productName}. It keeps increasing daily and will reach ${formatDiscountPercent(finalDiscountPercent)}% by the deadline.`;
-    await this.notifications.updateOne({ dedupeKey: key }, { $setOnInsert: {
-      userId, title: 'Congratulations!', message, type: 'SLOT_CONGRATULATIONS', data: { slotId: String(slot._id) }, dedupeKey: key,
-    } }, { upsert: true, ...(session && { session }) });
+    const message = `Congrats! You got ${formatDiscountPercent(discountPercent)}% discount on ${slot.productName}. It keeps growing every day during the buying period.`;
+    await this.notifications.updateOne({ dedupeKey: key }, {
+      $set: { title: 'Congratulations!', message },
+      $setOnInsert: { userId, type: 'SLOT_CONGRATULATIONS', data: { slotId: String(slot._id) }, dedupeKey: key },
+    }, { upsert: true, ...(session && { session }) });
   }
 
   private async notifyCancelledMembers(slot: any, members: any[], session?: any) {
@@ -303,6 +414,46 @@ export class SlotsService {
   private configPercent(config: ConfigService, key: string, fallback: number) {
     const value = Number(config.get(key, fallback));
     return Number.isFinite(value) && value > 0 ? value : fallback;
+  }
+
+  async revealDueBookingDiscounts(now = new Date()) {
+    await this.bookings.updateMany(
+      { discountVisible: false, discountRevealAt: { $lte: now } },
+      { $set: { discountVisible: true } },
+    );
+    const pending = await this.bookings.find({
+      discountVisible: true,
+      discountRevealAt: { $lte: now },
+      discountRevealNotified: { $ne: true },
+    }).lean();
+    let notified = 0;
+    for (const booking of pending as any[]) {
+      const dedupeKey = `discount-revealed:${booking._id}`;
+      await this.notifications.updateOne({ dedupeKey }, { $setOnInsert: {
+        userId: booking.userId,
+        title: 'Your final discount is ready',
+        message: `Your final discount for ${booking.productName} is ready: ${formatDiscountPercent(booking.lockedDiscountPercent)}%. See My Bookings.`,
+        type: 'DISCOUNT_REVEALED',
+        data: { bookingId: String(booking._id), slotId: String(booking.slotId) },
+        dedupeKey,
+      } }, { upsert: true });
+      await this.bookings.updateOne(
+        { _id: booking._id, discountVisible: true, discountRevealNotified: { $ne: true } },
+        { $set: { discountRevealNotified: true } },
+      );
+      notified++;
+    }
+    return { notified };
+  }
+
+  private discountRevealAt(closedAt: Date) {
+    return new Date(closedAt.getTime() + this.discountRevealDelayDays * 24 * 60 * 60 * 1000);
+  }
+
+  private configDays(config: ConfigService, key: string, fallback: number) {
+    const value = Number(config.get(key, fallback));
+    if (!Number.isInteger(value)) return fallback;
+    return Math.min(14, Math.max(1, value));
   }
 
   private async inTransactionOrFallback(session: any, work: (activeSession?: any) => Promise<void>) {

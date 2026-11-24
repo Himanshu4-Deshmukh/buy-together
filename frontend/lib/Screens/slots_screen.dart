@@ -2,16 +2,22 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../core/network/api_client.dart';
+import '../core/utils/deadline_format.dart';
+import '../Widgets/my_slot_card.dart';
+
+typedef OpenSlotsFetcher = Future<List<dynamic>> Function();
 
 class SlotsScreen extends StatefulWidget {
   const SlotsScreen(
       {super.key,
       required this.categoryId,
       required this.categoryName,
-      this.searchQuery = ''});
+      this.searchQuery = '',
+      this.fetchSlots});
   final String categoryId;
   final String categoryName;
   final String searchQuery;
+  final OpenSlotsFetcher? fetchSlots;
   @override
   State<SlotsScreen> createState() => _SlotsScreenState();
 }
@@ -44,7 +50,7 @@ class _SlotsScreenState extends State<SlotsScreen> {
 
   Future<void> _load() async {
     try {
-      final rows = await ApiClient.instance.list('/slots', query: {
+      final rows = widget.fetchSlots != null ? await widget.fetchSlots!() : await ApiClient.instance.list('/slots', query: {
         if (widget.categoryId.isNotEmpty) 'categoryId': widget.categoryId,
         if (_city.text.trim().isNotEmpty) 'city': _city.text.trim()
       });
@@ -90,19 +96,7 @@ class _SlotsScreenState extends State<SlotsScreen> {
   }
 
   double _currentPercent(Map<String, dynamic> slot) {
-    final base = (slot['baseDiscountPercent'] as num?)?.toDouble() ?? 1.0;
-    final finalPercent =
-        (slot['finalDiscountPercent'] as num?)?.toDouble() ?? 1.5;
-    final start = DateTime.tryParse(slot['createdAt']?.toString() ?? '');
-    final end = DateTime.tryParse(slot['deadline']?.toString() ?? '');
-    if (start == null || end == null || end.isBefore(start)) {
-      return (slot['currentDiscountPercent'] as num?)?.toDouble() ?? base;
-    }
-    final progress = ((DateTime.now().millisecondsSinceEpoch -
-                start.millisecondsSinceEpoch) /
-            (end.millisecondsSinceEpoch - start.millisecondsSinceEpoch))
-        .clamp(0.0, 1.0);
-    return base + (finalPercent - base) * progress;
+    return (slot['currentDiscountPercent'] as num?)?.toDouble() ?? 1.0;
   }
 
   @override
@@ -168,6 +162,23 @@ class _SlotsScreenState extends State<SlotsScreen> {
                                   itemBuilder: (_, index) {
                                     final slot = _slots[index];
                                     final discount = _currentPercent(slot);
+                                    final name =
+                                        slot['productName']?.toString() ??
+                                            'Group booking';
+                                    final brand =
+                                        slot['brandModel']?.toString().trim() ??
+                                            '';
+                                    final productName = brand.isNotEmpty &&
+                                            !name
+                                                .toLowerCase()
+                                                .contains(brand.toLowerCase())
+                                        ? '$name $brand'
+                                        : name;
+                                    final joinDate = formatBuyingPeriodEndDate(
+                                        lastJoinDate:
+                                            slot['lastJoinDate']?.toString(),
+                                        endTimestamp:
+                                            slot['deadline']?.toString());
                                     return Card(
                                         color: Colors.white,
                                         margin:
@@ -176,21 +187,21 @@ class _SlotsScreenState extends State<SlotsScreen> {
                                             isThreeLine: true,
                                             contentPadding:
                                                 const EdgeInsets.all(14),
-                                            title:
-                                                Text(slot['productName']?.toString() ?? 'Group booking',
-                                                    style: const TextStyle(
-                                                        fontWeight:
-                                                            FontWeight.bold)),
+                                            title: Row(children: [
+                                              Expanded(child: Text('$productName - Ends $joinDate', style: const TextStyle(fontWeight: FontWeight.bold))),
+                                              if (slot['isMember'] == true) const JoinedBadge(),
+                                            ]),
                                             subtitle: Padding(
                                                 padding: const EdgeInsets.only(
                                                     top: 8),
                                                 child: Text(
                                                     '${slot['brandModel'] ?? 'Any brand'} · ${slot['city'] ?? ''}\n${slot['participantCount'] ?? 0} participants · ${_remaining(slot['timeLeftMs'])}')),
                                             trailing: Text(
-                                                '${discount.toStringAsFixed(2)}%\noff',
+                                                '${discount.toStringAsFixed(2)}%\ntoday',
                                                 textAlign: TextAlign.center,
                                                 style: const TextStyle(
-                                                    color: AppColors.primaryGreenColor,
+                                                    color: AppColors
+                                                        .primaryGreenColor,
                                                     fontWeight: FontWeight.w800)),
                                             onTap: () => Navigator.pushNamed(context, '/slots/detail', arguments: slot['_id'].toString()).then((_) => _load())));
                                   }))),

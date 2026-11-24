@@ -1,17 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsDateString, IsInt, IsMongoId, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsDateString, IsInt, IsMongoId, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
 
 export class CreateSlotDto {
   @ApiProperty() @IsMongoId() categoryId: string;
   @ApiProperty({ required: false }) @IsOptional() @IsMongoId() productId?: string;
-  @ApiProperty() @IsString() @MinLength(2) @MaxLength(150) productName: string;
-  @ApiProperty() @IsString() @MinLength(3) @MaxLength(2000) description: string;
+  @ApiProperty() @Transform(({ value }) => typeof value === 'string' ? value.trim() : value) @IsString() @Matches(/^(?=.{3,80}$)\S+(?:\s+\S+)+$/, { message: 'Please write brand and model, e.g. Asus TUF F15' }) productName: string;
+  @ApiProperty({ required: false, maxLength: 300 }) @IsOptional() @IsString() @MaxLength(300) description?: string;
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(150) brandModel?: string;
   @ApiProperty({ minimum: 1 }) @Type(() => Number) @IsInt() @Min(1) quantityPerUser: number;
   @ApiProperty({ minimum: 1, required: false, default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) minParticipants?: number;
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(100) city: string;
-  @ApiProperty({ format: 'date-time' }) @IsDateString() deadline: string;
+  @ApiProperty({ required: false, format: 'date-time' }) @IsOptional() @IsDateString() deadline?: string;
+  @ApiProperty({ required: false, format: 'date' }) @IsOptional() @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) lastDate?: string;
 }
 
 export class JoinSlotDto {

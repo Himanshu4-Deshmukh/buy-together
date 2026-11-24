@@ -2,6 +2,8 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Booking, Product, SellerProfile, Slot, User } from '../database/schemas/marketplace.schemas';
+import { presentBooking } from '../bookings/booking-public.util';
+import { presentSlot } from '../slots/slot-public.util';
 @Injectable()
 export class AdminService {
   constructor(@InjectModel(User.name) private users: Model<User>, @InjectModel(SellerProfile.name) private sellers: Model<SellerProfile>, @InjectModel(Slot.name) private slots: Model<Slot>, @InjectModel(Product.name) private products: Model<Product>, @InjectModel(Booking.name) private bookings: Model<Booking>) {}
@@ -35,12 +37,12 @@ export class AdminService {
   async listSlots(page = 1, limit = 20, status?: string) {
     const { skip, size } = this.pagination(page, limit); const filter = status ? { status } : {};
     const [items, total] = await Promise.all([this.slots.find(filter).populate('categoryId', 'name').populate('creatorId', 'fullName email').sort({ createdAt: -1 }).skip(skip).limit(size).lean(), this.slots.countDocuments(filter)]);
-    return { items, pagination: { page: Math.floor(skip / size) + 1, limit: size, total, pages: Math.ceil(total / size) } };
+    return { items: items.map(presentSlot), pagination: { page: Math.floor(skip / size) + 1, limit: size, total, pages: Math.ceil(total / size) } };
   }
   async listBookings(page = 1, limit = 20) {
     const { skip, size } = this.pagination(page, limit); const filter = {};
     const [items, total] = await Promise.all([this.bookings.find(filter).populate('userId', 'fullName email').populate('categoryId', 'name').sort({ createdAt: -1 }).skip(skip).limit(size).lean(), this.bookings.countDocuments(filter)]);
-    return { items, pagination: { page: Math.floor(skip / size) + 1, limit: size, total, pages: Math.ceil(total / size) } };
+    return { items: items.map(presentBooking), pagination: { page: Math.floor(skip / size) + 1, limit: size, total, pages: Math.ceil(total / size) } };
   }
   async listProducts(page = 1, limit = 20, status = 'PENDING_APPROVAL') {
     const { skip, size } = this.pagination(page, limit); const filter = { status };
