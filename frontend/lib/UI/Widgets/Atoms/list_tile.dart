@@ -8,7 +8,7 @@ Widget customListTile(
     bool? isColorFul = false,
     Function? callback}) {
   return InkWell(
-    splashColor: AppColors.greyWhiteColor,
+    splashColor: AppColors.ivory,
     onTap: () {
       callback!();
     },
@@ -22,10 +22,12 @@ Widget customListTile(
             children: [
               CircleAvatar(
                 radius: 18,
-                backgroundColor: AppColors.greyWhiteColor,
+                backgroundColor: AppColors.ivory,
                 child: Icon(
                   icon,
-                  color: isColorFul! ? Colors.blueAccent : Colors.black45,
+                  color: isColorFul!
+                      ? AppColors.emeraldLight
+                      : AppColors.captionColor,
                   size: 15,
                 ),
               ),

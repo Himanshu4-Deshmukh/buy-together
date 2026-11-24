@@ -8,7 +8,7 @@ class ErrorScreem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.canvasColor,
+        backgroundColor: AppColors.ivory,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.xl),
@@ -29,7 +29,7 @@ class ErrorScreem extends StatelessWidget {
                       child: const Icon(
                         AppIcons.alert,
                         size: 30,
-                        color: AppColors.errorColor,
+                        color: AppColors.error,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xl),

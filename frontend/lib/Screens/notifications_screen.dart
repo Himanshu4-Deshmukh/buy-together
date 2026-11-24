@@ -15,8 +15,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _loading = true;
   String? _error;
 
-  int get _unreadCount =>
-      _items.where((item) => item['isRead'] != true).length;
+  int get _unreadCount => _items.where((item) => item['isRead'] != true).length;
 
   @override
   void initState() {
@@ -36,8 +35,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       }
     } catch (_) {
       if (mounted) {
-        setState(
-            () => _error = 'Could not load notifications. Check your connection.');
+        setState(() =>
+            _error = 'Could not load notifications. Check your connection.');
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -72,7 +71,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.canvasColor,
+        backgroundColor: AppColors.ivory,
         appBar: AppBar(
           title: const Text('Notifications'),
           actions: [
@@ -108,7 +107,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             'Booking confirmations and group updates will appear here.',
                       )
                     : RefreshIndicator(
-                        color: AppColors.royalBlueColor,
+                        color: AppColors.emeraldLight,
                         onRefresh: _load,
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(
@@ -126,8 +125,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 child: StatusPill(
                                   label: '$_unreadCount unread',
                                   icon: AppIcons.notifications,
-                                  color: AppColors.royalBlueColor,
-                                  backgroundColor: AppColors.royalSoft,
+                                  color: AppColors.emeraldLight,
+                                  backgroundColor: AppColors.goldSoft,
                                 ),
                               ),
                             ..._items.map(_notificationCard),
@@ -142,10 +141,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: AppCard(
         onTap: read ? null : () => _read(n['_id'].toString()),
-        color: read ? AppColors.surface : AppColors.royalSoft,
+        color: read ? AppColors.surface : AppColors.goldSoft,
         borderColor: read
-            ? AppColors.borderColor
-            : AppColors.royalBlueColor.withValues(alpha: 0.18),
+            ? AppColors.stone
+            : AppColors.emeraldLight.withValues(alpha: 0.18),
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,15 +153,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: read ? AppColors.canvasColor : AppColors.surface,
+                color: read ? AppColors.ivory : AppColors.surface,
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: Icon(
                 read ? AppIcons.inbox : AppIcons.notifications,
                 size: 20,
-                color: read
-                    ? AppColors.mutedTextColor
-                    : AppColors.royalBlueColor,
+                color: read ? AppColors.bodyColor : AppColors.emeraldLight,
               ),
             ),
             const SizedBox(width: AppSpacing.md),
@@ -173,7 +170,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   Text(
                     n['title']?.toString() ?? 'Update',
                     style: TextStyle(
-                      color: AppColors.textColor,
+                      color: AppColors.headingColor,
                       fontSize: 14,
                       fontWeight: read ? FontWeight.w600 : FontWeight.w800,
                     ),
@@ -193,7 +190,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 width: 8,
                 height: 8,
                 decoration: const BoxDecoration(
-                  color: AppColors.royalBlueColor,
+                  color: AppColors.emeraldLight,
                   shape: BoxShape.circle,
                 ),
               ),

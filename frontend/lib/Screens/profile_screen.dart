@@ -43,7 +43,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.canvasColor,
+        backgroundColor: AppColors.ivory,
         appBar: AppBar(
           title: const Text('My profile'),
           actions: [
@@ -72,7 +72,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const Text(
               'YOUR ACTIVITY',
               style: TextStyle(
-                color: AppColors.mutedTextColor,
+                color: AppColors.bodyColor,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.8,
@@ -108,8 +108,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     icon: AppIcons.mapPin,
                     title: 'Addresses',
                     subtitle: 'Manage where your group orders arrive',
-                    onTap: () =>
-                        Navigator.pushNamed(context, '/user/address'),
+                    onTap: () => Navigator.pushNamed(context, '/user/address'),
                   ),
                 ],
               ),
@@ -118,7 +117,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const Text(
               'SUPPORT',
               style: TextStyle(
-                color: AppColors.mutedTextColor,
+                color: AppColors.bodyColor,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.8,
@@ -153,16 +152,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               padding: const EdgeInsets.all(AppSpacing.lg),
               color: AppColors.errorSoft,
-              borderColor: AppColors.errorColor.withValues(alpha: 0.14),
+              borderColor: AppColors.error.withValues(alpha: 0.14),
               child: const Row(
                 children: [
-                  Icon(AppIcons.logout, color: AppColors.errorColor, size: 20),
+                  Icon(AppIcons.logout, color: AppColors.error, size: 20),
                   SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Text(
                       'Log out',
                       style: TextStyle(
-                        color: AppColors.errorColor,
+                        color: AppColors.error,
                         fontWeight: FontWeight.w800,
                         fontSize: 14,
                       ),
@@ -171,7 +170,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Icon(
                     AppIcons.chevronRight,
                     size: 17,
-                    color: AppColors.errorColor,
+                    color: AppColors.error,
                   ),
                 ],
               ),
@@ -181,7 +180,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Text(
                 'BuyTogether · Buy together, save together',
                 style: TextStyle(
-                  color: AppColors.mutedTextColor,
+                  color: AppColors.bodyColor,
                   fontSize: 11,
                 ),
               ),
@@ -197,10 +196,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.xl),
         gradient: const LinearGradient(
-          colors: [AppColors.navyColor, AppColors.royalBlueColor],
+          colors: [AppColors.dark, AppColors.emeraldDark],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
+        border:
+            Border.all(color: AppColors.goldHairline.withValues(alpha: 0.5)),
       ),
       child: Row(
         children: [
@@ -241,9 +242,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ? (_user?['fullName']?.toString() ?? 'BuyTogether member')
                       : 'BuyTogether member',
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
+                    color: AppColors.ivory,
+                    fontFamily: AppFonts.display,
+                    fontVariations: <FontVariation>[
+                      FontVariation('wght', 600),
+                    ],
+                    fontSize: 18,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -254,7 +258,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFFDCE6FF),
+                    color: AppColors.goldPale,
                     fontSize: 12,
                   ),
                 ),
@@ -264,7 +268,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onPressed: () => Navigator.pushNamed(context, '/'),
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: AppColors.navyColor,
+                      foregroundColor: AppColors.emerald,
                       minimumSize: const Size(0, 34),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       shape: RoundedRectangleBorder(
@@ -284,11 +288,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           if (authenticated)
-            const StatusPill(
+            StatusPill(
               label: 'member',
               icon: AppIcons.badgeCheck,
               color: Colors.white,
-              backgroundColor: Color(0x33FFFFFF),
+              backgroundColor: AppColors.ivory.withValues(alpha: 0.2),
               compact: true,
             ),
         ],
@@ -320,10 +324,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.royalSoft,
+                  color: AppColors.goldSoft,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                child: Icon(icon, color: AppColors.royalBlueColor, size: 18),
+                child: Icon(icon, color: AppColors.emeraldLight, size: 18),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -333,7 +337,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Text(
                       title,
                       style: const TextStyle(
-                        color: AppColors.textColor,
+                        color: AppColors.headingColor,
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -349,7 +353,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Icon(
                 AppIcons.chevronRight,
                 size: 17,
-                color: AppColors.mutedTextColor,
+                color: AppColors.bodyColor,
               ),
             ],
           ),

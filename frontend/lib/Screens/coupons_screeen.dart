@@ -15,7 +15,7 @@ class _CouponsSelectionScreenState extends State<CouponsSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.greyWhiteColor,
+      backgroundColor: AppColors.ivory,
       appBar: AppBar(
         leadingWidth: 25,
         automaticallyImplyLeading: true,
@@ -65,29 +65,29 @@ class _CouponsSelectionScreenState extends State<CouponsSelectionScreen> {
                             Text(
                               coupon["headline"],
                               style: const TextStyle(
-                                color: Colors.black,
+                                color: AppColors.headingColor,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                               ),
                             ),
                             InkWell(
-                              splashColor: AppColors.primaryGreenColor,
+                              splashColor: AppColors.emerald,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 15, vertical: 2),
                                 decoration: BoxDecoration(
-                                    color: AppColors.primaryGreenColor
+                                    color: AppColors.emerald
                                         .withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(10.0),
                                     border: Border.all(
                                       width: 1,
-                                      color: AppColors.primaryGreenColor,
+                                      color: AppColors.emerald,
                                     )),
                                 child: const Text(
                                   "Apply",
                                   style: TextStyle(
                                     fontSize: 15,
-                                    color: AppColors.primaryGreenColor,
+                                    color: AppColors.emerald,
                                   ),
                                 ),
                               ),
@@ -97,7 +97,7 @@ class _CouponsSelectionScreenState extends State<CouponsSelectionScreen> {
                         Text(
                           "Use Code: ${coupon["couponCode"]}",
                           style: const TextStyle(
-                            color: Colors.black54,
+                            color: AppColors.bodyColor,
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
                           ),
@@ -113,7 +113,7 @@ class _CouponsSelectionScreenState extends State<CouponsSelectionScreen> {
                                     .textTheme
                                     .labelSmall
                                     ?.copyWith(
-                                      color: Colors.grey[600],
+                                      color: AppColors.bodyColor,
                                     ),
                               ),
                             )

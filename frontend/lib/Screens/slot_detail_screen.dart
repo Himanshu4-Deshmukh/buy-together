@@ -232,19 +232,15 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.xl),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         gradient: const LinearGradient(
-          colors: [AppColors.navyColor, AppColors.royalBlueColor],
+          colors: [AppColors.dark, AppColors.emeraldDark],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.royalBlueColor.withValues(alpha: 0.2),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
-          ),
-        ],
+        border:
+            Border.all(color: AppColors.goldHairline.withValues(alpha: 0.5)),
+        boxShadow: AppElevation.soft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,21 +255,25 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                     const Text(
                       'CURRENT DISCOUNT',
                       style: TextStyle(
-                        color: Color(0xFFDCE6FF),
+                        color: AppColors.gold,
                         fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       '${current.toStringAsFixed(2)}% now',
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 28,
+                        color: AppColors.ivory,
+                        fontFamily: AppFonts.display,
+                        fontSize: 32,
                         height: 1.1,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.7,
+                        fontWeight: FontWeight.w600,
+                        fontVariations: <FontVariation>[
+                          FontVariation('wght', 600),
+                        ],
+                        letterSpacing: -0.8,
                       ),
                     ),
                   ],
@@ -285,19 +285,23 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                   const Text(
                     'FINAL TARGET',
                     style: TextStyle(
-                      color: Color(0xFFDCE6FF),
+                      color: AppColors.gold,
                       fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     '${finalDiscount.toStringAsFixed(2)}%',
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
+                      color: AppColors.goldPale,
+                      fontFamily: AppFonts.display,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      fontVariations: <FontVariation>[
+                        FontVariation('wght', 600),
+                      ],
                     ),
                   ),
                 ],
@@ -305,29 +309,48 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.xl),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 0, end: _elapsedProgress(slot)),
-              duration: AppMotion.normal,
-              curve: AppMotion.curve,
-              builder: (context, value, _) => LinearProgressIndicator(
-                value: value,
-                minHeight: 9,
-                color: AppColors.tealAccent,
-                backgroundColor: Colors.white.withValues(alpha: 0.24),
-              ),
+          LayoutBuilder(
+            builder: (context, constraints) => Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: _elapsedProgress(slot)),
+                    duration: AppMotion.normal,
+                    curve: AppMotion.curve,
+                    builder: (context, value, _) => LinearProgressIndicator(
+                      value: value,
+                      minHeight: 10,
+                      color: AppColors.emeraldLight,
+                      backgroundColor:
+                          AppColors.goldSoft.withValues(alpha: 0.22),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 3,
+                    decoration: BoxDecoration(
+                      color: AppColors.gold,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.md),
           const Text(
             'Discount grows a little every day',
-            style: TextStyle(color: Color(0xFFDCE6FF), fontSize: 12),
+            style: TextStyle(color: AppColors.goldPale, fontSize: 12.5),
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
             'Final discount at deadline: ${_formatDeadline(deadline)}',
-            style: const TextStyle(color: Colors.white, fontSize: 12.5),
+            style: const TextStyle(color: AppColors.ivory, fontSize: 12.5),
           ),
           const SizedBox(height: AppSpacing.sm),
           SlotCountdown(
@@ -355,17 +378,19 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
               const Text(
                 'Group',
                 style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textColor,
+                  fontFamily: AppFonts.display,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  fontVariations: <FontVariation>[FontVariation('wght', 600)],
+                  color: AppColors.headingColor,
                 ),
               ),
               const Spacer(),
               StatusPill(
                 label: '$count joined',
                 icon: AppIcons.groups,
-                color: AppColors.royalBlueColor,
-                backgroundColor: AppColors.royalSoft,
+                color: AppColors.emeraldLight,
+                backgroundColor: AppColors.goldSoft,
                 compact: true,
               ),
             ],
@@ -376,14 +401,14 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                 ? '${count + 1} people are saving together on this slot.'
                 : '$count people were part of this slot.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.mutedTextColor,
+                  color: AppColors.bodyColor,
                 ),
           ),
           if (stock != null && stock < count) ...[
             const SizedBox(height: AppSpacing.md),
             _inlineNotice(
               icon: AppIcons.warning,
-              color: AppColors.warningColor,
+              color: AppColors.warning,
               background: AppColors.warningSoft,
               text: 'Limited stock, first come first served',
             ),
@@ -392,16 +417,18 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
             const SizedBox(height: AppSpacing.lg),
             AppProgress(
               value: (count / minimum).clamp(0.0, 1.0).toDouble(),
-              color: AppColors.tealAccent,
-              backgroundColor: AppColors.canvasColor,
-              label: 'Minimum $minimum needed: ${count.clamp(0, minimum)}/$minimum',
+              target: 1,
+              color: AppColors.emerald,
+              backgroundColor: AppColors.stone,
+              label:
+                  'Minimum $minimum needed: ${count.clamp(0, minimum)}/$minimum',
               trailing: '${((count / minimum).clamp(0.0, 1.0) * 100).round()}%',
             ),
             const SizedBox(height: AppSpacing.md),
             _inlineNotice(
               icon: AppIcons.info,
-              color: AppColors.mutedTextColor,
-              background: AppColors.canvasColor,
+              color: AppColors.bodyColor,
+              background: AppColors.ivory,
               text:
                   'If the minimum is not reached, this slot is cancelled and no booking is made.',
             ),
@@ -410,8 +437,8 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
             const SizedBox(height: AppSpacing.md),
             _inlineNotice(
               icon: AppIcons.package,
-              color: AppColors.royalBlueColor,
-              background: AppColors.royalSoft,
+              color: AppColors.emeraldLight,
+              background: AppColors.goldSoft,
               text: 'Quantity per user: $quantity',
             ),
           ],
@@ -501,6 +528,7 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
       onPressed: _busy ? null : () => _performAction(join: true),
       loading: _busy,
       expanded: true,
+      variant: AppButtonVariant.premium,
     );
   }
 
@@ -518,7 +546,7 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
         category is Map ? category['name']?.toString().trim() : null;
     final status = slot?['status']?.toString();
     return Scaffold(
-      backgroundColor: AppColors.canvasColor,
+      backgroundColor: AppColors.ivory,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leading: Padding(
@@ -540,9 +568,7 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
         ],
       ),
       body: _loading && slot == null
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.royalBlueColor),
-            )
+          ? const AppLoadingState(message: 'Opening your slot')
           : slot == null
               ? AppStateView(
                   icon: AppIcons.alert,
@@ -555,7 +581,7 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
               : SizedBox.expand(
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
+                      constraints: const BoxConstraints(maxWidth: 1000),
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.lg,
@@ -575,7 +601,7 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                                 borderRadius:
                                     BorderRadius.circular(AppRadius.lg),
                                 border: Border.all(
-                                  color: AppColors.errorColor.withValues(
+                                  color: AppColors.error.withValues(
                                     alpha: 0.18,
                                   ),
                                 ),
@@ -584,7 +610,7 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                                 children: [
                                   const Icon(
                                     AppIcons.warning,
-                                    color: AppColors.errorColor,
+                                    color: AppColors.error,
                                     size: 19,
                                   ),
                                   const SizedBox(width: AppSpacing.sm),
@@ -592,7 +618,7 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                                     child: Text(
                                       'This slot was cancelled${slot['cancelReason'] == null ? '.' : ': ${slot['cancelReason']}'}',
                                       style: const TextStyle(
-                                        color: AppColors.errorColor,
+                                        color: AppColors.error,
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -601,10 +627,7 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                                 ],
                               ),
                             ),
-                          Text(
-                            title,
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
+                          buildProductPanel(title, categoryName),
                           const SizedBox(height: AppSpacing.md),
                           Wrap(
                             spacing: AppSpacing.sm,
@@ -614,13 +637,13 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                                 StatusPill(
                                   label: status.toLowerCase(),
                                   color: switch (status) {
-                                    'OPEN' => AppColors.successColor,
-                                    'CLOSED' => AppColors.royalBlueColor,
-                                    _ => AppColors.errorColor,
+                                    'OPEN' => AppColors.success,
+                                    'CLOSED' => AppColors.emeraldLight,
+                                    _ => AppColors.error,
                                   },
                                   backgroundColor: switch (status) {
                                     'OPEN' => AppColors.successSoft,
-                                    'CLOSED' => AppColors.royalSoft,
+                                    'CLOSED' => AppColors.goldSoft,
                                     _ => AppColors.errorSoft,
                                   },
                                   icon: status == 'OPEN'
@@ -631,15 +654,15 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                                   categoryName.isNotEmpty)
                                 StatusPill(
                                   label: categoryName,
-                                  color: AppColors.navyColor,
-                                  backgroundColor: AppColors.navySoft,
+                                  color: AppColors.emerald,
+                                  backgroundColor: AppColors.emeraldSoft,
                                 ),
                               if (slot['city']?.toString().isNotEmpty == true)
                                 StatusPill(
                                   label: slot['city'].toString(),
                                   icon: AppIcons.mapPin,
-                                  color: AppColors.mutedTextColor,
-                                  backgroundColor: AppColors.canvasColor,
+                                  color: AppColors.bodyColor,
+                                  backgroundColor: AppColors.ivory,
                                 ),
                             ],
                           ),
@@ -650,8 +673,8 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                             const SizedBox(height: AppSpacing.md),
                             _inlineNotice(
                               icon: AppIcons.percent,
-                              color: AppColors.tealAccent,
-                              background: AppColors.tealSoft,
+                              color: AppColors.success,
+                              background: AppColors.successSoft,
                               text:
                                   'Your discount: ${_currentDiscount(slot).toStringAsFixed(2)}% now, ${_finalDiscount(slot).toStringAsFixed(2)}% at the deadline',
                             ),
@@ -672,7 +695,7 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                                   .textTheme
                                   .bodyMedium
                                   ?.copyWith(
-                                    color: AppColors.mutedTextColor,
+                                    color: AppColors.bodyColor,
                                     height: 1.55,
                                   ),
                             ),
@@ -680,11 +703,13 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                           const SizedBox(height: AppSpacing.xl),
                           _inlineNotice(
                             icon: AppIcons.shieldCheck,
-                            color: AppColors.royalBlueColor,
-                            background: AppColors.royalSoft,
+                            color: AppColors.emeraldLight,
+                            background: AppColors.goldSoft,
                             text:
                                 'Verified group slot · A booking is created automatically when the slot closes.',
                           ),
+                          const SizedBox(height: AppSpacing.xl),
+                          buildInfoTabs(slot, productDescription),
                         ],
                       ),
                     ),
@@ -698,12 +723,12 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                 alignment: Alignment.center,
                 heightFactor: 1,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
+                  constraints: const BoxConstraints(maxWidth: 1000),
                   child: Container(
                     decoration: const BoxDecoration(
                       color: AppColors.surface,
                       border: Border(
-                        top: BorderSide(color: AppColors.borderColor),
+                        top: BorderSide(color: AppColors.stone),
                       ),
                     ),
                     padding: const EdgeInsets.fromLTRB(
@@ -719,6 +744,214 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
             ),
     );
   }
+}
+
+extension _SlotProductPanel on _SlotDetailScreenState {
+  Widget buildProductPanel(String title, String? categoryName) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 700;
+        final visual = Container(
+          height: wide ? 240 : 180,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppColors.ivory, AppColors.sand],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.stone),
+          ),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.goldHairline),
+                  ),
+                  child: const Icon(
+                    AppIcons.package,
+                    size: 30,
+                    color: AppColors.emerald,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                const Text(
+                  'PRODUCT PREVIEW',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                    color: AppColors.captionColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        final caption = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'GROUP BUYING SLOT',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                color: AppColors.goldDeep,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            if (categoryName != null && categoryName.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                categoryName,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ],
+          ],
+        );
+        return wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: visual),
+                  const SizedBox(width: AppSpacing.xxl),
+                  Expanded(child: caption),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  visual,
+                  const SizedBox(height: AppSpacing.lg),
+                  caption,
+                ],
+              );
+      },
+    );
+  }
+}
+
+extension _SlotInfoTabs on _SlotDetailScreenState {
+  Widget buildInfoTabs(Map<String, dynamic> slot, String? description) {
+    final count = (slot['participantCount'] as num?)?.toInt() ?? 0;
+    return DefaultTabController(
+      length: 3,
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: TabBar(
+                tabs: [
+                  Tab(text: 'Details'),
+                  Tab(text: 'Participants'),
+                  Tab(text: 'FAQ'),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              height: 210,
+              child: TabBarView(
+                children: [
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                    ),
+                    child: Text(
+                      description?.isNotEmpty == true
+                          ? description!
+                          : 'Details for this group slot will appear here.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: const BoxDecoration(
+                            color: AppColors.goldSoft,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            AppIcons.groups,
+                            color: AppColors.emerald,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Text(
+                            '$count ${count == 1 ? 'person has' : 'people have'} joined this slot so far.',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                    ),
+                    child: Column(
+                      children: [
+                        _faq('How does the discount grow?',
+                            'The discount increases gradually while the slot is open, up to the final target at the deadline.'),
+                        _faq('When is a booking created?',
+                            'A booking is created automatically when the slot closes successfully.'),
+                        _faq('What if the minimum is not reached?',
+                            'The slot is cancelled and no booking is made.'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _faq(String question, String answer) => ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: Text(
+          question,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: AppColors.headingColor,
+          ),
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: Text(
+              answer,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    height: 1.5,
+                  ),
+            ),
+          ),
+        ],
+      );
 }
 
 class SlotCountdown extends StatefulWidget {
@@ -809,13 +1042,13 @@ class _SlotCountdownState extends State<SlotCountdown> {
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.schedule, size: 15, color: Colors.white),
+          const Icon(AppIcons.clock, size: 15, color: AppColors.gold),
           const SizedBox(width: AppSpacing.sm),
           Text(
             SlotCountdown.formatRemaining(_remaining()),
             key: const ValueKey('slot-countdown'),
             style: const TextStyle(
-              color: Colors.white,
+              color: AppColors.ivory,
               fontWeight: FontWeight.w700,
               fontSize: 12.5,
             ),

@@ -3,6 +3,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_colors.dart';
 
+class AppFonts {
+  static const String body = 'Sans-serif';
+  static const String display = 'Sans-serif';
+}
+
+/// 8px spacing grid. Use these instead of ad-hoc pixel values.
 class AppSpacing {
   static const double xs = 4;
   static const double sm = 8;
@@ -11,14 +17,35 @@ class AppSpacing {
   static const double xl = 20;
   static const double xxl = 24;
   static const double xxxl = 32;
+  static const double section = 40;
+  static const double hero = 64;
+  static const double maxContentWidth = 1200;
 }
 
 class AppRadius {
-  static const double sm = 10;
-  static const double md = 14;
-  static const double lg = 18;
-  static const double xl = 22;
+  static const double sm = 8;
+  static const double md = 10;
+  static const double lg = 14;
+  static const double xl = 18;
   static const double pill = 999;
+}
+
+class AppElevation {
+  static final List<BoxShadow> soft = [
+    BoxShadow(
+      color: AppColors.shadowWarm.withValues(alpha: 0.06),
+      blurRadius: 14,
+      offset: Offset(0, 5),
+    ),
+  ];
+
+  static final List<BoxShadow> raised = [
+    BoxShadow(
+      color: AppColors.shadowWarm.withValues(alpha: 0.10),
+      blurRadius: 26,
+      offset: Offset(0, 10),
+    ),
+  ];
 }
 
 class AppMotion {
@@ -109,24 +136,17 @@ class BrandMark extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [AppColors.royalBlueColor, AppColors.tealAccent],
+          colors: [AppColors.emerald, AppColors.emeraldLight],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(size * 0.3),
-        boxShadow: showShadow
-            ? [
-                BoxShadow(
-                  color: AppColors.royalBlueColor.withValues(alpha: 0.22),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                )
-              ]
-            : null,
+        borderRadius: BorderRadius.circular(size * 0.28),
+        border: Border.all(color: AppColors.goldHairline, width: 1),
+        boxShadow: showShadow ? AppElevation.soft : null,
       ),
       child: Icon(
         AppIcons.handshake,
-        color: Colors.white,
+        color: AppColors.gold,
         size: size * 0.52,
       ),
     );
@@ -142,7 +162,7 @@ class AppCard extends StatefulWidget {
     this.margin = EdgeInsets.zero,
     this.color = AppColors.surface,
     this.borderRadius = AppRadius.lg,
-    this.borderColor = AppColors.borderColor,
+    this.borderColor = AppColors.stone,
     this.showBorder = true,
     this.tooltip,
   });
@@ -182,15 +202,9 @@ class _AppCardState extends State<AppCard> {
         border: widget.showBorder
             ? Border.all(color: widget.borderColor, width: 1)
             : null,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.navyColor.withValues(
-              alpha: _hovered && widget.onTap != null ? 0.12 : 0.045,
-            ),
-            blurRadius: _hovered && widget.onTap != null ? 26 : 14,
-            offset: Offset(0, _hovered && widget.onTap != null ? 10 : 5),
-          ),
-        ],
+        boxShadow: _hovered && widget.onTap != null
+            ? AppElevation.raised
+            : AppElevation.soft,
       ),
       child: Material(
         color: Colors.transparent,
@@ -198,8 +212,8 @@ class _AppCardState extends State<AppCard> {
         child: InkWell(
           borderRadius: radius,
           onTap: widget.onTap,
-          splashColor: AppColors.royalBlueColor.withValues(alpha: 0.08),
-          highlightColor: AppColors.royalBlueColor.withValues(alpha: 0.04),
+          splashColor: AppColors.gold.withValues(alpha: 0.12),
+          highlightColor: AppColors.gold.withValues(alpha: 0.06),
           child: Padding(padding: widget.padding, child: widget.child),
         ),
       ),
@@ -215,7 +229,7 @@ class _AppCardState extends State<AppCard> {
   }
 }
 
-enum AppButtonVariant { primary, secondary, subtle, danger }
+enum AppButtonVariant { primary, secondary, premium, subtle, danger }
 
 class AppButton extends StatelessWidget {
   const AppButton({
@@ -243,19 +257,21 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !loading;
     final foreground = switch (variant) {
-      AppButtonVariant.primary => Colors.white,
-      AppButtonVariant.secondary => AppColors.navyColor,
-      AppButtonVariant.subtle => AppColors.royalBlueColor,
+      AppButtonVariant.primary => AppColors.ivory,
+      AppButtonVariant.secondary => AppColors.emerald,
+      AppButtonVariant.premium => AppColors.dark,
+      AppButtonVariant.subtle => AppColors.emerald,
       AppButtonVariant.danger => Colors.white,
     };
     final background = switch (variant) {
-      AppButtonVariant.primary => AppColors.navyColor,
+      AppButtonVariant.primary => AppColors.emerald,
       AppButtonVariant.secondary => AppColors.surface,
-      AppButtonVariant.subtle => AppColors.royalSoft,
-      AppButtonVariant.danger => AppColors.errorColor,
+      AppButtonVariant.premium => AppColors.gold,
+      AppButtonVariant.subtle => AppColors.goldSoft,
+      AppButtonVariant.danger => AppColors.error,
     };
     final border = switch (variant) {
-      AppButtonVariant.secondary => AppColors.borderColor,
+      AppButtonVariant.secondary => AppColors.goldHairline,
       AppButtonVariant.subtle => Colors.transparent,
       _ => null,
     };
@@ -279,8 +295,10 @@ class AppButton extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: foreground,
+                  fontFamily: AppFonts.body,
                   fontWeight: FontWeight.w700,
-                  fontSize: compact ? 13 : 14.5,
+                  fontSize: compact ? 13 : 14,
+                  letterSpacing: 0.1,
                 ),
               ),
             ],
@@ -288,10 +306,10 @@ class AppButton extends StatelessWidget {
 
     final style = ButtonStyle(
       minimumSize: WidgetStatePropertyAll(
-        Size(expanded ? double.infinity : 0, compact ? 38 : height),
+        Size(expanded ? double.infinity : 0, compact ? 44 : height),
       ),
       fixedSize: expanded
-          ? WidgetStatePropertyAll(Size(double.infinity, compact ? 38 : height))
+          ? WidgetStatePropertyAll(Size(double.infinity, compact ? 44 : height))
           : null,
       padding: WidgetStatePropertyAll(
         compact
@@ -300,14 +318,16 @@ class AppButton extends StatelessWidget {
       ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
-          return AppColors.borderColor;
+          return AppColors.stone;
         }
         if (states.contains(WidgetState.hovered)) {
           return switch (variant) {
-            AppButtonVariant.primary => AppColors.royalBlueColor,
-            AppButtonVariant.secondary => AppColors.royalSoft,
-            AppButtonVariant.subtle => AppColors.royalSoft.withValues(alpha: 0.7),
-            AppButtonVariant.danger => AppColors.errorColor.withValues(alpha: 0.88),
+            AppButtonVariant.primary => AppColors.emeraldDark,
+            AppButtonVariant.secondary => AppColors.goldSoft,
+            AppButtonVariant.premium => AppColors.goldDeep,
+            AppButtonVariant.subtle =>
+              AppColors.goldSoft.withValues(alpha: 0.7),
+            AppButtonVariant.danger => AppColors.error.withValues(alpha: 0.88),
           };
         }
         return background;
@@ -318,7 +338,8 @@ class AppButton extends StatelessWidget {
       ),
       shape: WidgetStatePropertyAll(
         RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(compact ? AppRadius.sm : AppRadius.md),
+          borderRadius:
+              BorderRadius.circular(compact ? AppRadius.sm : AppRadius.md),
           side: border == null ? BorderSide.none : BorderSide(color: border),
         ),
       ),
@@ -326,7 +347,7 @@ class AppButton extends StatelessWidget {
         (states) => states.contains(WidgetState.hovered) ? 3 : 0,
       ),
       shadowColor: WidgetStateProperty.all(
-        AppColors.royalBlueColor.withValues(alpha: 0.2),
+        AppColors.shadowWarm.withValues(alpha: 0.12),
       ),
       animationDuration: AppMotion.fast,
     );
@@ -356,9 +377,9 @@ class AppIconButton extends StatelessWidget {
     required this.icon,
     this.onPressed,
     this.tooltip,
-    this.color = AppColors.navyColor,
+    this.color = AppColors.emerald,
     this.backgroundColor = AppColors.surface,
-    this.size = 42,
+    this.size = 44,
     this.badge = false,
   });
 
@@ -394,7 +415,7 @@ class AppIconButton extends StatelessWidget {
                       width: 8,
                       height: 8,
                       decoration: const BoxDecoration(
-                        color: AppColors.warningColor,
+                        color: AppColors.warning,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -459,7 +480,8 @@ class AppTextField extends StatelessWidget {
       onFieldSubmitted: onSubmitted,
       onChanged: onChanged,
       style: const TextStyle(
-        color: AppColors.textColor,
+        color: AppColors.headingColor,
+        fontFamily: AppFonts.body,
         fontWeight: FontWeight.w600,
         fontSize: 14,
       ),
@@ -469,7 +491,7 @@ class AppTextField extends StatelessWidget {
         counterText: '',
         prefixIcon: icon == null
             ? null
-            : Icon(icon, size: 19, color: AppColors.mutedTextColor),
+            : Icon(icon, size: 19, color: AppColors.bodyColor),
         suffixIcon: suffixIcon,
         filled: true,
         fillColor: AppColors.surface,
@@ -477,26 +499,277 @@ class AppTextField extends StatelessWidget {
             const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 15),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: AppColors.borderColor),
+          borderSide: const BorderSide(color: AppColors.stone),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: AppColors.borderColor),
+          borderSide: const BorderSide(color: AppColors.stone),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: AppColors.royalBlueColor, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.goldDeep, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: AppColors.errorColor),
+          borderSide: const BorderSide(color: AppColors.error),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: AppColors.errorColor, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
         ),
       ),
     );
+  }
+}
+
+enum AppSearchSuggestionKind { group, brand, product }
+
+class AppSearchSuggestion {
+  const AppSearchSuggestion({
+    required this.kind,
+    required this.label,
+    required this.subtitle,
+    required this.value,
+  });
+
+  final AppSearchSuggestionKind kind;
+  final String label;
+  final String subtitle;
+  final String value;
+}
+
+class AppSearchAutocomplete extends StatelessWidget {
+  const AppSearchAutocomplete({
+    super.key,
+    required this.controller,
+    required this.focusNode,
+    required this.optionsBuilder,
+    required this.onSubmitted,
+    required this.onSuggestionSelected,
+    this.hintText = 'Search products, brands or groups',
+    this.suffixIcon,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final Iterable<AppSearchSuggestion> Function(TextEditingValue value)
+      optionsBuilder;
+  final ValueChanged<String> onSubmitted;
+  final ValueChanged<AppSearchSuggestion> onSuggestionSelected;
+  final String hintText;
+  final Widget? suffixIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    return RawAutocomplete<AppSearchSuggestion>(
+      textEditingController: controller,
+      focusNode: focusNode,
+      optionsBuilder: optionsBuilder,
+      displayStringForOption: (option) => option.label,
+      onSelected: onSuggestionSelected,
+      fieldViewBuilder:
+          (context, fieldController, focusNode, onFieldSubmitted) {
+        return TextField(
+          controller: fieldController,
+          focusNode: focusNode,
+          textInputAction: TextInputAction.search,
+          autocorrect: false,
+          enableSuggestions: false,
+          onSubmitted: (value) {
+            onSubmitted(value);
+            onFieldSubmitted();
+          },
+          decoration: InputDecoration(
+            hintText: hintText,
+            prefixIcon: const Icon(AppIcons.search, size: 20),
+            suffixIcon: suffixIcon,
+            filled: true,
+            fillColor: AppColors.surface,
+            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderSide: const BorderSide(color: AppColors.stone),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderSide: const BorderSide(color: AppColors.stone),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderSide:
+                  const BorderSide(color: AppColors.goldDeep, width: 1.5),
+            ),
+          ),
+        );
+      },
+      optionsViewBuilder: (context, onSelected, options) {
+        final width = (MediaQuery.sizeOf(context).width - AppSpacing.lg * 2)
+            .clamp(260.0, 460.0)
+            .toDouble();
+        return Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: width,
+            child: Material(
+              color: AppColors.surface,
+              elevation: 8,
+              shadowColor: AppColors.emerald.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 360),
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  children: _buildOptionRows(
+                    onSelected,
+                    options,
+                    controller.text,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _buildOptionRows(
+    void Function(AppSearchSuggestion) onSelected,
+    Iterable<AppSearchSuggestion> options,
+    String query,
+  ) {
+    final rows = <Widget>[];
+    for (final kind in AppSearchSuggestionKind.values) {
+      final section = options.where((option) => option.kind == kind).toList();
+      if (section.isEmpty) continue;
+      rows.add(_sectionHeader(_kindLabel(kind)));
+      for (final option in section) {
+        rows.add(_optionTile(option, query, onSelected));
+      }
+    }
+    return rows;
+  }
+
+  Widget _sectionHeader(String label) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.xs,
+        ),
+        color: AppColors.goldSoft,
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.9,
+            color: AppColors.emerald,
+          ),
+        ),
+      );
+
+  Widget _optionTile(
+    AppSearchSuggestion option,
+    String query,
+    void Function(AppSearchSuggestion) onSelected,
+  ) {
+    final color = _kindColor(option.kind);
+    return ListTile(
+      onTap: () => onSelected(option),
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
+      leading: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+        child: Icon(_kindIcon(option.kind), size: 17, color: color),
+      ),
+      title: RichText(
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        text: _highlightedText(option.label, query),
+      ),
+      subtitle: Text(
+        option.subtitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 11, color: AppColors.bodyColor),
+      ),
+      trailing: const Icon(
+        AppIcons.chevronRight,
+        size: 16,
+        color: AppColors.bodyColor,
+      ),
+    );
+  }
+
+  TextSpan _highlightedText(String label, String query) {
+    const baseStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+      color: AppColors.headingColor,
+    );
+    final needle = query.trim().toLowerCase();
+    final start = needle.isEmpty ? -1 : label.toLowerCase().indexOf(needle);
+    if (start < 0) return TextSpan(text: label, style: baseStyle);
+    final end = start + needle.length;
+    return TextSpan(
+      style: baseStyle,
+      children: [
+        TextSpan(text: label.substring(0, start)),
+        TextSpan(
+          text: label.substring(start, end),
+          style: baseStyle.copyWith(
+            color: AppColors.emeraldLight,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        TextSpan(text: label.substring(end)),
+      ],
+    );
+  }
+
+  String _kindLabel(AppSearchSuggestionKind kind) {
+    switch (kind) {
+      case AppSearchSuggestionKind.group:
+        return 'GROUPS';
+      case AppSearchSuggestionKind.brand:
+        return 'BRANDS';
+      case AppSearchSuggestionKind.product:
+        return 'PRODUCTS';
+    }
+  }
+
+  IconData _kindIcon(AppSearchSuggestionKind kind) {
+    switch (kind) {
+      case AppSearchSuggestionKind.group:
+        return AppIcons.groups;
+      case AppSearchSuggestionKind.brand:
+        return AppIcons.tag;
+      case AppSearchSuggestionKind.product:
+        return AppIcons.package;
+    }
+  }
+
+  Color _kindColor(AppSearchSuggestionKind kind) {
+    switch (kind) {
+      case AppSearchSuggestionKind.group:
+        return AppColors.success;
+      case AppSearchSuggestionKind.brand:
+        return AppColors.emeraldLight;
+      case AppSearchSuggestionKind.product:
+        return AppColors.emerald;
+    }
   }
 }
 
@@ -533,10 +806,12 @@ class SectionHeading extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    color: AppColors.textColor,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
+                    color: AppColors.headingColor,
+                    fontFamily: AppFonts.display,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    fontVariations: <FontVariation>[FontVariation('wght', 600)],
+                    letterSpacing: -0.4,
                   ),
                 ),
                 if (subtitle != null) ...[
@@ -544,8 +819,8 @@ class SectionHeading extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: const TextStyle(
-                      color: AppColors.mutedTextColor,
-                      fontSize: 12.5,
+                      color: AppColors.bodyColor,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -564,7 +839,7 @@ class SectionHeading extends StatelessWidget {
                   Text(
                     actionLabel!,
                     style: const TextStyle(
-                      color: AppColors.royalBlueColor,
+                      color: AppColors.emeraldLight,
                       fontWeight: FontWeight.w700,
                       fontSize: 12.5,
                     ),
@@ -573,7 +848,7 @@ class SectionHeading extends StatelessWidget {
                   const Icon(
                     AppIcons.chevronRight,
                     size: 15,
-                    color: AppColors.royalBlueColor,
+                    color: AppColors.emeraldLight,
                   ),
                 ],
               ),
@@ -588,8 +863,8 @@ class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,
     required this.label,
-    this.color = AppColors.tealAccent,
-    this.backgroundColor = AppColors.tealSoft,
+    this.color = AppColors.success,
+    this.backgroundColor = AppColors.successSoft,
     this.icon,
     this.compact = false,
   });
@@ -637,11 +912,12 @@ class AppProgress extends StatelessWidget {
   const AppProgress({
     super.key,
     required this.value,
-    this.color = AppColors.royalBlueColor,
-    this.backgroundColor = AppColors.borderColor,
+    this.color = AppColors.emerald,
+    this.backgroundColor = AppColors.stone,
     this.height = 8,
     this.label,
     this.trailing,
+    this.target,
   });
 
   final double value;
@@ -650,6 +926,9 @@ class AppProgress extends StatelessWidget {
   final double height;
   final String? label;
   final String? trailing;
+
+  /// Optional goal position between 0 and 1, drawn as a gold marker.
+  final double? target;
 
   @override
   Widget build(BuildContext context) {
@@ -667,7 +946,7 @@ class AppProgress extends StatelessWidget {
                   Text(
                     label!,
                     style: const TextStyle(
-                      color: AppColors.mutedTextColor,
+                      color: AppColors.bodyColor,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -684,19 +963,50 @@ class AppProgress extends StatelessWidget {
               ],
             ),
           ),
-        TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0, end: progress),
-          duration: AppMotion.normal,
-          curve: AppMotion.curve,
-          builder: (context, animatedValue, _) => ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: LinearProgressIndicator(
-              value: animatedValue,
-              minHeight: height,
-              color: color,
-              backgroundColor: backgroundColor,
-            ),
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final bar = TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: progress),
+              duration: AppMotion.normal,
+              curve: AppMotion.curve,
+              builder: (context, animatedValue, _) => ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                child: LinearProgressIndicator(
+                  value: animatedValue,
+                  minHeight: height,
+                  color: color,
+                  backgroundColor: backgroundColor,
+                ),
+              ),
+            );
+            if (target == null) return bar;
+            final markerX =
+                (target!.clamp(0.0, 1.0) * constraints.maxWidth).toDouble();
+            return Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                bar,
+                Positioned(
+                  left: markerX - 1.5,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 3,
+                    decoration: BoxDecoration(
+                      color: AppColors.goldDeep,
+                      borderRadius: BorderRadius.circular(2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.surface.withValues(alpha: 0.8),
+                          blurRadius: 2,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -739,13 +1049,13 @@ class AppStateView extends StatelessWidget {
                   width: 68,
                   height: 68,
                   decoration: BoxDecoration(
-                    color: error ? AppColors.errorSoft : AppColors.royalSoft,
+                    color: error ? AppColors.errorSoft : AppColors.goldSoft,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     icon,
                     size: 30,
-                    color: error ? AppColors.errorColor : AppColors.royalBlueColor,
+                    color: error ? AppColors.error : AppColors.emeraldLight,
                   ),
                 ),
               ),
@@ -755,9 +1065,11 @@ class AppStateView extends StatelessWidget {
               title,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: AppColors.textColor,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+                color: AppColors.headingColor,
+                fontFamily: AppFonts.display,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                fontVariations: <FontVariation>[FontVariation('wght', 600)],
               ),
             ),
             if (description != null) ...[
@@ -766,7 +1078,7 @@ class AppStateView extends StatelessWidget {
                 description!,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: AppColors.mutedTextColor,
+                  color: AppColors.bodyColor,
                   fontSize: 13,
                   height: 1.45,
                 ),
@@ -789,11 +1101,89 @@ class AppStateView extends StatelessWidget {
   }
 }
 
-class AppSkeletonList extends StatelessWidget {
+class AppLoadingState extends StatelessWidget {
+  const AppLoadingState({super.key, this.message = 'Getting things ready'});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.emerald, AppColors.emeraldLight],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: AppColors.goldHairline),
+                boxShadow: AppElevation.soft,
+              ),
+              child: const Icon(
+                AppIcons.handshake,
+                color: AppColors.gold,
+                size: 28,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              width: 180,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                child: LinearProgressIndicator(
+                  minHeight: 6,
+                  backgroundColor: AppColors.goldSoft,
+                  valueColor:
+                      const AlwaysStoppedAnimation<Color>(AppColors.goldDeep),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              message,
+              style: const TextStyle(
+                color: AppColors.bodyColor,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AppSkeletonList extends StatefulWidget {
   const AppSkeletonList({super.key, this.count = 4, this.itemHeight = 116});
 
   final int count;
   final double itemHeight;
+
+  @override
+  State<AppSkeletonList> createState() => _AppSkeletonListState();
+}
+
+class _AppSkeletonListState extends State<AppSkeletonList>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController shimmerController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1250),
+  )..repeat();
+
+  @override
+  void dispose() {
+    shimmerController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -805,103 +1195,193 @@ class AppSkeletonList extends StatelessWidget {
         AppSpacing.lg,
         AppSpacing.lg,
       ),
-      itemCount: count,
+      itemCount: widget.count,
       separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
-      itemBuilder: (context, index) => _SkeletonCard(height: itemHeight),
+      itemBuilder: (context, index) => _AppShimmerDealCard(
+        height: widget.itemHeight,
+        animation: shimmerController,
+      ),
     );
   }
 }
 
-class _SkeletonCard extends StatefulWidget {
-  const _SkeletonCard({required this.height});
+class AppCategorySkeletonList extends StatefulWidget {
+  const AppCategorySkeletonList({super.key, this.count = 5});
 
-  final double height;
+  final int count;
 
   @override
-  State<_SkeletonCard> createState() => _SkeletonCardState();
+  State<AppCategorySkeletonList> createState() =>
+      _AppCategorySkeletonListState();
 }
 
-class _SkeletonCardState extends State<_SkeletonCard>
+class _AppCategorySkeletonListState extends State<AppCategorySkeletonList>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
+  late final AnimationController shimmerController = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..repeat(reverse: true);
+    duration: const Duration(milliseconds: 1250),
+  )..repeat();
 
   @override
   void dispose() {
-    _controller.dispose();
+    shimmerController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final opacity = 0.45 + _controller.value * 0.25;
-        return Container(
-          height: widget.height,
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: AppColors.borderColor),
-          ),
-          child: Row(
-            children: [
-              _SkeletonBlock(
-                width: 58,
-                height: 58,
-                borderRadius: AppRadius.md,
-                opacity: opacity,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _SkeletonBlock(width: 150, height: 12, opacity: opacity),
-                    const SizedBox(height: AppSpacing.sm),
-                    _SkeletonBlock(width: 100, height: 10, opacity: opacity),
-                    const Spacer(),
-                    _SkeletonBlock(
-                      height: 7,
-                      opacity: opacity,
-                      borderRadius: AppRadius.pill,
-                    ),
-                  ],
+    return SizedBox(
+      height: 120,
+      child: ListView.separated(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
+        scrollDirection: Axis.horizontal,
+        itemCount: widget.count,
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
+        itemBuilder: (context, index) => SizedBox(
+          width: 104,
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: AppColors.stone),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _AppShimmerBlock(
+                  animation: shimmerController,
+                  width: 42,
+                  height: 42,
+                  borderRadius: AppRadius.md,
                 ),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.sm),
+                _AppShimmerBlock(
+                  animation: shimmerController,
+                  width: 70,
+                  height: 10,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                _AppShimmerBlock(
+                  animation: shimmerController,
+                  width: 48,
+                  height: 8,
+                ),
+              ],
+            ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
-class _SkeletonBlock extends StatelessWidget {
-  const _SkeletonBlock({
-    required this.opacity,
+class _AppShimmerDealCard extends StatelessWidget {
+  const _AppShimmerDealCard({required this.height, required this.animation});
+
+  final double height;
+  final Animation<double> animation;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: height,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.stone),
+      ),
+      child: Row(
+        children: [
+          _AppShimmerBlock(
+            animation: animation,
+            width: 58,
+            height: 58,
+            borderRadius: AppRadius.md,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _AppShimmerBlock(animation: animation, width: 150, height: 12),
+                const SizedBox(height: AppSpacing.sm),
+                _AppShimmerBlock(animation: animation, width: 100, height: 10),
+                const Spacer(),
+                Row(
+                  children: [
+                    _AppShimmerBlock(
+                      animation: animation,
+                      width: 64,
+                      height: 18,
+                      borderRadius: AppRadius.pill,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(
+                      child: _AppShimmerBlock(
+                        animation: animation,
+                        height: 8,
+                        borderRadius: AppRadius.pill,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppShimmerBlock extends StatelessWidget {
+  const _AppShimmerBlock({
+    required this.animation,
     this.width = double.infinity,
     required this.height,
     this.borderRadius = 6,
   });
 
-  final double opacity;
+  final Animation<double> animation;
   final double width;
   final double height;
   final double borderRadius;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: AppColors.borderColor.withValues(alpha: opacity),
-        borderRadius: BorderRadius.circular(borderRadius),
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) {
+        final shift = animation.value * 2 - 1;
+        return ShaderMask(
+          shaderCallback: (bounds) => LinearGradient(
+            begin: Alignment(shift - 0.6, 0),
+            end: Alignment(shift + 0.6, 0),
+            colors: const [
+              AppColors.ivory,
+              AppColors.surface,
+              AppColors.ivory,
+            ],
+            stops: const [0, 0.5, 1],
+          ).createShader(bounds),
+          child: child,
+        );
+      },
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
       ),
     );
   }
@@ -922,7 +1402,7 @@ class AppBottomNavigationBar extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.borderColor)),
+        border: Border(top: BorderSide(color: AppColors.stone)),
       ),
       child: BottomNavigationBar(
         currentIndex: currentIndex,
@@ -930,21 +1410,23 @@ class AppBottomNavigationBar extends StatelessWidget {
         type: BottomNavigationBarType.fixed,
         backgroundColor: AppColors.surface,
         elevation: 0,
-        selectedItemColor: AppColors.navyColor,
-        unselectedItemColor: AppColors.mutedTextColor,
+        selectedItemColor: AppColors.emerald,
+        unselectedItemColor: AppColors.bodyColor,
         selectedFontSize: 11,
         unselectedFontSize: 11,
         selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
         unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
         items: const [
           BottomNavigationBarItem(icon: Icon(AppIcons.home), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(AppIcons.explore), label: 'Explore'),
+          BottomNavigationBarItem(
+              icon: Icon(AppIcons.explore), label: 'Explore'),
           BottomNavigationBarItem(icon: Icon(AppIcons.groups), label: 'Groups'),
           BottomNavigationBarItem(
             icon: Icon(AppIcons.notifications),
             label: 'Updates',
           ),
-          BottomNavigationBarItem(icon: Icon(AppIcons.profile), label: 'Profile'),
+          BottomNavigationBarItem(
+              icon: Icon(AppIcons.profile), label: 'Profile'),
         ],
       ),
     );
@@ -996,7 +1478,7 @@ class SuccessSheet extends StatelessWidget {
                     child: const Icon(
                       AppIcons.checkCircle,
                       size: 40,
-                      color: AppColors.successColor,
+                      color: AppColors.success,
                     ),
                   ),
                 ),
@@ -1007,9 +1489,11 @@ class SuccessSheet extends StatelessWidget {
               title,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textColor,
+                fontFamily: AppFonts.display,
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
+                fontVariations: <FontVariation>[FontVariation('wght', 600)],
+                color: AppColors.headingColor,
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -1019,7 +1503,7 @@ class SuccessSheet extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 14,
                 height: 1.5,
-                color: AppColors.mutedTextColor,
+                color: AppColors.bodyColor,
               ),
             ),
             const SizedBox(height: AppSpacing.xxl),

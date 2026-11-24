@@ -73,7 +73,7 @@ class _CartGiftScreenState extends State<CartGiftScreen> {
               context,
               callback: () => Navigator.pop(context),
               title: "Continue",
-              color: AppColors.primaryGreenColor,
+              color: AppColors.emerald,
             ),
           ),
         ],
@@ -98,7 +98,7 @@ class OrderAsGiftStepCard extends StatelessWidget {
           children: [
             const Icon(
               Icons.add,
-              color: Colors.black87,
+              color: AppColors.headingColor,
               size: 20,
             ),
             Container(
@@ -117,7 +117,7 @@ class OrderAsGiftStepCard extends StatelessWidget {
                     subtitle,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: Colors.grey,
+                      color: AppColors.captionColor,
                       fontWeight: FontWeight.w400,
                     ),
                   )

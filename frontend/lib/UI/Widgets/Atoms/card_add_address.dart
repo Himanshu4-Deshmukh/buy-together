@@ -18,7 +18,7 @@ class AddNewAddressCard extends StatelessWidget {
         children: [
           Icon(
             Icons.add,
-            color: AppColors.primaryGreenColor,
+            color: AppColors.emerald,
           ),
           Text(
             'Add new address',

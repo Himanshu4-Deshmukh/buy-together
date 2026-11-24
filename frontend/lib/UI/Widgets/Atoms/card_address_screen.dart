@@ -21,11 +21,11 @@ class AddressCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                 decoration: BoxDecoration(
-                    color: AppColors.greyWhiteColor,
+                    color: AppColors.ivory,
                     borderRadius: BorderRadius.circular(10.0)),
                 child: const Icon(
                   Icons.home,
-                  color: Colors.deepOrangeAccent,
+                  color: AppColors.goldDeep,
                 ),
               ),
               const SizedBox(
@@ -53,7 +53,7 @@ class AddressCard extends StatelessWidget {
           ),
           Divider(
             thickness: 1,
-            color: Colors.grey.shade300,
+            color: AppColors.stone,
           ),
           const SizedBox(
             height: 5,
@@ -68,13 +68,13 @@ class AddressCard extends StatelessWidget {
                   child: const Text(
                     'Edit',
                     style: TextStyle(
-                      color: AppColors.primaryGreenColor,
+                      color: AppColors.emerald,
                     ),
                   ),
                 ),
                 Container(
                   width: 1,
-                  color: Colors.black,
+                  color: AppColors.headingColor,
                   child: const Text(" "),
                 ),
                 TextButton(
@@ -82,7 +82,7 @@ class AddressCard extends StatelessWidget {
                   child: const Text(
                     'Delete',
                     style: TextStyle(
-                      color: Colors.redAccent,
+                      color: AppColors.error,
                     ),
                   ),
                 ),

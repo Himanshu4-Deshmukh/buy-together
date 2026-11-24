@@ -96,7 +96,7 @@ class _LoginwithMobileWidgetState extends State<LoginwithMobileWidget> {
                   horizontal: 110,
                   vertical: 8,
                 ),
-                color: AppColors.primaryGreenColor,
+                color: AppColors.emerald,
               ),
               const SizedBox(
                 height: 10,
@@ -106,7 +106,7 @@ class _LoginwithMobileWidgetState extends State<LoginwithMobileWidget> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey,
+                  color: AppColors.captionColor,
                 ),
               )
             ],

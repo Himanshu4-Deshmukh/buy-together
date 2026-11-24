@@ -1,3 +1,4 @@
+import '../../../app_colors.dart';
 import 'package:flutter/material.dart';
 
 class CancellationPolicyCard extends StatelessWidget {
@@ -22,7 +23,7 @@ class CancellationPolicyCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 10,
-              color: Colors.grey,
+              color: AppColors.captionColor,
             ),
           ),
         ],

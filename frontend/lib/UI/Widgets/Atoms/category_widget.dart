@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:ecom/app_colors.dart';
 import 'package:ecom/constants.dart';
 
 class CategoryWidget extends StatelessWidget {
@@ -21,8 +22,8 @@ class CategoryWidget extends StatelessWidget {
         children: [
           Container(
             decoration: BoxDecoration(
-              color: const Color(0xffEEF5FF),
-              borderRadius: BorderRadius.circular(10.0),
+              color: AppColors.goldSoft,
+              borderRadius: BorderRadius.circular(14.0),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 0),
             child: Image.asset(
@@ -35,8 +36,9 @@ class CategoryWidget extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 1,
             style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.headingColor,
               textBaseline: TextBaseline.alphabetic,
             ),
           ),

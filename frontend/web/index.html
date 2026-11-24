@@ -19,6 +19,7 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Buy together. Save together. Join group deals and unlock better prices.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
 
   <!-- iOS meta tags & icons -->
@@ -34,57 +35,132 @@
   <link rel="manifest" href="manifest.json">
 
   <style>
+    :root {
+      --bt-emerald: #0F3D2E;
+      --bt-emerald-dark: #0A2A20;
+      --bt-gold: #C9A24D;
+      --bt-gold-deep: #B38B35;
+      --bt-muted: #5F5B54;
+      --bt-surface: #FAF7F2;
+      --bt-soft: #F1E9DB;
+    }
     html, body {
       margin: 0;
       padding: 0;
       height: 100%;
-      background: #FFE141;
+      background: linear-gradient(135deg, var(--bt-emerald-dark) 0%, var(--bt-emerald) 58%, #1F5C45 100%);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
     #boot {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      height: 100%;
-      color: #333;
-      text-align: center;
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
       padding: 24px;
       box-sizing: border-box;
     }
-    #boot .spinner {
-      width: 42px;
-      height: 42px;
-      margin: 0 auto 16px;
-      border: 4px solid rgba(0, 0, 0, 0.15);
-      border-top-color: #333;
-      border-radius: 50%;
+    .boot-card {
+      width: min(360px, 100%);
+      padding: 32px 28px;
+      border-radius: 24px;
+      background: var(--bt-surface);
+      border: 1px solid #DFC98F;
+      box-shadow: 0 24px 60px rgba(28, 20, 10, 0.22);
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .boot-mark {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 20px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, var(--bt-emerald), var(--bt-emerald-dark));
+      box-shadow: 0 12px 26px rgba(15, 61, 46, 0.32);
+      display: grid;
+      place-items: center;
+    }
+    .boot-mark::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 26px;
+      border: 2px solid transparent;
+      border-top-color: var(--bt-gold);
       animation: boot-spin 1s linear infinite;
     }
-    #boot .error {
+    .boot-mark span {
+      color: #fff;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+    .boot-title {
+      color: var(--bt-emerald);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 21px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+    }
+    .boot-subtitle {
+      margin-top: 6px;
+      color: var(--bt-muted);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .boot-progress {
+      position: relative;
+      height: 6px;
+      margin: 22px 0 4px;
+      border-radius: 999px;
+      background: var(--bt-soft);
+      overflow: hidden;
+    }
+    .boot-progress::after {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 38%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--bt-gold-deep), var(--bt-gold));
+      animation: boot-slide 1.15s ease-in-out infinite;
+    }
+    .boot-error {
       display: none;
-      max-width: 560px;
+      margin-top: 18px;
       text-align: left;
-      color: #7a1c1c;
-      background: #fff;
-      border-radius: 8px;
-      padding: 16px;
+      color: #7A1C1C;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      border-radius: 12px;
+      padding: 12px;
       font-family: ui-monospace, Menlo, Consolas, monospace;
-      font-size: 13px;
+      font-size: 12px;
       white-space: pre-wrap;
       overflow: auto;
-      max-height: 70vh;
+      max-height: 35vh;
     }
     @keyframes boot-spin {
       to { transform: rotate(360deg); }
+    }
+    @keyframes boot-slide {
+      from { transform: translateX(-110%); }
+      to { transform: translateX(320%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .boot-mark::after,
+      .boot-progress::after { animation-duration: 2.4s; }
     }
   </style>
 </head>
 <body>
   <div id="boot">
-    <div>
-      <div class="spinner"></div>
-      <div id="boot-message">Loading BuyTogether…</div>
-      <div id="boot-error" class="error"></div>
+    <div class="boot-card">
+      <div class="boot-mark"><span>BT</span></div>
+      <div class="boot-title">BuyTogether</div>
+      <div class="boot-subtitle" id="boot-message">Getting your groups ready…</div>
+      <div class="boot-progress" aria-hidden="true"></div>
+      <div id="boot-error" class="boot-error"></div>
     </div>
   </div>
 
@@ -94,8 +170,8 @@
 
       function showError(message) {
         var box = document.getElementById('boot-error');
-        var spinner = document.querySelector('#boot .spinner');
-        if (spinner) spinner.style.display = 'none';
+        var progress = document.querySelector('#boot .boot-progress');
+        if (progress) progress.style.display = 'none';
         document.getElementById('boot-message').textContent =
           'The app failed to start. Details:';
         box.style.display = 'block';

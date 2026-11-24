@@ -46,7 +46,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.canvasColor,
+        backgroundColor: AppColors.ivory,
         appBar: AppBar(
           title: const Text('My orders'),
           actions: [
@@ -81,7 +81,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                             'Bookings appear here automatically when a slot closes.',
                       )
                     : RefreshIndicator(
-                        color: AppColors.royalBlueColor,
+                        color: AppColors.emeraldLight,
                         onRefresh: _load,
                         child: ListView.separated(
                           padding: const EdgeInsets.fromLTRB(
@@ -104,9 +104,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                     1.0;
                             final price = booking['finalPrice'];
                             return _orderCard(
-                              productName:
-                                  booking['productName']?.toString() ??
-                                      'Booking',
+                              productName: booking['productName']?.toString() ??
+                                  'Booking',
                               category: category?.toString() ?? 'Group booking',
                               quantity: booking['quantityPerUser'] ?? 1,
                               price: price,
@@ -134,12 +133,12 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: AppColors.successSoft,
+                    color: AppColors.goldSoft,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: const Icon(
                     AppIcons.checkCircle,
-                    color: AppColors.successColor,
+                    color: AppColors.goldDeep,
                     size: 22,
                   ),
                 ),
@@ -166,7 +165,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   Text(
                     '₹${price.toString()}',
                     style: const TextStyle(
-                      color: AppColors.navyColor,
+                      color: AppColors.emerald,
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                     ),
@@ -180,13 +179,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 vertical: AppSpacing.sm,
               ),
               decoration: BoxDecoration(
-                color: AppColors.tealSoft,
+                color: AppColors.goldSoft,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
               child: Text(
                 '${discount.toStringAsFixed(2)}% off locked',
                 style: const TextStyle(
-                  color: AppColors.tealAccent,
+                  color: AppColors.goldDeep,
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                 ),

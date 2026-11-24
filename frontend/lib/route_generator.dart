@@ -26,9 +26,8 @@ class AppRouter {
       case '/home':
         return _page(settings, const HomeScreen());
       case '/slots':
-        final category = args is Map
-            ? Map<String, dynamic>.from(args)
-            : <String, dynamic>{};
+        final category =
+            args is Map ? Map<String, dynamic>.from(args) : <String, dynamic>{};
         return _page(
           settings,
           SlotsScreen(
@@ -47,9 +46,8 @@ class AppRouter {
           SlotDetailScreen(slotId: args?.toString() ?? ''),
         );
       case '/slots/create':
-        final values = args is Map
-            ? Map<String, dynamic>.from(args)
-            : <String, dynamic>{};
+        final values =
+            args is Map ? Map<String, dynamic>.from(args) : <String, dynamic>{};
         return _page(
           settings,
           SlotCreateScreen(

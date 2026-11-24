@@ -22,7 +22,7 @@ class CartTimeandTotalItemCard extends StatelessWidget {
         children: [
           Icon(
             Icons.lock_clock,
-            color: AppColors.primaryGreenColor,
+            color: AppColors.emerald,
           ),
           SizedBox(
             width: 10,

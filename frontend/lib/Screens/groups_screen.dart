@@ -26,8 +26,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final response = await ApiClient.instance
-          .get<Map<String, dynamic>>('/users/me/slots');
+      final response =
+          await ApiClient.instance.get<Map<String, dynamic>>('/users/me/slots');
       final data = response.data ?? <String, dynamic>{};
       final rawGroups = data['slots'];
       final rawOrders = data['bookings'];
@@ -67,13 +67,13 @@ class _GroupsScreenState extends State<GroupsScreen> {
     if (deadline == null) return 'Deadline unavailable';
     final remaining = deadline.difference(DateTime.now());
     if (remaining.isNegative) return 'Closed';
-    if (remaining.inDays > 0) return '${remaining.inDays}d ${remaining.inHours % 24}h left';
+    if (remaining.inDays > 0)
+      return '${remaining.inDays}d ${remaining.inHours % 24}h left';
     return '${remaining.inHours.toString().padLeft(2, '0')}:${(remaining.inMinutes % 60).toString().padLeft(2, '0')} left';
   }
 
   double _discountProgress(Map<String, dynamic> slot) {
-    final current =
-        (slot['lockedDiscountPercent'] as num?)?.toDouble() ?? 1.0;
+    final current = (slot['lockedDiscountPercent'] as num?)?.toDouble() ?? 1.0;
     final finalPercent =
         (slot['finalDiscountPercent'] as num?)?.toDouble() ?? 1.5;
     return finalPercent <= 0 ? 1 : (current / finalPercent).clamp(0.0, 1.0);
@@ -84,7 +84,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: AppColors.canvasColor,
+        backgroundColor: AppColors.ivory,
         appBar: AppBar(
           title: const Text('My groups'),
           actions: [
@@ -96,10 +96,10 @@ class _GroupsScreenState extends State<GroupsScreen> {
             const SizedBox(width: AppSpacing.sm),
           ],
           bottom: const TabBar(
-            indicatorColor: AppColors.royalBlueColor,
+            indicatorColor: AppColors.goldDeep,
             indicatorWeight: 3,
-            labelColor: AppColors.navyColor,
-            unselectedLabelColor: AppColors.mutedTextColor,
+            labelColor: AppColors.emerald,
+            unselectedLabelColor: AppColors.bodyColor,
             labelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             unselectedLabelStyle: TextStyle(fontSize: 13),
             tabs: [
@@ -194,9 +194,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
     final minimum = (slot['minParticipants'] as num?)?.toInt() ?? 1;
     final isOpen = status == 'OPEN';
     final statusColor = switch (status) {
-      'OPEN' => AppColors.successColor,
-      'CLOSED' => AppColors.royalBlueColor,
-      _ => AppColors.errorColor,
+      'OPEN' => AppColors.success,
+      'CLOSED' => AppColors.emeraldLight,
+      _ => AppColors.error,
     };
 
     return AppCard(
@@ -213,13 +213,13 @@ class _GroupsScreenState extends State<GroupsScreen> {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: AppColors.royalSoft,
+                  color: AppColors.goldSoft,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: const Icon(
                   AppIcons.groups,
                   size: 21,
-                  color: AppColors.royalBlueColor,
+                  color: AppColors.emeraldLight,
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -252,14 +252,14 @@ class _GroupsScreenState extends State<GroupsScreen> {
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: [
-              const Icon(AppIcons.clock, size: 15, color: AppColors.mutedTextColor),
+              const Icon(AppIcons.clock, size: 15, color: AppColors.bodyColor),
               const SizedBox(width: 6),
               Text(
                 _remainingText(slot),
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.mutedTextColor,
+                  color: AppColors.bodyColor,
                 ),
               ),
               const Spacer(),
@@ -268,7 +268,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.navyColor,
+                  color: AppColors.emerald,
                 ),
               ),
             ],
@@ -278,7 +278,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
             value: isOpen && minimum > 1
                 ? (participants / minimum).clamp(0.0, 1.0)
                 : _discountProgress(slot),
-            color: isOpen ? AppColors.tealAccent : AppColors.royalBlueColor,
+            color: isOpen ? AppColors.success : AppColors.emeraldLight,
             label: isOpen && minimum > 1
                 ? 'Minimum $minimum participants'
                 : 'Discount progress',
@@ -307,7 +307,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
             ),
             child: const Icon(
               AppIcons.checkCircle,
-              color: AppColors.successColor,
+              color: AppColors.success,
               size: 22,
             ),
           ),
@@ -334,7 +334,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
             Text(
               '₹${price.toString()}',
               style: const TextStyle(
-                color: AppColors.navyColor,
+                color: AppColors.emerald,
                 fontWeight: FontWeight.w800,
                 fontSize: 15,
               ),

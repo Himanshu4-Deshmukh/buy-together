@@ -157,7 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final isWide = size.width >= 900;
 
     return Scaffold(
-      backgroundColor: AppColors.canvasColor,
+      backgroundColor: AppColors.ivory,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -198,10 +198,12 @@ class _LoginScreenState extends State<LoginScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.xl),
           gradient: const LinearGradient(
-            colors: [AppColors.navyColor, AppColors.royalBlueColor],
+            colors: [AppColors.dark, AppColors.emeraldDark],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
+          border:
+              Border.all(color: AppColors.goldHairline.withValues(alpha: 0.5)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,10 +215,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(width: AppSpacing.md),
                 const Text(
                   'BuyTogether',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
+                  style: const TextStyle(
+                    color: AppColors.ivory,
+                    fontFamily: AppFonts.display,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    fontVariations: <FontVariation>[
+                      FontVariation('wght', 600),
+                    ],
                   ),
                 ),
               ],
@@ -225,11 +231,15 @@ class _LoginScreenState extends State<LoginScreen> {
             Text(
               'Buy together.\nSave together.',
               style: TextStyle(
-                color: Colors.white,
+                color: AppColors.ivory,
+                fontFamily: AppFonts.display,
                 fontSize: compact ? 30 : 46,
-                height: 1.08,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1.2,
+                height: 1.1,
+                fontWeight: FontWeight.w600,
+                fontVariations: const <FontVariation>[
+                  FontVariation('wght', 600),
+                ],
+                letterSpacing: -1,
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -238,7 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: const Text(
                 'Verified buying groups, transparent discounts and one simple checkout when the group closes.',
                 style: TextStyle(
-                  color: Color(0xFFDCE6FF),
+                  color: AppColors.goldPale,
                   fontSize: 15,
                   height: 1.55,
                 ),
@@ -250,7 +260,8 @@ class _LoginScreenState extends State<LoginScreen> {
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.sm,
               children: const [
-                _TrustChip(icon: AppIcons.shieldCheck, label: 'Verified groups'),
+                _TrustChip(
+                    icon: AppIcons.shieldCheck, label: 'Verified groups'),
                 _TrustChip(icon: AppIcons.percent, label: 'Live discounts'),
                 _TrustChip(icon: AppIcons.inbox, label: 'Auto bookings'),
               ],
@@ -269,7 +280,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: AppColors.canvasColor,
+                  color: AppColors.ivory,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: Row(
@@ -297,7 +308,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Text(
               _subtitle,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.mutedTextColor,
+                    color: AppColors.bodyColor,
                   ),
             ),
             const SizedBox(height: AppSpacing.xl),
@@ -333,10 +344,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       label: 'One-time token from your email',
                       controller: _resetToken,
                       icon: AppIcons.key,
-                      validator: (value) =>
-                          value == null || value.length < 32
-                              ? 'Enter the reset token'
-                              : null,
+                      validator: (value) => value == null || value.length < 32
+                          ? 'Enter the reset token'
+                          : null,
                     ),
                   if (_resetting) const SizedBox(height: AppSpacing.md),
                   AppTextField(
@@ -350,7 +360,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       icon: Icon(
                         _obscure ? AppIcons.eye : AppIcons.eyeOff,
                         size: 18,
-                        color: AppColors.mutedTextColor,
+                        color: AppColors.bodyColor,
                       ),
                     ),
                     validator: (value) => value == null || value.length < 8
@@ -419,8 +429,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             Center(
               child: TextButton.icon(
-                onPressed: () =>
-                    Navigator.of(context).pushNamed('/onboarding'),
+                onPressed: () => Navigator.of(context).pushNamed('/onboarding'),
                 icon: const Icon(AppIcons.sparkles, size: 15),
                 label: const Text('See how it works'),
               ),
@@ -446,7 +455,7 @@ class _ModeTab extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.fast,
       decoration: BoxDecoration(
-        color: selected ? AppColors.navyColor : Colors.transparent,
+        color: selected ? AppColors.emerald : Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Material(
@@ -460,7 +469,7 @@ class _ModeTab extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                color: selected ? Colors.white : AppColors.mutedTextColor,
+                color: selected ? AppColors.ivory : AppColors.bodyColor,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                 fontSize: 13,
               ),
@@ -486,19 +495,19 @@ class _TrustChip extends StatelessWidget {
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
+        color: AppColors.gold.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: Colors.white),
+          Icon(icon, size: 15, color: AppColors.gold),
           const SizedBox(width: AppSpacing.sm),
           Text(
             label,
             style: const TextStyle(
-              color: Colors.white,
+              color: AppColors.ivory,
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
             ),

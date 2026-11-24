@@ -4,6 +4,82 @@ import '../app_colors.dart';
 import '../core/network/api_client.dart';
 import '../ui/design_system.dart';
 
+int _searchMatchRank(String value, String query) {
+  final text = value.trim().toLowerCase();
+  if (text == query) return 0;
+  if (text.startsWith(query)) return 1;
+  if (text.split(RegExp(r'\s+')).any((word) => word.startsWith(query))) {
+    return 2;
+  }
+  return text.contains(query) ? 3 : 4;
+}
+
+String _slotText(Map<String, dynamic> slot, String key,
+    [String fallback = '']) {
+  final value = slot[key]?.toString().trim();
+  return value == null || value.isEmpty ? fallback : value;
+}
+
+List<AppSearchSuggestion> _suggestionsForSlots(
+  List<Map<String, dynamic>> slots,
+  String query,
+  AppSearchSuggestionKind kind,
+) {
+  final seen = <String>{};
+  final suggestions = <AppSearchSuggestion>[];
+
+  for (final slot in slots) {
+    final product = _slotText(slot, 'productName');
+    final brand = _slotText(slot, 'brandModel');
+    final label = kind == AppSearchSuggestionKind.brand ? brand : product;
+    if (label.isEmpty) continue;
+
+    final key = label.toLowerCase();
+    if (!key.contains(query) || !seen.add(key)) continue;
+
+    final productLabel = product.isEmpty ? 'Group slot' : product;
+    final brandLabel = brand.isEmpty ? 'Any brand' : brand;
+    final cityLabel = _slotText(slot, 'city', 'Open city');
+    final subtitle = kind == AppSearchSuggestionKind.group
+        ? 'Group booking · $brandLabel · $cityLabel'
+        : kind == AppSearchSuggestionKind.brand
+            ? '$productLabel · $cityLabel'
+            : '$brandLabel · $cityLabel';
+
+    suggestions.add(
+      AppSearchSuggestion(
+        kind: kind,
+        label: label,
+        subtitle: subtitle,
+        value: _slotText(slot, '_id'),
+      ),
+    );
+  }
+
+  suggestions.sort((a, b) {
+    final rank = _searchMatchRank(a.label, query)
+        .compareTo(_searchMatchRank(b.label, query));
+    if (rank != 0) return rank;
+    final spelling = a.label.toLowerCase().compareTo(b.label.toLowerCase());
+    return spelling != 0 ? spelling : a.subtitle.compareTo(b.subtitle);
+  });
+
+  return suggestions.take(5).toList();
+}
+
+List<AppSearchSuggestion> buildHomeSearchSuggestions(
+  List<Map<String, dynamic>> slots,
+  String query,
+) {
+  final normalized = query.trim().toLowerCase();
+  if (normalized.isEmpty) return const <AppSearchSuggestion>[];
+  return [
+    ..._suggestionsForSlots(slots, normalized, AppSearchSuggestionKind.group),
+    ..._suggestionsForSlots(slots, normalized, AppSearchSuggestionKind.brand),
+    ..._suggestionsForSlots(slots, normalized, AppSearchSuggestionKind.product),
+  ];
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -12,11 +88,17 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static List<Map<String, dynamic>>? _cachedCategories;
+
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+
   int _selectedTab = 0;
   String _city = 'New Delhi';
   List<Map<String, dynamic>> _categories = [];
   List<Map<String, dynamic>> _slots = [];
-  bool _loading = true;
+  bool _categoriesLoading = true;
+  bool _slotsLoading = true;
   String? _loadError;
 
   List<Map<String, dynamic>> get _displayCategories =>
@@ -32,36 +114,71 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    final cached = _cachedCategories;
+    if (cached != null) {
+      _categories = cached;
+      _categoriesLoading = false;
+    }
     _loadMarketplace();
   }
 
-  Future<void> _loadMarketplace() async {
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCategories() async {
     try {
-      final results = await Future.wait([
-        ApiClient.instance.list('/categories'),
-        ApiClient.instance.list('/slots', query: {'city': _city}),
-      ]);
+      final rows = await ApiClient.instance.list('/categories');
+      final categories = rows
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      _cachedCategories = categories;
       if (!mounted) return;
       setState(() {
-        _categories = results[0]
+        _categories = categories;
+        _categoriesLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _categoriesLoading = false);
+    }
+  }
+
+  Future<void> _loadSlots() async {
+    if (!mounted) return;
+    setState(() {
+      _slotsLoading = true;
+      _loadError = null;
+    });
+    try {
+      final rows =
+          await ApiClient.instance.list('/slots', query: {'city': _city});
+      if (!mounted) return;
+      setState(() {
+        _slots = rows
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
-        _slots = results[1]
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-        _loading = false;
-        _loadError = null;
+        _slotsLoading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _loading = false;
+        _slotsLoading = false;
         _loadError =
             'Could not load marketplace data. Check your connection and try again.';
       });
     }
+  }
+
+  Future<void> _loadMarketplace() async {
+    if (!mounted) return;
+    if (_categories.isEmpty) setState(() => _categoriesLoading = true);
+    await Future.wait([_loadCategories(), _loadSlots()]);
   }
 
   Future<void> _selectCity() async {
@@ -93,72 +210,81 @@ class _HomeScreenState extends State<HomeScreen> {
     controller.dispose();
     if (city != null && city.isNotEmpty && city != _city) {
       setState(() => _city = city);
-      await _loadMarketplace();
+      await _loadSlots();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.canvasColor,
+      backgroundColor: AppColors.ivory,
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          color: AppColors.royalBlueColor,
+          color: AppColors.emeraldLight,
           onRefresh: _loadMarketplace,
-          child: CustomScrollView(
-            physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
-            ),
-            slivers: [
-              SliverToBoxAdapter(child: _header()),
-              SliverToBoxAdapter(child: _search()),
-              SliverToBoxAdapter(child: _hero()),
-              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
-              const SliverToBoxAdapter(
-                child: SectionHeading(
-                  title: 'Shop by category',
-                  subtitle: 'Pick what you want to buy together',
-                ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
               ),
-              SliverToBoxAdapter(child: _categoryList()),
-              const SliverToBoxAdapter(
-                child: SectionHeading(
-                  title: 'Group bookings near you',
-                  subtitle: 'Live slots with discounts that keep growing',
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
                 ),
-              ),
-              if (_loading)
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: 320,
-                    child: AppSkeletonList(count: 3, itemHeight: 92),
+                slivers: [
+                  SliverToBoxAdapter(child: _header()),
+                  SliverToBoxAdapter(child: _search()),
+                  SliverToBoxAdapter(child: _hero()),
+                  const SliverToBoxAdapter(
+                      child: SizedBox(height: AppSpacing.sm)),
+                  const SliverToBoxAdapter(
+                    child: SectionHeading(
+                      title: 'Shop by category',
+                      subtitle: 'Pick what you want to buy together',
+                    ),
                   ),
-                )
-              else if (_loadError != null)
-                SliverToBoxAdapter(
-                  child: _stateMessage(_loadError!, onRetry: _loadMarketplace),
-                )
-              else if (_slots.isEmpty)
-                SliverToBoxAdapter(
-                  child: _stateMessage(
-                      'No open slots in $_city yet. Create one and invite others.'),
-                )
-              else
-                SliverList.builder(
-                  itemCount: _slots.length,
-                  itemBuilder: (context, index) => _dealCard(_slots[index]),
-                ),
-              const SliverToBoxAdapter(
-                child: SectionHeading(
-                  title: 'Recently created slots',
-                  subtitle: 'Fresh groups from your community',
-                ),
+                  SliverToBoxAdapter(child: _categoryList()),
+                  const SliverToBoxAdapter(
+                    child: SectionHeading(
+                      title: 'Group bookings near you',
+                      subtitle: 'Live slots with discounts that keep growing',
+                    ),
+                  ),
+                  if (_slotsLoading)
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: 320,
+                        child: AppSkeletonList(count: 3, itemHeight: 92),
+                      ),
+                    )
+                  else if (_loadError != null)
+                    SliverToBoxAdapter(
+                      child:
+                          _stateMessage(_loadError!, onRetry: _loadMarketplace),
+                    )
+                  else if (_slots.isEmpty)
+                    SliverToBoxAdapter(
+                      child: _stateMessage(
+                          'No open slots in $_city yet. Create one and invite others.'),
+                    )
+                  else
+                    SliverList.builder(
+                      itemCount: _slots.length,
+                      itemBuilder: (context, index) => _dealCard(_slots[index]),
+                    ),
+                  const SliverToBoxAdapter(
+                    child: SectionHeading(
+                      title: 'Recently created slots',
+                      subtitle: 'Fresh groups from your community',
+                    ),
+                  ),
+                  SliverToBoxAdapter(child: _recentGroups()),
+                  SliverToBoxAdapter(child: _requestBanner()),
+                  const SliverToBoxAdapter(child: SizedBox(height: 104)),
+                ],
               ),
-              SliverToBoxAdapter(child: _recentGroups()),
-              SliverToBoxAdapter(child: _requestBanner()),
-              const SliverToBoxAdapter(child: SizedBox(height: 104)),
-            ],
+            ),
           ),
         ),
       ),
@@ -171,11 +297,10 @@ class _HomeScreenState extends State<HomeScreen> {
           if (index == 0 || current == route) return;
           Navigator.of(context)
               .pushNamed(
-                route,
-                arguments: index == 1
-                    ? {'categoryId': '', 'name': 'All slots'}
-                    : null,
-              )
+            route,
+            arguments:
+                index == 1 ? {'categoryId': '', 'name': 'All slots'} : null,
+          )
               .then((_) {
             if (mounted) setState(() => _selectedTab = 0);
           });
@@ -200,24 +325,48 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         child: Row(
           children: [
+            const BrandMark(size: 40, showShadow: false),
+            const SizedBox(width: AppSpacing.sm + 2),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _greeting,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    _greeting.toUpperCase(),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          letterSpacing: 1.1,
                           fontWeight: FontWeight.w700,
                         ),
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  const Text(
-                    'BuyTogether',
-                    style: TextStyle(
-                      color: AppColors.navyColor,
-                      fontSize: 23,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
+                  const SizedBox(height: 2),
+                  const Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'Buy',
+                          style: TextStyle(
+                            fontFamily: AppFonts.display,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            fontVariations: <FontVariation>[
+                              FontVariation('wght', 600),
+                            ],
+                            color: AppColors.emerald,
+                          ),
+                        ),
+                        TextSpan(
+                          text: 'Together',
+                          style: TextStyle(
+                            fontFamily: AppFonts.display,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            fontVariations: <FontVariation>[
+                              FontVariation('wght', 600),
+                            ],
+                            color: AppColors.goldDeep,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -234,14 +383,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: AppColors.borderColor),
+                  border: Border.all(color: AppColors.stone),
                 ),
                 child: Row(
                   children: [
                     const Icon(
                       AppIcons.mapPin,
                       size: 15,
-                      color: AppColors.royalBlueColor,
+                      color: AppColors.emeraldLight,
                     ),
                     const SizedBox(width: 6),
                     ConstrainedBox(
@@ -253,14 +402,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.navyColor,
+                          color: AppColors.emerald,
                         ),
                       ),
                     ),
                     const Icon(
                       AppIcons.chevronRight,
                       size: 13,
-                      color: AppColors.mutedTextColor,
+                      color: AppColors.bodyColor,
                     ),
                   ],
                 ),
@@ -271,12 +420,31 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: AppIcons.notifications,
               tooltip: 'Notifications',
               badge: true,
-              onPressed: () =>
-                  Navigator.pushNamed(context, '/notifications'),
+              onPressed: () => Navigator.pushNamed(context, '/notifications'),
             ),
           ],
         ),
       );
+
+  void _submitSearch(String value) {
+    Navigator.pushNamed(context, '/slots', arguments: {
+      'categoryId': '',
+      'name': 'Search slots',
+      'search': value.trim(),
+    });
+  }
+
+  void _onSuggestionSelected(AppSearchSuggestion suggestion) {
+    if (suggestion.kind == AppSearchSuggestionKind.group) {
+      Navigator.pushNamed(context, '/slots/detail',
+          arguments: suggestion.value);
+      return;
+    }
+    _submitSearch(suggestion.label);
+  }
+
+  Iterable<AppSearchSuggestion> _searchOptions(TextEditingValue value) =>
+      buildHomeSearchSuggestions(_slots, value.text);
 
   Widget _search() => Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -285,41 +453,24 @@ class _HomeScreenState extends State<HomeScreen> {
           AppSpacing.lg,
           AppSpacing.md,
         ),
-        child: TextField(
-          textInputAction: TextInputAction.search,
-          onSubmitted: (value) => Navigator.pushNamed(context, '/slots',
-              arguments: {
-                'categoryId': '',
-                'name': 'Search slots',
-                'search': value
-              }),
-          decoration: InputDecoration(
-            hintText: 'Search products, brands or groups',
-            prefixIcon: const Icon(AppIcons.search, size: 20),
-            suffixIcon: Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.navySoft,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: const Icon(
-                  AppIcons.filter,
-                  size: 17,
-                  color: AppColors.navyColor,
-                ),
+        child: AppSearchAutocomplete(
+          controller: _searchController,
+          focusNode: _searchFocusNode,
+          optionsBuilder: _searchOptions,
+          onSubmitted: _submitSearch,
+          onSuggestionSelected: _onSuggestionSelected,
+          suffixIcon: Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.emeraldSoft,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-            ),
-            filled: true,
-            fillColor: AppColors.surface,
-            contentPadding: const EdgeInsets.symmetric(vertical: 14),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              borderSide: const BorderSide(color: AppColors.borderColor),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              borderSide: const BorderSide(color: AppColors.borderColor),
+              child: const Icon(
+                AppIcons.filter,
+                size: 17,
+                color: AppColors.emerald,
+              ),
             ),
           ),
         ),
@@ -334,24 +485,20 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.xl,
+          AppSpacing.xxl,
           AppSpacing.xl,
-          AppSpacing.lg,
-          AppSpacing.xl,
+          AppSpacing.xxl,
         ),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.xl),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           gradient: const LinearGradient(
-            colors: [AppColors.navyColor, AppColors.royalBlueColor],
+            colors: [AppColors.dark, AppColors.emeraldDark],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.royalBlueColor.withValues(alpha: 0.22),
-              blurRadius: 30,
-              offset: const Offset(0, 14),
-            ),
-          ],
+          border:
+              Border.all(color: AppColors.goldHairline.withValues(alpha: 0.5)),
+          boxShadow: AppElevation.soft,
         ),
         child: Row(
           children: [
@@ -359,83 +506,65 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: const Text(
-                      'VERIFIED GROUP BUYING',
-                      style: TextStyle(
-                        color: Colors.white,
-                        letterSpacing: 0.8,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                      ),
+                  const Text(
+                    'VERIFIED GROUP BUYING',
+                    style: TextStyle(
+                      color: AppColors.gold,
+                      letterSpacing: 1.2,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   const Text(
                     'Big buys.\nBetter prices.',
                     style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      height: 1.06,
-                      letterSpacing: -0.6,
+                      color: AppColors.ivory,
+                      fontFamily: AppFonts.display,
+                      fontSize: 32,
+                      fontWeight: FontWeight.w600,
+                      fontVariations: <FontVariation>[
+                        FontVariation('wght', 600)
+                      ],
+                      height: 1.1,
+                      letterSpacing: -0.8,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.md),
                   const Text(
                     'Join a slot and unlock a better discount with every passing day.',
-                    style: TextStyle(color: Color(0xFFDCE6FF), fontSize: 12.5),
+                    style: TextStyle(
+                      color: AppColors.goldPale,
+                      fontSize: 13,
+                      height: 1.5,
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.lg),
-                  FilledButton.icon(
+                  const SizedBox(height: AppSpacing.xl),
+                  AppButton(
+                    label: 'Explore slots',
+                    icon: AppIcons.arrowRight,
+                    variant: AppButtonVariant.premium,
+                    compact: true,
                     onPressed: () => Navigator.pushNamed(context, '/slots',
                         arguments: {'categoryId': '', 'name': 'All slots'}),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.navyColor,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg,
-                        vertical: 10,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                    ),
-                    icon: const Icon(AppIcons.arrowRight, size: 16),
-                    label: const Text(
-                      'Explore slots',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: AppSpacing.md),
             Container(
-              width: 82,
-              height: 82,
+              width: 88,
+              height: 88,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
+                color: AppColors.gold.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                border:
+                    Border.all(color: AppColors.gold.withValues(alpha: 0.45)),
               ),
               child: const Icon(
                 AppIcons.groups,
                 size: 42,
-                color: Colors.white,
+                color: AppColors.gold,
               ),
             ),
           ],
@@ -443,6 +572,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
 
   Widget _categoryList() {
+    if (_categoriesLoading) return const AppCategorySkeletonList();
     final shopCategories = _displayCategories;
     if (shopCategories.isEmpty) {
       return Padding(
@@ -459,7 +589,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     return SizedBox(
-      height: 116,
+      height: 120,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
@@ -486,12 +616,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: AppColors.royalSoft,
+                      color: AppColors.goldSoft,
                       borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: AppColors.goldHairline),
                     ),
                     child: Icon(
                       _categoryIcon(item['slug']?.toString() ?? ''),
-                      color: AppColors.royalBlueColor,
+                      color: AppColors.emerald,
                       size: 21,
                     ),
                   ),
@@ -503,8 +634,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 11,
+                      height: 1.2,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textColor,
+                      color: AppColors.headingColor,
                     ),
                   ),
                 ],
@@ -552,13 +684,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: AppColors.tealSoft,
+                  color: AppColors.goldSoft,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(color: AppColors.goldHairline),
                 ),
                 child: const Icon(
                   AppIcons.groups,
                   size: 19,
-                  color: AppColors.tealAccent,
+                  color: AppColors.emerald,
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -573,7 +706,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textColor,
+                        color: AppColors.headingColor,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
@@ -589,7 +722,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const Icon(
                 AppIcons.chevronRight,
                 size: 17,
-                color: AppColors.mutedTextColor,
+                color: AppColors.bodyColor,
               ),
             ],
           ),
@@ -643,7 +776,7 @@ class _HomeScreenState extends State<HomeScreen> {
         AppSpacing.lg,
         AppSpacing.md,
       ),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       onTap: () =>
           Navigator.pushNamed(context, '/slots/detail', arguments: slotId),
       child: Column(
@@ -653,64 +786,90 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 88,
-                height: 88,
+                width: 96,
+                height: 96,
                 decoration: BoxDecoration(
-                  color: AppColors.canvasColor,
+                  color: AppColors.ivory,
                   borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.stone),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   child: imageUrl == null
                       ? const Icon(
                           AppIcons.package,
-                          size: 36,
-                          color: AppColors.mutedTextColor,
+                          size: 38,
+                          color: AppColors.emerald,
                         )
                       : Image.network(
                           imageUrl,
                           fit: BoxFit.contain,
                           errorBuilder: (_, __, ___) => const Icon(
                             AppIcons.package,
-                            size: 36,
-                            color: AppColors.mutedTextColor,
+                            size: 38,
+                            color: AppColors.emerald,
                           ),
                         ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.md),
+              const SizedBox(width: AppSpacing.lg),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StatusPill(
-                      label: badge,
-                      color: AppColors.tealAccent,
-                      backgroundColor: AppColors.tealSoft,
-                      compact: true,
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.goldSoft,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            border: Border.all(color: AppColors.goldHairline),
+                          ),
+                          child: Text(
+                            'YOU SAVE ${discount.toStringAsFixed(discount.truncateToDouble() == discount ? 0 : 2)}%',
+                            style: const TextStyle(
+                              color: AppColors.goldDeep,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        StatusPill(
+                          label: badge,
+                          color: AppColors.success,
+                          backgroundColor: AppColors.successSoft,
+                          compact: true,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
                       title,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: const TextStyle(
+                        fontFamily: AppFonts.display,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        fontVariations: <FontVariation>[
+                          FontVariation('wght', 600),
+                        ],
+                        color: AppColors.headingColor,
+                        height: 1.2,
+                      ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
+                    const SizedBox(height: 2),
                     Text(
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      '${discount.toStringAsFixed(discount.truncateToDouble() == discount ? 0 : 2)}% off',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.tealAccent,
-                      ),
                     ),
                   ],
                 ),
@@ -722,30 +881,18 @@ class _HomeScreenState extends State<HomeScreen> {
             value: (discount / (maxDiscount <= 0 ? 10 : maxDiscount))
                 .clamp(0, 1)
                 .toDouble(),
-            color: AppColors.tealAccent,
-            backgroundColor: AppColors.canvasColor,
-            label: 'Discount towards target',
-            trailing: '${maxDiscount.toStringAsFixed(2)}% max',
+            target: 1,
+            label: 'Discount unlocked',
+            trailing: '${maxDiscount.toStringAsFixed(2)}% target',
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
             children: [
-              const Icon(
-                AppIcons.clock,
-                size: 14,
-                color: AppColors.mutedTextColor,
-              ),
+              const Icon(AppIcons.clock, size: 15, color: AppColors.bodyColor),
               const SizedBox(width: 5),
-              Text(
-                time,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              const Icon(
-                AppIcons.groups,
-                size: 14,
-                color: AppColors.mutedTextColor,
-              ),
+              Text(time, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(width: AppSpacing.md),
+              const Icon(AppIcons.groups, size: 15, color: AppColors.bodyColor),
               const SizedBox(width: 5),
               Text(
                 '$participants joined',
@@ -755,6 +902,7 @@ class _HomeScreenState extends State<HomeScreen> {
               AppButton(
                 label: 'View slot',
                 compact: true,
+                variant: AppButtonVariant.premium,
                 onPressed: () => Navigator.pushNamed(
                   context,
                   '/slots/detail',
@@ -790,7 +938,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ..._displayCategories.map((item) => ListTile(
                 leading: Icon(
                   _categoryIcon(item['slug']?.toString() ?? ''),
-                  color: AppColors.royalBlueColor,
+                  color: AppColors.emeraldLight,
                 ),
                 title: Text(item['name']?.toString() ?? 'Category'),
                 onTap: () => Navigator.pop(sheetContext, item),
@@ -814,9 +962,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
-          color: AppColors.navySoft,
+          color: AppColors.emeraldSoft,
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: AppColors.royalSoft),
+          border: Border.all(color: AppColors.goldHairline),
         ),
         child: Row(
           children: [
@@ -829,7 +977,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               child: const Icon(
                 AppIcons.plus,
-                color: AppColors.royalBlueColor,
+                color: AppColors.emeraldLight,
                 size: 21,
               ),
             ),
@@ -840,10 +988,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Text(
                     'Can’t find your group booking?',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14,
-                      color: AppColors.navyColor,
+                    style: const TextStyle(
+                      fontFamily: AppFonts.display,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      fontVariations: <FontVariation>[
+                        FontVariation('wght', 600),
+                      ],
+                      color: AppColors.emerald,
                     ),
                   ),
                   SizedBox(height: AppSpacing.xs),
@@ -851,7 +1003,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     'Create a slot and invite others to join.',
                     style: TextStyle(
                       fontSize: 11.5,
-                      color: AppColors.mutedTextColor,
+                      color: AppColors.bodyColor,
                     ),
                   ),
                 ],

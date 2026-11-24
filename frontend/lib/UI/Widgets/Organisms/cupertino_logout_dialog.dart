@@ -20,7 +20,7 @@ class CupertinoLogoutDialog extends StatelessWidget {
           Text(
             'Are you sure you want to logout?',
             style: TextStyle(
-              color: Colors.grey,
+              color: AppColors.captionColor,
               fontSize: 12,
             ),
           ),
@@ -34,7 +34,7 @@ class CupertinoLogoutDialog extends StatelessWidget {
           child: const Text(
             'Cancel',
             style: TextStyle(
-              color: AppColors.primaryGreenColor,
+              color: AppColors.emerald,
               fontWeight: FontWeight.w400,
               fontSize: 15,
             ),
@@ -48,7 +48,7 @@ class CupertinoLogoutDialog extends StatelessWidget {
           child: const Text(
             'Logout',
             style: TextStyle(
-              color: AppColors.primaryGreenColor,
+              color: AppColors.emerald,
               fontWeight: FontWeight.w400,
               fontSize: 15,
             ),

@@ -13,7 +13,7 @@ Widget customTextButton(
     ElevatedButton(
       onPressed: callback,
       style: TextButton.styleFrom(
-        backgroundColor: color ?? AppColors.redAccentColor,
+        backgroundColor: color ?? AppColors.error,
         foregroundColor: Colors.white,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(

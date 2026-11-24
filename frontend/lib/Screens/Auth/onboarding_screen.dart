@@ -21,7 +21,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       title: 'Better prices,\nshared with people.',
       description:
           'Join a verified buying group and unlock a price nobody gets alone.',
-      accent: AppColors.royalBlueColor,
+      accent: AppColors.emeraldLight,
     ),
     _OnboardingPage(
       icon: AppIcons.percent,
@@ -29,7 +29,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       title: 'Watch your saving\ngrow in real time.',
       description:
           'Every slot shows the current discount, the final target and exactly how much time is left.',
-      accent: AppColors.tealAccent,
+      accent: AppColors.gold,
     ),
     _OnboardingPage(
       icon: AppIcons.shieldCheck,
@@ -37,7 +37,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       title: 'One group.\nOne confirmed booking.',
       description:
           'When the slot closes, your booking is created automatically and you are notified instantly.',
-      accent: AppColors.warningColor,
+      accent: AppColors.goldDeep,
     ),
   ];
 
@@ -74,7 +74,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final page = _pages[_page];
 
     return Scaffold(
-      backgroundColor: AppColors.canvasColor,
+      backgroundColor: AppColors.ivory,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -120,7 +120,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Text(
                 _pages[_page].eyebrow.toUpperCase(),
                 style: const TextStyle(
-                  color: AppColors.royalBlueColor,
+                  color: AppColors.goldDeep,
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.4,
@@ -137,7 +137,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: Text(
                   _pages[_page].description,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: AppColors.mutedTextColor,
+                        color: AppColors.bodyColor,
                       ),
                 ),
               ),
@@ -155,9 +155,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 width: active ? 24 : 7,
                 height: 7,
                 decoration: BoxDecoration(
-                  color: active
-                      ? AppColors.royalBlueColor
-                      : AppColors.borderColor,
+                  color: active ? AppColors.emeraldLight : AppColors.stone,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               );
@@ -190,17 +188,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.xl),
           gradient: const LinearGradient(
-            colors: [AppColors.navyColor, AppColors.royalBlueColor],
+            colors: [AppColors.dark, AppColors.emeraldDark],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.royalBlueColor.withValues(alpha: 0.24),
-              blurRadius: 36,
-              offset: const Offset(0, 18),
-            ),
-          ],
+          border:
+              Border.all(color: AppColors.goldHairline.withValues(alpha: 0.5)),
+          boxShadow: AppElevation.soft,
         ),
         child: Stack(
           children: [
@@ -211,7 +205,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 width: 190,
                 height: 190,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: AppColors.gold.withValues(alpha: 0.08),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -223,7 +217,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 width: 240,
                 height: 240,
                 decoration: BoxDecoration(
-                  color: AppColors.tealAccent.withValues(alpha: 0.18),
+                  color: AppColors.gold.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -242,7 +236,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         width: compact ? 78 : 120,
                         height: compact ? 78 : 120,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.14),
+                          color: AppColors.gold.withValues(alpha: 0.1),
                           borderRadius:
                               BorderRadius.circular(compact ? 26 : 38),
                           border: Border.all(
@@ -253,7 +247,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         child: Icon(
                           page.icon,
                           size: compact ? 40 : 60,
-                          color: Colors.white,
+                          color: AppColors.gold,
                         ),
                       ),
                     ),
@@ -265,13 +259,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       vertical: AppSpacing.sm,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
+                      color: AppColors.gold.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
                     child: Text(
                       page.eyebrow,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.ivory,
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
                       ),

@@ -105,7 +105,7 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.canvasColor,
+        backgroundColor: AppColors.ivory,
         appBar: AppBar(
           title: const Text('Create a slot'),
           actions: [
@@ -132,9 +132,12 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                   gradient: const LinearGradient(
-                    colors: [AppColors.navyColor, AppColors.royalBlueColor],
+                    colors: [AppColors.dark, AppColors.emeraldDark],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
+                  ),
+                  border: Border.all(
+                    color: AppColors.goldHairline.withValues(alpha: 0.5),
                   ),
                 ),
                 child: Row(
@@ -143,12 +146,12 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.14),
+                        color: AppColors.gold.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(AppRadius.md),
                       ),
                       child: const Icon(
                         AppIcons.groups,
-                        color: Colors.white,
+                        color: AppColors.gold,
                         size: 22,
                       ),
                     ),
@@ -159,17 +162,20 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                         children: [
                           Text(
                             'Start a buying group',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                            style: const TextStyle(
+                              color: AppColors.ivory,
+                              fontFamily: AppFonts.display,
+                              fontVariations: <FontVariation>[
+                                FontVariation('wght', 600),
+                              ],
+                              fontSize: 17,
                             ),
                           ),
                           SizedBox(height: AppSpacing.xs),
                           Text(
                             'You are the first member. Invite others before the deadline.',
                             style: TextStyle(
-                              color: Color(0xFFDCE6FF),
+                              color: AppColors.goldPale,
                               fontSize: 11.5,
                             ),
                           ),
@@ -187,7 +193,7 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                   children: [
                     const Icon(
                       AppIcons.tag,
-                      color: AppColors.royalBlueColor,
+                      color: AppColors.emeraldLight,
                       size: 20,
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -198,7 +204,7 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                           const Text(
                             'Selected category',
                             style: TextStyle(
-                              color: AppColors.mutedTextColor,
+                              color: AppColors.bodyColor,
                               fontSize: 11,
                             ),
                           ),
@@ -212,8 +218,8 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                     ),
                     const StatusPill(
                       label: 'ready',
-                      color: AppColors.tealAccent,
-                      backgroundColor: AppColors.tealSoft,
+                      color: AppColors.success,
+                      backgroundColor: AppColors.successSoft,
                       compact: true,
                     ),
                   ],
@@ -224,7 +230,8 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
               AppCard(
                 child: Column(
                   children: [
-                    _field(_name, 'Product name', icon: AppIcons.package, min: 2),
+                    _field(_name, 'Product name',
+                        icon: AppIcons.package, min: 2),
                     const SizedBox(height: AppSpacing.md),
                     _field(
                       _description,
@@ -274,16 +281,16 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                           14,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.canvasColor,
+                          color: AppColors.ivory,
                           borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(color: AppColors.borderColor),
+                          border: Border.all(color: AppColors.stone),
                         ),
                         child: Row(
                           children: [
                             const Icon(
                               AppIcons.calendar,
                               size: 19,
-                              color: AppColors.mutedTextColor,
+                              color: AppColors.bodyColor,
                             ),
                             const SizedBox(width: AppSpacing.md),
                             Expanded(
@@ -293,7 +300,7 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                                   const Text(
                                     'Slot closes on',
                                     style: TextStyle(
-                                      color: AppColors.mutedTextColor,
+                                      color: AppColors.bodyColor,
                                       fontSize: 11,
                                     ),
                                   ),
@@ -302,7 +309,7 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                                     DateFormat('d MMM y, h:mm a')
                                         .format(_deadline),
                                     style: const TextStyle(
-                                      color: AppColors.textColor,
+                                      color: AppColors.headingColor,
                                       fontWeight: FontWeight.w700,
                                       fontSize: 13,
                                     ),
@@ -313,7 +320,7 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                             const Icon(
                               AppIcons.chevronRight,
                               size: 16,
-                              color: AppColors.mutedTextColor,
+                              color: AppColors.bodyColor,
                             ),
                           ],
                         ),
@@ -350,7 +357,7 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
         child: Text(
           title,
           style: const TextStyle(
-            color: AppColors.navyColor,
+            color: AppColors.emerald,
             fontSize: 15,
             fontWeight: FontWeight.w800,
           ),

@@ -73,8 +73,8 @@ class ApiClient {
 
   Future<Map<String, String>> _rotateTokens(String refreshToken) async {
     final refreshDio = Dio(BaseOptions(baseUrl: apiBaseUrl));
-    final response = await refreshDio.post('/api/v1/auth/refresh',
-        data: {'refreshToken': refreshToken});
+    final response = await refreshDio
+        .post('/api/v1/auth/refresh', data: {'refreshToken': refreshToken});
     final access = response.data['accessToken'] as String;
     final rotated = response.data['refreshToken'] as String;
     await _storage.write(key: 'accessToken', value: access);

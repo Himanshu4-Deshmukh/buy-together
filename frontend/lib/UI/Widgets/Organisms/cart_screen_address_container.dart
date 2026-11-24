@@ -29,7 +29,7 @@ class CartScreenAddressContainer extends StatelessWidget {
               children: [
                 Icon(
                   Icons.home_filled,
-                  color: Colors.orangeAccent,
+                  color: AppColors.warning,
                 ),
                 SizedBox(
                   width: 15,
@@ -57,7 +57,7 @@ class CartScreenAddressContainer extends StatelessWidget {
               child: const Text(
                 "Change",
                 style: TextStyle(
-                  color: AppColors.primaryGreenColor,
+                  color: AppColors.emerald,
                 ),
               ),
             )
