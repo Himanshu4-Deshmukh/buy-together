@@ -16,7 +16,7 @@ class CartScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.greyWhiteColor,
+      backgroundColor: AppColors.ivory,
       appBar: AppBar(
         leadingWidth: 25,
         automaticallyImplyLeading: true,

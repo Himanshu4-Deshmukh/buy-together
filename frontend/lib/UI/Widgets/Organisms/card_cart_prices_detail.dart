@@ -1,3 +1,4 @@
+import '../../../app_colors.dart';
 import 'package:flutter/material.dart';
 
 import '../Atoms/card_individual_price.dart';
@@ -20,7 +21,7 @@ class CartPriceDetailWidget extends StatelessWidget {
           const Text(
             "Bill Details",
             style: TextStyle(
-              color: Colors.black,
+              color: AppColors.headingColor,
               fontWeight: FontWeight.bold,
               fontSize: 18,
             ),

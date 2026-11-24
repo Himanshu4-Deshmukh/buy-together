@@ -31,7 +31,7 @@ class HelpSupportScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.canvasColor,
+        backgroundColor: AppColors.ivory,
         appBar: AppBar(title: const Text('Help and support')),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -56,12 +56,12 @@ class HelpSupportScreen extends StatelessWidget {
                       leading: const Icon(
                         AppIcons.info,
                         size: 18,
-                        color: AppColors.royalBlueColor,
+                        color: AppColors.emeraldLight,
                       ),
                       title: Text(
                         entry.$1,
                         style: const TextStyle(
-                          color: AppColors.textColor,
+                          color: AppColors.headingColor,
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -72,14 +72,15 @@ class HelpSupportScreen extends StatelessWidget {
                         AppSpacing.lg,
                         AppSpacing.lg,
                       ),
-                      iconColor: AppColors.royalBlueColor,
-                      collapsedIconColor: AppColors.mutedTextColor,
+                      iconColor: AppColors.emeraldLight,
+                      collapsedIconColor: AppColors.bodyColor,
                       children: [
                         Text(
                           entry.$2,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                height: 1.55,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    height: 1.55,
+                                  ),
                         ),
                       ],
                     ),
@@ -93,8 +94,8 @@ class HelpSupportScreen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xl),
             AppCard(
-              color: AppColors.royalSoft,
-              borderColor: AppColors.royalBlueColor.withValues(alpha: 0.16),
+              color: AppColors.goldSoft,
+              borderColor: AppColors.emeraldLight.withValues(alpha: 0.16),
               child: Row(
                 children: [
                   Container(
@@ -106,7 +107,7 @@ class HelpSupportScreen extends StatelessWidget {
                     ),
                     child: const Icon(
                       AppIcons.sparkles,
-                      color: AppColors.royalBlueColor,
+                      color: AppColors.emeraldLight,
                       size: 20,
                     ),
                   ),
@@ -115,7 +116,7 @@ class HelpSupportScreen extends StatelessWidget {
                     child: Text(
                       'Still need help? Explore active groups or check your profile for support options.',
                       style: TextStyle(
-                        color: AppColors.textColor,
+                        color: AppColors.headingColor,
                         fontSize: 12.5,
                         height: 1.45,
                       ),
@@ -140,33 +141,35 @@ class HelpSupportScreen extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.xl),
           gradient: const LinearGradient(
-            colors: [AppColors.navyColor, AppColors.royalBlueColor],
+            colors: [AppColors.dark, AppColors.emeraldDark],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
+          border:
+              Border.all(color: AppColors.goldHairline.withValues(alpha: 0.5)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const StatusPill(
+            StatusPill(
               label: 'help center',
               icon: AppIcons.sparkles,
-              color: Colors.white,
-              backgroundColor: Color(0x33FFFFFF),
+              color: AppColors.ivory,
+              backgroundColor: AppColors.gold.withValues(alpha: 0.15),
               compact: true,
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               'Questions? We’ve got answers.',
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: Colors.white,
+                    color: AppColors.ivory,
                   ),
             ),
             const SizedBox(height: AppSpacing.sm),
             const Text(
               'BuyTogether turns individual orders into one stronger group purchase.',
               style: TextStyle(
-                color: Color(0xFFDCE6FF),
+                color: AppColors.goldPale,
                 fontSize: 13,
                 height: 1.45,
               ),

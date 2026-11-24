@@ -21,7 +21,7 @@ class CartScreenPaymentContainer extends StatelessWidget {
             children: [
               Icon(
                 Icons.payment,
-                color: Colors.orangeAccent,
+                color: AppColors.warning,
               ),
               SizedBox(
                 width: 15,
@@ -47,8 +47,8 @@ class CartScreenPaymentContainer extends StatelessWidget {
               Navigator.of(context).pushNamed('/order/confirm');
             },
             style: TextButton.styleFrom(
-              backgroundColor: AppColors.primaryGreenColor,
-              foregroundColor: AppColors.greyWhiteColor,
+              backgroundColor: AppColors.emerald,
+              foregroundColor: AppColors.ivory,
               padding: const EdgeInsets.symmetric(
                 horizontal: 25,
               ),

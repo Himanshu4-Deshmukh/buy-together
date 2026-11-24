@@ -31,7 +31,7 @@ class OrderSummaryProductsDetails extends StatelessWidget {
             child: const Text(
               'Download Invoice',
               style: TextStyle(
-                color: AppColors.primaryGreenColor,
+                color: AppColors.emerald,
                 fontSize: 16,
               ),
             ),
@@ -41,7 +41,7 @@ class OrderSummaryProductsDetails extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 15,
-              color: Colors.grey,
+              color: AppColors.captionColor,
             ),
           ),
           const Text(

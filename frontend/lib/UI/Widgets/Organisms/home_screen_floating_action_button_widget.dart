@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../app_colors.dart';
 import 'home_screen_category_builder.dart';
 
 class FloatingActionButtonWidget extends StatelessWidget {
@@ -45,7 +46,7 @@ class FloatingActionButtonWidget extends StatelessWidget {
               onPressed: () {
                 Navigator.pop(context);
               },
-              backgroundColor: const Color(0xff313132),
+              backgroundColor: AppColors.dark,
               child: const Icon(
                 Icons.close,
                 color: Colors.white,

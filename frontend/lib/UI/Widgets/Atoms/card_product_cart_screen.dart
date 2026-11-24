@@ -54,7 +54,7 @@ class CartProductCard extends StatelessWidget {
             width: 105,
             padding: const EdgeInsets.symmetric(horizontal: 0),
             decoration: BoxDecoration(
-              color: AppColors.primaryGreenColor,
+              color: AppColors.emerald,
               borderRadius: BorderRadius.circular(8.0),
             ),
             child: Row(

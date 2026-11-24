@@ -68,7 +68,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.canvasColor,
+        backgroundColor: AppColors.ivory,
         appBar: AppBar(
           title: const Text('My addresses'),
           actions: [
@@ -106,7 +106,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
                         onAction: _edit,
                       )
                     : RefreshIndicator(
-                        color: AppColors.royalBlueColor,
+                        color: AppColors.emeraldLight,
                         onRefresh: _load,
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(
@@ -130,10 +130,10 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
   Widget _addressCard(Map<String, dynamic> address) {
     final isDefault = address['isDefault'] == true;
     return AppCard(
-      color: isDefault ? AppColors.royalSoft : AppColors.surface,
+      color: isDefault ? AppColors.goldSoft : AppColors.surface,
       borderColor: isDefault
-          ? AppColors.royalBlueColor.withValues(alpha: 0.18)
-          : AppColors.borderColor,
+          ? AppColors.emeraldLight.withValues(alpha: 0.18)
+          : AppColors.stone,
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,13 +142,13 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: isDefault ? AppColors.surface : AppColors.royalSoft,
+              color: isDefault ? AppColors.surface : AppColors.goldSoft,
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Icon(
               isDefault ? AppIcons.checkCircle : AppIcons.mapPin,
               size: 20,
-              color: isDefault ? AppColors.successColor : AppColors.navyColor,
+              color: isDefault ? AppColors.success : AppColors.emerald,
             ),
           ),
           const SizedBox(width: AppSpacing.md),
@@ -164,7 +164,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: AppColors.textColor,
+                          color: AppColors.headingColor,
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
                         ),
@@ -174,8 +174,8 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
                       const SizedBox(width: AppSpacing.sm),
                       const StatusPill(
                         label: 'default',
-                        color: AppColors.tealAccent,
-                        backgroundColor: AppColors.tealSoft,
+                        color: AppColors.success,
+                        backgroundColor: AppColors.successSoft,
                         compact: true,
                       ),
                     ],
@@ -193,8 +193,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
           ),
           PopupMenuButton<String>(
             tooltip: 'Address actions',
-            onSelected: (value) =>
-                _action(address['_id'].toString(), value),
+            onSelected: (value) => _action(address['_id'].toString(), value),
             itemBuilder: (_) => [
               if (!isDefault)
                 const PopupMenuItem(
@@ -287,7 +286,7 @@ class _AddressFormState extends State<_AddressForm> {
               const Text(
                 'Add address',
                 style: TextStyle(
-                  color: AppColors.navyColor,
+                  color: AppColors.emerald,
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
                 ),
@@ -296,7 +295,7 @@ class _AddressFormState extends State<_AddressForm> {
               const Text(
                 'Your group orders will be delivered here.',
                 style: TextStyle(
-                  color: AppColors.mutedTextColor,
+                  color: AppColors.bodyColor,
                   fontSize: 12.5,
                 ),
               ),

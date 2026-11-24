@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../app_colors.dart';
+
 class OrderGiftCard extends StatelessWidget {
   const OrderGiftCard({super.key});
 
@@ -19,7 +21,7 @@ class OrderGiftCard extends StatelessWidget {
               children: [
                 Icon(
                   Icons.card_giftcard,
-                  color: Colors.yellowAccent,
+                  color: AppColors.goldDeep,
                 ),
                 SizedBox(
                   width: 10,

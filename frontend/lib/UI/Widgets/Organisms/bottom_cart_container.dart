@@ -14,7 +14,7 @@ class BottomStickyContainer extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5),
           decoration: BoxDecoration(
-            color: AppColors.greyWhiteColor,
+            color: AppColors.ivory,
             borderRadius: BorderRadius.circular(10.0),
           ),
           child: Row(
@@ -31,7 +31,7 @@ class BottomStickyContainer extends StatelessWidget {
                 style: TextButton.styleFrom(
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10.0)),
-                  backgroundColor: AppColors.primaryGreenColor,
+                  backgroundColor: AppColors.emerald,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 50.0, vertical: 5),
                 ),

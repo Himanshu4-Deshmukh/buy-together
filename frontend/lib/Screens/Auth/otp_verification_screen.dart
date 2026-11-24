@@ -69,7 +69,7 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
       ),
     );
     return Scaffold(
-      backgroundColor: AppColors.canvasColor,
+      backgroundColor: AppColors.ivory,
       appBar: AppBar(title: const Text('Verify your number')),
       body: Center(
         child: SingleChildScrollView(
@@ -89,7 +89,7 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
                 const Text(
                   'Use the 6-digit code to verify your account and continue to your groups.',
                   style: TextStyle(
-                    color: AppColors.mutedTextColor,
+                    color: AppColors.bodyColor,
                     fontSize: 13,
                     height: 1.45,
                   ),
@@ -119,7 +119,7 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
                                   ? 'Resend in ${_secondsRemaining}s'
                                   : 'Didn’t receive it?',
                               style: const TextStyle(
-                                color: AppColors.mutedTextColor,
+                                color: AppColors.bodyColor,
                                 fontSize: 12.5,
                               ),
                             ),

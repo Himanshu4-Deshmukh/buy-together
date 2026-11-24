@@ -11,11 +11,12 @@ import 'package:ecom/Services/Providers/auth.provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final storedToken = await const FlutterSecureStorage().read(key: 'accessToken');
+  final storedToken =
+      await const FlutterSecureStorage().read(key: 'accessToken');
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
-      statusBarColor: AppColors.canvasColor,
+      statusBarColor: AppColors.ivory,
       statusBarIconBrightness: Brightness.dark,
       systemNavigationBarColor: AppColors.surface,
       systemNavigationBarIconBrightness: Brightness.dark,
@@ -24,7 +25,7 @@ void main() async {
 
   runApp(
     ChangeNotifierProvider(
-      create: (_) => AuthProvider()..getAuthToken(),
+      create: (_) => AuthProvider(authToken: storedToken),
       child: MainApp(
         initialRoute: storedToken != null ? '/home' : '/onboarding',
       ),

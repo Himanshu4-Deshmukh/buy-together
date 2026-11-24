@@ -32,7 +32,7 @@ Widget buildSubCategory() {
           border: index == 1
               ? const Border(
                   right: BorderSide(
-                    color: AppColors.primaryGreenColor,
+                    color: AppColors.emerald,
                     width: 3,
                   ),
                 )
@@ -42,7 +42,7 @@ Widget buildSubCategory() {
           children: [
             CircleAvatar(
               radius: 20,
-              backgroundColor: AppColors.greyWhiteColor,
+              backgroundColor: AppColors.ivory,
               child: Image.asset(
                 "Assets/SubCategories/${index + 1}.png",
                 height: 45,
