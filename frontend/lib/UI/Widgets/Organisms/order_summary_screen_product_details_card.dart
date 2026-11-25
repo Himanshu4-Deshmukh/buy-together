@@ -37,7 +37,7 @@ class OrderSummaryProductsDetails extends StatelessWidget {
             ),
           ),
           const Text(
-            'Arrived at 9:29 pm',
+            'Arrived today',
             style: TextStyle(
               fontWeight: FontWeight.w400,
               fontSize: 15,

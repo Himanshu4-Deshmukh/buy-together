@@ -10,8 +10,13 @@ import { OptionalJwtAuthGuard } from './optional-jwt.guard';
 export class SlotsController {
   constructor(private readonly slots: SlotsService) {}
 
-  @Get() @ApiQuery({ name: 'categoryId', required: false }) @ApiQuery({ name: 'city', required: false })
-  list(@Query('categoryId') categoryId?: string, @Query('city') city?: string) { return this.slots.list(categoryId, city); }
+  @Get() @UseGuards(OptionalJwtAuthGuard) @ApiQuery({ name: 'categoryId', required: false }) @ApiQuery({ name: 'city', required: false })
+  list(@Query('categoryId') categoryId?: string, @Query('city') city?: string, @Req() req?: any) { return this.slots.list(categoryId, city, req?.user?.userId); }
+
+  @Get('mine') @ApiBearerAuth() @UseGuards(AuthGuard('jwt')) @ApiQuery({ name: 'limit', required: false, type: Number }) @ApiQuery({ name: 'cursor', required: false })
+  mine(@Req() req: any, @Query('limit') limit?: string, @Query('cursor') cursor?: string) { return this.slots.mine(req.user.userId, limit, cursor); }
+
+  @Get('config') configuration() { return this.slots.configuration(); }
 
   @Get(':id') @UseGuards(OptionalJwtAuthGuard) get(@Param('id') id: string, @Req() req: any) { return this.slots.get(id, req.user?.userId); }
 

@@ -11,6 +11,9 @@ Map<String, dynamic> slotData({
   String? cancelReason,
 }) {
   final now = DateTime.now();
+  final nowIst = now.toUtc().add(const Duration(hours: 5, minutes: 30));
+  final lastJoinDate = DateTime(nowIst.year, nowIst.month, nowIst.day + 7);
+  final endAt = now.add(const Duration(days: 7));
   return {
     '_id': 'slot-1',
     'status': status,
@@ -19,12 +22,14 @@ Map<String, dynamic> slotData({
     'linkedProductDescription': null,
     'categoryId': {'name': 'Electronics'},
     'city': 'Pune',
-    'createdAt': now.subtract(const Duration(hours: 2)).toIso8601String(),
-    'deadline': now.add(const Duration(hours: 10)).toIso8601String(),
+    'createdAt': now.toIso8601String(),
+    'deadline': endAt.toIso8601String(),
+    'lastJoinDate':
+        '${lastJoinDate.year.toString().padLeft(4, '0')}-${lastJoinDate.month.toString().padLeft(2, '0')}-${lastJoinDate.day.toString().padLeft(2, '0')}',
     'serverTime': now.toIso8601String(),
-    'baseDiscountPercent': 1.0,
+    'discountRevealDelayDays': 7,
+    'discountRevealAt': now.add(const Duration(days: 7)).toIso8601String(),
     'currentDiscountPercent': 1.1,
-    'finalDiscountPercent': 1.5,
     'participantCount': 1,
     'minParticipants': minParticipants,
     'quantityPerUser': quantity,
@@ -61,6 +66,12 @@ void main() {
     await pumpSlot(tester, slotData());
     expect(find.text('Join slot'), findsOneWidget);
     expect(find.text("You're in ✓"), findsNothing);
+    expect(find.text('Your discount today'), findsOneWidget);
+    expect(find.text('1.10%'), findsOneWidget);
+    expect(find.text('Grows every day'), findsOneWidget);
+    expect(find.textContaining('Day '), findsNothing);
+    expect(find.textContaining('After the buying period ends'), findsOneWidget);
+    expect(find.textContaining('1.50%'), findsNothing);
   });
 
   testWidgets('joined open slot shows membership and leave action',
@@ -68,7 +79,7 @@ void main() {
     await pumpSlot(tester, slotData(isMember: true));
     expect(find.text("You're in ✓"), findsOneWidget);
     expect(find.text('Leave slot'), findsOneWidget);
-    expect(find.textContaining('Your discount: 1.10% now'), findsOneWidget);
+    expect(find.text('Your discount today'), findsOneWidget);
   });
 
   testWidgets('closed slot with a booking offers View my booking',
@@ -77,6 +88,11 @@ void main() {
         slotData(status: 'CLOSED', isMember: false, myBookingId: 'booking-1'));
     expect(find.text('View my booking'), findsOneWidget);
     expect(find.text('Join slot'), findsNothing);
+    expect(
+        find.textContaining(
+            'Buying period ended. Your final discount will appear in My Bookings by'),
+        findsOneWidget);
+    expect(find.textContaining('1.50%'), findsNothing);
   });
 
   testWidgets('cancelled slot shows its reason and no join action',
@@ -107,8 +123,20 @@ void main() {
         find.textContaining('If the minimum is not reached'), findsOneWidget);
   });
 
+  testWidgets('slot detail renders no clock time or deadline wording',
+      (tester) async {
+    await pumpSlot(tester, slotData());
+    final renderedText = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((text) => text.data ?? '')
+        .join(' ');
+    expect(renderedText.toLowerCase(), isNot(contains('deadline')));
+    expect(RegExp(r'\b(?:AM|PM)\b|\b\d{1,2}:\d{2}\b').hasMatch(renderedText),
+        isFalse);
+  });
+
   testWidgets(
-      'share action includes title, final discount, deadline, and slot id',
+      'share action includes the product and direct slot link without discount',
       (tester) async {
     String? sharedText;
     await pumpSlot(
@@ -120,10 +148,9 @@ void main() {
     );
     await tester.tap(find.byTooltip('Share slot'));
     await tester.pumpAndSettle();
-    expect(
-        sharedText, contains('Join my slot for Sample item on BuyTogether.'));
-    expect(sharedText, contains('Discount grows up to 1.50% by '));
-    expect(sharedText, contains('Slot ID: slot-1'));
+    expect(sharedText, contains('Join my slot for Sample item on BuyTogether'));
+    expect(sharedText, contains('buytogether://slots/slot-1'));
+    expect(sharedText, isNot(contains('%')));
   });
 
   test('countdown formatting and zero state', () {
@@ -132,7 +159,7 @@ void main() {
           const Duration(days: 4, hours: 11, minutes: 20, seconds: 5)),
       '4d 11h 20m 05s left',
     );
-    expect(SlotCountdown.formatRemaining(Duration.zero), 'Closing…');
+    expect(SlotCountdown.formatRemaining(Duration.zero), 'Buying period ended');
   });
 
   testWidgets('countdown stops and calls its callback once at zero',
@@ -152,7 +179,7 @@ void main() {
     ));
     fakeNow = deadline;
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Closing…'), findsOneWidget);
+    expect(find.text('Buying period ended'), findsOneWidget);
     expect(reachedZero, 1);
     await tester.pump(const Duration(seconds: 5));
     expect(reachedZero, 1);

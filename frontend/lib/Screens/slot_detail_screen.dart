@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../app_colors.dart';
 import '../core/network/api_client.dart';
+import '../core/my_slots_refresh.dart';
+import '../core/utils/deadline_format.dart';
 import '../ui/design_system.dart';
 
 typedef SlotFetcher = Future<Map<String, dynamic>> Function(String slotId);
@@ -39,7 +40,7 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
   bool _busy = false;
   String? _error;
   Duration _clockOffset = Duration.zero;
-  bool _deadlineRefreshInFlight = false;
+  bool _periodRefreshInFlight = false;
 
   @override
   void initState() {
@@ -92,22 +93,23 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
     }
   }
 
-  Future<void> _refreshAfterDeadline() async {
-    if (_deadlineRefreshInFlight || !mounted) return;
-    _deadlineRefreshInFlight = true;
+  Future<void> _refreshAfterBuyingPeriod() async {
+    if (_periodRefreshInFlight || !mounted) return;
+    _periodRefreshInFlight = true;
     await Future<void>.delayed(const Duration(seconds: 2));
     for (var attempt = 0; attempt < 3 && mounted; attempt++) {
       await _load(quiet: true);
       if (!mounted || _slot?['status'] != 'OPEN') break;
       if (attempt < 2) await Future<void>.delayed(const Duration(seconds: 2));
     }
-    _deadlineRefreshInFlight = false;
+    _periodRefreshInFlight = false;
   }
 
   Future<void> _performAction({required bool join}) async {
     setState(() => _busy = true);
     try {
       final result = join ? await _join() : await _leave();
+      notifyMySlotsChanged();
       final updated = result['slot'];
       if (updated is Map && mounted) {
         setState(() => _slot = Map<String, dynamic>.from(updated));
@@ -178,14 +180,14 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
     }
   }
 
-  DateTime? _deadline(Map<String, dynamic> slot) =>
+  DateTime? _endAt(Map<String, dynamic> slot) =>
       DateTime.tryParse(slot['deadline']?.toString() ?? '');
 
   double _elapsedProgress(Map<String, dynamic> slot) {
     final createdAt = DateTime.tryParse(slot['createdAt']?.toString() ?? '');
-    final deadline = _deadline(slot);
-    if (createdAt == null || deadline == null) return 0;
-    final lifetime = deadline.difference(createdAt).inMilliseconds;
+    final endAt = _endAt(slot);
+    if (createdAt == null || endAt == null) return 0;
+    final lifetime = endAt.difference(createdAt).inMilliseconds;
     if (lifetime <= 0) return 1;
     final now = DateTime.now().add(_clockOffset);
     return (now.difference(createdAt).inMilliseconds / lifetime)
@@ -194,25 +196,98 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
   }
 
   double _currentDiscount(Map<String, dynamic> slot) =>
-      (slot['currentDiscountPercent'] as num?)?.toDouble() ??
-      (slot['baseDiscountPercent'] as num?)?.toDouble() ??
-      1.0;
+      (slot['currentDiscountPercent'] as num?)?.toDouble() ?? 1.0;
 
-  double _finalDiscount(Map<String, dynamic> slot) =>
-      (slot['finalDiscountPercent'] as num?)?.toDouble() ?? 1.5;
+  String _formatPeriodEndDate(Map<String, dynamic> slot) =>
+      formatBuyingPeriodEndDate(
+        lastJoinDate: slot['lastJoinDate']?.toString(),
+        endTimestamp: slot['deadline']?.toString(),
+      );
 
-  String _formatDeadline(DateTime? deadline) => deadline == null
-      ? 'Unavailable'
-      : DateFormat('d MMM, h:mm a').format(deadline.toLocal());
+  int _revealDelayDays(Map<String, dynamic> slot) =>
+      (slot['discountRevealDelayDays'] as num?)?.toInt() ?? 7;
+
+  Widget _buyingPeriodInfo(Map<String, dynamic> slot) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xff2D9842),
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: Icon(
+                Icons.auto_awesome_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Final discount update',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'After the buying period ends, your final discount will appear in My Bookings within ${_revealDelayDays(slot)} days.',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      height: 1.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _closedPeriodInfo(Map<String, dynamic> slot) => Card(
+        color: const Color(0xffF0F8F1),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xffCDE6D1)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Text(
+            'Buying period ended. Your final discount will appear in My Bookings by ${formatIstInstantDate(slot['discountRevealAt']?.toString())}.',
+            style: const TextStyle(color: Color(0xff26372A), height: 1.45),
+          ),
+        ),
+      );
+
+  String _displayTitle(Map<String, dynamic> slot) {
+    final linked = slot['linkedProductName']?.toString().trim() ?? '';
+    final name = linked.isNotEmpty
+        ? linked
+        : slot['productName']?.toString() ?? 'group booking';
+    final brand = slot['brandModel']?.toString().trim() ?? '';
+    return brand.isNotEmpty && !name.toLowerCase().contains(brand.toLowerCase())
+        ? '$name $brand'
+        : name;
+  }
 
   Future<void> _share(Map<String, dynamic> slot) async {
-    final title =
-        slot['linkedProductName']?.toString().trim().isNotEmpty == true
-            ? slot['linkedProductName'].toString()
-            : slot['productName']?.toString() ?? 'group booking';
-    final text = 'Join my slot for $title on BuyTogether. Discount grows up to '
-        '${_finalDiscount(slot).toStringAsFixed(2)}% by '
-        '${_formatDeadline(_deadline(slot))}. Slot ID: ${widget.slotId}';
+    final title = _displayTitle(slot);
+    final link = Uri(
+      scheme: 'buytogether',
+      host: 'slots',
+      pathSegments: [widget.slotId],
+    );
+    final text = 'Join my slot for $title on BuyTogether\n$link';
     if (widget.shareText case final share?) {
       await share(text);
     } else {
@@ -226,140 +301,151 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
 
   Widget _buildHeroCard(Map<String, dynamic> slot) {
     final current = _currentDiscount(slot);
-    final finalDiscount = _finalDiscount(slot);
-    final deadline = _deadline(slot);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        gradient: const LinearGradient(
-          colors: [AppColors.dark, AppColors.emeraldDark],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border:
-            Border.all(color: AppColors.goldHairline.withValues(alpha: 0.5)),
-        boxShadow: AppElevation.soft,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'CURRENT DISCOUNT',
-                      style: TextStyle(
-                        color: AppColors.gold,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      '${current.toStringAsFixed(2)}% now',
-                      style: const TextStyle(
-                        color: AppColors.ivory,
-                        fontFamily: AppFonts.display,
-                        fontSize: 32,
-                        height: 1.1,
-                        fontWeight: FontWeight.w600,
-                        fontVariations: <FontVariation>[
-                          FontVariation('wght', 600),
-                        ],
-                        letterSpacing: -0.8,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  const Text(
-                    'FINAL TARGET',
-                    style: TextStyle(
-                      color: AppColors.gold,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    '${finalDiscount.toStringAsFixed(2)}%',
-                    style: const TextStyle(
-                      color: AppColors.goldPale,
-                      fontFamily: AppFonts.display,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                      fontVariations: <FontVariation>[
-                        FontVariation('wght', 600),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          LayoutBuilder(
-            builder: (context, constraints) => Stack(
+    final endAt = _endAt(slot);
+    return Card(
+      color: AppColors.primaryGreenColor,
+      elevation: 4,
+      shadowColor: Colors.black.withValues(alpha: 0.18),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween<double>(begin: 0, end: _elapsedProgress(slot)),
-                    duration: AppMotion.normal,
-                    curve: AppMotion.curve,
-                    builder: (context, value, _) => LinearProgressIndicator(
-                      value: value,
-                      minHeight: 10,
-                      color: AppColors.emeraldLight,
-                      backgroundColor:
-                          AppColors.goldSoft.withValues(alpha: 0.22),
-                    ),
+                Text(
+                  '${current.toStringAsFixed(2)}%',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 48,
+                    height: 1,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1.5,
                   ),
                 ),
-                Positioned(
-                  right: 0,
-                  top: 0,
-                  bottom: 0,
-                  child: Container(
-                    width: 3,
-                    decoration: BoxDecoration(
-                      color: AppColors.gold,
-                      borderRadius: BorderRadius.circular(2),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Your discount today',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        height: 1.15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          const Text(
-            'Discount grows a little every day',
-            style: TextStyle(color: AppColors.goldPale, fontSize: 12.5),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            'Final discount at deadline: ${_formatDeadline(deadline)}',
-            style: const TextStyle(color: AppColors.ivory, fontSize: 12.5),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          SlotCountdown(
-            key: ValueKey('${slot['deadline']}:${slot['serverTime']}'),
-            deadline: deadline,
-            clockOffset: _clockOffset,
-            onReachedZero: _refreshAfterDeadline,
-          ),
-        ],
+            const SizedBox(height: 8),
+            const Text(
+              'Grows every day',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Text(
+                  formatIstInstantDate(slot['createdAt']?.toString()),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final progress = _elapsedProgress(slot);
+                      return SizedBox(
+                        height: 20,
+                        child: Stack(
+                          alignment: Alignment.centerLeft,
+                          children: [
+                            Container(
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.32),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            FractionallySizedBox(
+                              widthFactor: progress,
+                              child: Container(
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: (constraints.maxWidth - 18) * progress,
+                              child: Container(
+                                width: 18,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.2),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 1),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  _formatPeriodEndDate(slot),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(Icons.access_time_rounded,
+                    color: Colors.white, size: 21),
+                const SizedBox(width: 9),
+                SlotCountdown(
+                  key: ValueKey('${slot['deadline']}:${slot['serverTime']}'),
+                  deadline: endAt,
+                  clockOffset: _clockOffset,
+                  onReachedZero: _refreshAfterBuyingPeriod,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _buyingPeriodInfo(slot),
+          ],
+        ),
       ),
     );
   }
@@ -369,40 +455,46 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
     final minimum = (slot['minParticipants'] as num?)?.toInt() ?? 1;
     final stock = (slot['stockQuantity'] as num?)?.toInt();
     final quantity = (slot['quantityPerUser'] as num?)?.toInt() ?? 1;
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Text(
-                'Group',
-                style: TextStyle(
-                  fontFamily: AppFonts.display,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  fontVariations: <FontVariation>[FontVariation('wght', 600)],
-                  color: AppColors.headingColor,
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Group',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: const Color(0xff202820),
+                fontWeight: FontWeight.w700,
               ),
-              const Spacer(),
-              StatusPill(
-                label: '$count joined',
-                icon: AppIcons.groups,
-                color: AppColors.emeraldLight,
-                backgroundColor: AppColors.goldSoft,
-                compact: true,
-              ),
-            ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '$count joined',
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(color: const Color(0xff59635B)),
+        ),
+        if (stock != null && stock < count) ...[
+          const SizedBox(height: 6),
+          const Text(
+            'Limited stock, first come first served',
+            style: TextStyle(color: Color(0xff59635B)),
           ),
-          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (minimum > 1) ...[
+          const SizedBox(height: 14),
           Text(
-            slot['status'] == 'OPEN'
-                ? '${count + 1} people are saving together on this slot.'
-                : '$count people were part of this slot.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.bodyColor,
-                ),
+            'Minimum $minimum needed: ${count.clamp(0, minimum)}/$minimum',
+            style: const TextStyle(color: Color(0xff59635B)),
+          ),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(
+            value: (count / minimum).clamp(0.0, 1.0).toDouble(),
+            minHeight: 7,
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'If the minimum is not reached, this slot is cancelled and no booking is made.',
+            style: TextStyle(color: Color(0xff59635B)),
           ),
           if (stock != null && stock < count) ...[
             const SizedBox(height: AppSpacing.md),
@@ -443,7 +535,14 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
             ),
           ],
         ],
-      ),
+        if (quantity > 1) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Quantity per user: $quantity',
+            style: const TextStyle(color: Color(0xff59635B)),
+          ),
+        ],
+      ],
     );
   }
 
@@ -477,32 +576,24 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
   Widget _buildActions(Map<String, dynamic> slot) {
     final status = slot['status']?.toString();
     final isMember = slot['isMember'] == true;
-    final deadline = _deadline(slot);
-    final beforeDeadline =
-        deadline == null || deadline.isAfter(DateTime.now().add(_clockOffset));
+    final endAt = _endAt(slot);
+    final beforeEnd =
+        endAt == null || endAt.isAfter(DateTime.now().add(_clockOffset));
     if (status == 'CANCELLED') return const SizedBox.shrink();
-    if (status == 'CLOSED' && slot['myBookingId'] != null) {
-      return AppButton(
-        label: 'View my booking',
-        icon: AppIcons.orders,
-        onPressed: _busy ? null : _openBooking,
-        expanded: true,
-      );
-    }
     if (status == 'CLOSED') {
-      return AppButton(
-        label: 'Slot closed',
-        onPressed: null,
-        expanded: true,
-        variant: AppButtonVariant.secondary,
+      return SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: _busy ? null : _openBooking,
+          child: const Text('View my booking'),
+        ),
       );
     }
-    if (status != 'OPEN' || !beforeDeadline) {
-      return AppButton(
-        label: 'Closing…',
-        onPressed: null,
-        expanded: true,
-        variant: AppButtonVariant.secondary,
+    if (status != 'OPEN' || !beforeEnd) {
+      return const SizedBox(
+        width: double.infinity,
+        child:
+            FilledButton(onPressed: null, child: Text('Buying period ended')),
       );
     }
     if (isMember) {
@@ -537,16 +628,13 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
     final slot = _slot;
     final productDescription =
         slot?['linkedProductDescription']?.toString().trim();
-    final title =
-        slot?['linkedProductName']?.toString().trim().isNotEmpty == true
-            ? slot!['linkedProductName'].toString()
-            : slot?['productName']?.toString() ?? '';
+    final title = slot == null ? '' : _displayTitle(slot);
     final category = slot?['categoryId'];
     final categoryName =
         category is Map ? category['name']?.toString().trim() : null;
     final status = slot?['status']?.toString();
     return Scaffold(
-      backgroundColor: AppColors.ivory,
+      backgroundColor: Colors.white,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leading: Padding(
@@ -558,6 +646,8 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
           ),
         ),
         title: const Text('Slot details'),
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
         actions: [
           AppIconButton(
             icon: AppIcons.share,
@@ -969,7 +1059,7 @@ class SlotCountdown extends StatefulWidget {
   final DateTime Function()? now;
 
   static String formatRemaining(Duration remaining) {
-    if (remaining <= Duration.zero) return 'Closing…';
+    if (remaining <= Duration.zero) return 'Buying period ended';
     final seconds = remaining.inSeconds;
     final days = seconds ~/ Duration.secondsPerDay;
     final hours = (seconds ~/ Duration.secondsPerHour) % 24;

@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
 import '../core/network/api_client.dart';
+import '../core/utils/deadline_format.dart';
+
+typedef BookingsFetcher = Future<List<dynamic>> Function();
 import '../ui/design_system.dart';
 
 class BookingsScreen extends StatefulWidget {
-  const BookingsScreen({super.key});
+  const BookingsScreen({super.key, this.fetchBookings, this.initialBookingId});
+  final BookingsFetcher? fetchBookings;
+  final String? initialBookingId;
   @override
   State<BookingsScreen> createState() => _BookingsScreenState();
 }
@@ -23,13 +28,20 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
   Future<void> _load() async {
     try {
-      final rows = await ApiClient.instance.list('/bookings/me');
+      final rows = widget.fetchBookings == null
+          ? await ApiClient.instance.list('/bookings/me')
+          : await widget.fetchBookings!();
       if (mounted) {
         setState(() {
           _items = rows
               .whereType<Map>()
               .map((e) => Map<String, dynamic>.from(e))
               .toList();
+          if (widget.initialBookingId != null) {
+            _items.sort((a, b) =>
+                (b['_id']?.toString() == widget.initialBookingId ? 1 : 0) -
+                (a['_id']?.toString() == widget.initialBookingId ? 1 : 0));
+          }
           _loading = false;
           _error = null;
         });
@@ -48,19 +60,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: AppColors.ivory,
         appBar: AppBar(
-          title: const Text('My orders'),
-          actions: [
-            AppIconButton(
-              icon: AppIcons.refresh,
-              tooltip: 'Refresh orders',
-              onPressed: _load,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-        ),
-        bottomNavigationBar: AppBottomNavigationBar(
-          currentIndex: 2,
-          onTap: (index) => AppNavigation.go(context, index),
+          title: const Text('My bookings'),
+          backgroundColor: const Color(0xffF6F7F5),
+          actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
         ),
         body: _loading
             ? const AppSkeletonList(count: 4)
@@ -74,89 +76,56 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     error: true,
                   )
                 : _items.isEmpty
-                    ? const AppStateView(
-                        icon: AppIcons.orders,
-                        title: 'No orders yet',
-                        description:
-                            'Bookings appear here automatically when a slot closes.',
-                      )
+                    ? const Center(
+                        child: Text('Bookings appear here when a buying period ends.'))
                     : RefreshIndicator(
                         color: AppColors.emeraldLight,
                         onRefresh: _load,
-                        child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.lg,
-                            AppSpacing.md,
-                            AppSpacing.lg,
-                            100,
-                          ),
+                        child: ListView.builder(
+                          padding: const EdgeInsets.all(14),
                           itemCount: _items.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: AppSpacing.md),
                           itemBuilder: (_, i) {
                             final booking = _items[i];
                             final category = booking['categoryId'] is Map
                                 ? booking['categoryId']['name']
                                 : 'Group booking';
+                            final visible =
+                                booking['discountStatus'] != 'BEING_FINALISED';
                             final discount =
                                 (booking['lockedDiscountPercent'] as num?)
-                                        ?.toDouble() ??
-                                    1.0;
-                            final price = booking['finalPrice'];
-                            return _orderCard(
-                              productName: booking['productName']?.toString() ??
-                                  'Booking',
-                              category: category?.toString() ?? 'Group booking',
-                              quantity: booking['quantityPerUser'] ?? 1,
-                              price: price,
-                              discount: discount,
+                                    ?.toDouble();
+                            final price = visible ? booking['finalPrice'] : null;
+                            final revealBy = formatIstInstantDate(
+                                booking['discountRevealAt']?.toString());
+                            final discountSummary = visible && discount != null
+                                ? 'Final discount: ${discount.toStringAsFixed(2)}%${price == null ? '' : ' · Final price ${price.toString()}'}'
+                                : 'Final discount: being finalised (by $revealBy)';
+                            final bookingName =
+                                booking['productName']?.toString() ?? 'Booking';
+                            final slot = booking['slotId'];
+                            final legacyBrand = slot is Map
+                                ? slot['brandModel']?.toString().trim() ?? ''
+                                : '';
+                            final productName = legacyBrand.isNotEmpty &&
+                                    !bookingName
+                                        .toLowerCase()
+                                        .contains(legacyBrand.toLowerCase())
+                                ? '$bookingName $legacyBrand'
+                                : bookingName;
+                            return Card(
+                              color: Colors.white,
+                              child: ListTile(
+                                leading: const Icon(Icons.event_available,
+                                    color: AppColors.primaryGreenColor),
+                                title: Text(productName,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold)),
+                                subtitle: Text(
+                                    '$category · Quantity ${booking['quantityPerUser'] ?? 1}\n$discountSummary'),
+                              ),
                             );
                           },
                         ),
-                      ),
-      );
-
-  Widget _orderCard({
-    required String productName,
-    required String category,
-    required dynamic quantity,
-    required dynamic price,
-    required double discount,
-  }) =>
-      AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.goldSoft,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  child: const Icon(
-                    AppIcons.checkCircle,
-                    color: AppColors.goldDeep,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        productName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        '$category · Quantity $quantity',
-                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
                   ),

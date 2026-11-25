@@ -12,4 +12,10 @@ export class SlotsScheduler {
     try { await this.slots.closeExpiredSlots(); }
     catch (error) { this.logger.error('Failed to close expired slots', error instanceof Error ? error.stack : String(error)); }
   }
+
+  @Cron('*/5 * * * *')
+  async revealDueDiscounts() {
+    try { await this.slots.revealDueBookingDiscounts(); }
+    catch (error) { this.logger.error('Failed to reveal booking discounts', error instanceof Error ? error.stack : String(error)); }
+  }
 }
