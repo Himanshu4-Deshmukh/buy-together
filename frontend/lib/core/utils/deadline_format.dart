@@ -33,10 +33,12 @@ String formatIstInstantDate(String? timestamp) {
   final ist = instant.toUtc().add(_istOffset);
   final date = DateTime.utc(ist.year, ist.month, ist.day);
   final nowIst = DateTime.now().toUtc().add(_istOffset);
-  return DateFormat(date.year == nowIst.year ? 'd MMM' : 'd MMM yyyy').format(date);
+  return DateFormat(date.year == nowIst.year ? 'd MMM' : 'd MMM yyyy')
+      .format(date);
 }
 
-int buyingPeriodLengthDays({required String? createdAt, required String? lastJoinDate}) {
+int buyingPeriodLengthDays(
+    {required String? createdAt, required String? lastJoinDate}) {
   final start = DateTime.tryParse(createdAt ?? '');
   final end = DateTime.tryParse(lastJoinDate ?? '');
   if (start == null || end == null) return 1;
@@ -52,7 +54,8 @@ int buyingPeriodDayNumber({
   DateTime? now,
 }) {
   final start = DateTime.tryParse(createdAt ?? '');
-  final length = buyingPeriodLengthDays(createdAt: createdAt, lastJoinDate: lastJoinDate);
+  final length =
+      buyingPeriodLengthDays(createdAt: createdAt, lastJoinDate: lastJoinDate);
   if (start == null) return 1;
   final nowIst = (now ?? DateTime.now()).toUtc().add(_istOffset);
   final startIst = start.toUtc().add(_istOffset);

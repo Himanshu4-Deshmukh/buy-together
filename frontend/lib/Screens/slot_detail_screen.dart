@@ -198,6 +198,9 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
   double _currentDiscount(Map<String, dynamic> slot) =>
       (slot['currentDiscountPercent'] as num?)?.toDouble() ?? 1.0;
 
+  double? _finalDiscount(Map<String, dynamic> slot) =>
+      (slot['finalDiscountPercent'] as num?)?.toDouble();
+
   String _formatPeriodEndDate(Map<String, dynamic> slot) =>
       formatBuyingPeriodEndDate(
         lastJoinDate: slot['lastJoinDate']?.toString(),
@@ -254,20 +257,26 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
         ),
       );
 
-  Widget _closedPeriodInfo(Map<String, dynamic> slot) => Card(
-        color: const Color(0xffF0F8F1),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xffCDE6D1)),
+  Widget _closedPeriodInfo(Map<String, dynamic> slot) {
+    final revealed = slot['discountStatus'] == 'READY';
+    final message = revealed
+        ? 'Your final discount is available in My Bookings.'
+        : 'Buying period ended. Your final discount will appear in My Bookings by ${formatIstInstantDate(slot['discountRevealAt']?.toString())}.';
+    return Card(
+      color: const Color(0xffF0F8F1),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xffCDE6D1)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Text(
+          message,
+          style: const TextStyle(color: Color(0xff26372A), height: 1.45),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Text(
-            'Buying period ended. Your final discount will appear in My Bookings by ${formatIstInstantDate(slot['discountRevealAt']?.toString())}.',
-            style: const TextStyle(color: Color(0xff26372A), height: 1.45),
-          ),
-        ),
-      );
+      ),
+    );
+  }
 
   String _displayTitle(Map<String, dynamic> slot) {
     final linked = slot['linkedProductName']?.toString().trim() ?? '';
@@ -758,6 +767,10 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                           ),
                           const SizedBox(height: AppSpacing.lg),
                           _buildHeroCard(slot),
+                          if (status == 'CLOSED') ...[
+                            const SizedBox(height: AppSpacing.md),
+                            _closedPeriodInfo(slot),
+                          ],
                           if (slot['isMember'] == true &&
                               slot['status'] == 'OPEN') ...[
                             const SizedBox(height: AppSpacing.md),
@@ -765,8 +778,9 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                               icon: AppIcons.percent,
                               color: AppColors.success,
                               background: AppColors.successSoft,
-                              text:
-                                  'Your discount: ${_currentDiscount(slot).toStringAsFixed(2)}% now, ${_finalDiscount(slot).toStringAsFixed(2)}% at the deadline',
+                              text: _finalDiscount(slot) == null
+                                  ? 'Your discount is ${_currentDiscount(slot).toStringAsFixed(2)}% now and grows each day until the deadline.'
+                                  : 'Your discount: ${_currentDiscount(slot).toStringAsFixed(2)}% now, ${_finalDiscount(slot)!.toStringAsFixed(2)}% at the deadline',
                             ),
                           ],
                           const SizedBox(height: AppSpacing.lg),

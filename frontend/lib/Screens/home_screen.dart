@@ -8,6 +8,8 @@ import '../Services/Providers/auth.provider.dart';
 import '../Widgets/my_slots_section.dart';
 import '../ui/design_system.dart';
 
+List<Map<String, dynamic>>? _cachedCategories;
+
 int _searchMatchRank(String value, String query) {
   final text = value.trim().toLowerCase();
   if (text == query) return 0;
@@ -94,6 +96,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _selectedTab = 0;
   String _city = 'New Delhi';
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   List<Map<String, dynamic>> _categories = [];
   List<Map<String, dynamic>> _slots = [];
   bool _categoriesLoading = true;
@@ -133,19 +137,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
   Future<void> _refreshHome() async {
     await _loadMarketplace();
     notifyMySlotsChanged();
-  }
-
-  Future<void> _loadMarketplace() async {
-  void dispose() {
-    _searchController.dispose();
-    _searchFocusNode.dispose();
-    super.dispose();
   }
 
   Future<void> _loadCategories() async {
@@ -240,51 +239,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-            onRefresh: _refreshHome,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverToBoxAdapter(child: _header()),
-                SliverToBoxAdapter(child: _search()),
-                SliverToBoxAdapter(child: _hero()),
-                SliverToBoxAdapter(
-                    child: MySlotsSection(
-                        isLoggedIn:
-                            AuthProvider.of(context).authToken?.isNotEmpty ==
-                                true)),
-                SliverToBoxAdapter(
-                    child: _sectionHeader('Shop by category', 'See all')),
-                SliverToBoxAdapter(child: _categoryList()),
-                SliverToBoxAdapter(
-                    child:
-                        _sectionHeader('Group bookings near you', 'View all')),
-                if (_loading)
-                  const SliverToBoxAdapter(
-                      child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Center(child: CircularProgressIndicator())))
-                else if (_loadError != null)
-                  SliverToBoxAdapter(
-                      child:
-                          _stateMessage(_loadError!, onRetry: _loadMarketplace))
-                else if (_slots.isEmpty)
-                  SliverToBoxAdapter(
-                      child: _stateMessage(
-                          'No open slots in $_city yet. Create one and invite others.'))
-                else
-                  SliverList.builder(
-                    itemCount: _slots.length,
-                    itemBuilder: (context, index) => _dealCard(_slots[index]),
-                  ),
-                SliverToBoxAdapter(
-                    child: _sectionHeader('Recently created slots', '')),
-                SliverToBoxAdapter(child: _recentGroups()),
-                SliverToBoxAdapter(child: _requestBanner()),
-                const SliverToBoxAdapter(child: SizedBox(height: 105)),
-              ],
-            )),
           color: AppColors.emeraldLight,
-          onRefresh: _loadMarketplace,
+          onRefresh: _refreshHome,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(
@@ -298,8 +254,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   SliverToBoxAdapter(child: _header()),
                   SliverToBoxAdapter(child: _search()),
                   SliverToBoxAdapter(child: _hero()),
-                  const SliverToBoxAdapter(
-                      child: SizedBox(height: AppSpacing.sm)),
+                  SliverToBoxAdapter(
+                    child: MySlotsSection(
+                      isLoggedIn:
+                          AuthProvider.of(context).authToken?.isNotEmpty ==
+                              true,
+                    ),
+                  ),
                   const SliverToBoxAdapter(
                     child: SectionHeading(
                       title: 'Shop by category',
@@ -314,7 +275,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   if (_slotsLoading)
-                    SliverToBoxAdapter(
+                    const SliverToBoxAdapter(
                       child: SizedBox(
                         height: 320,
                         child: AppSkeletonList(count: 3, itemHeight: 92),
@@ -322,13 +283,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     )
                   else if (_loadError != null)
                     SliverToBoxAdapter(
-                      child:
-                          _stateMessage(_loadError!, onRetry: _loadMarketplace),
+                      child: _stateMessage(
+                        _loadError!,
+                        onRetry: _loadMarketplace,
+                      ),
                     )
                   else if (_slots.isEmpty)
                     SliverToBoxAdapter(
                       child: _stateMessage(
-                          'No open slots in $_city yet. Create one and invite others.'),
+                        'No open slots in $_city yet. Create one and invite others.',
+                      ),
                     )
                   else
                     SliverList.builder(
@@ -694,7 +658,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       height: 1.2,
                       fontWeight: FontWeight.w700,
@@ -856,33 +820,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
-              width: 92,
-              height: 92,
-              decoration: BoxDecoration(
-                  color: const Color(0xffF5F6F3),
-                  borderRadius: BorderRadius.circular(14)),
-              child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: imageUrl == null
-                      ? const Icon(
-                          AppIcons.package,
-                          size: 38,
-                          color: AppColors.emerald,
-                        )
-                      : Image.network(
-                          imageUrl,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const Icon(
-                            AppIcons.package,
-                            size: 38,
-                            color: AppColors.emerald,
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
+            width: 92,
+            height: 92,
+            decoration: BoxDecoration(
+                color: const Color(0xffF5F6F3),
+                borderRadius: BorderRadius.circular(14)),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: imageUrl == null
+                  ? const Icon(
+                      AppIcons.package,
+                      size: 38,
+                      color: AppColors.emerald,
+                    )
+                  : Image.network(
+                      imageUrl,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        AppIcons.package,
+                        size: 38,
+                        color: AppColors.emerald,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+              child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                 Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1046,7 +1010,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 children: [
                   Text(
                     'Can’t find your group booking?',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: AppFonts.display,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,

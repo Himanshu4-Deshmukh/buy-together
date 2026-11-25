@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:provider/provider.dart';
 
 import 'package:ecom/app_colors.dart';
@@ -19,8 +18,6 @@ void main() async {
   final initialLink = await appLinks.getInitialLink();
   final authProvider = AuthProvider();
   await authProvider.getAuthToken();
-  final storedToken =
-      await const FlutterSecureStorage().read(key: 'accessToken');
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -32,21 +29,15 @@ void main() async {
   );
 
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AuthProvider(authToken: storedToken),
+    ChangeNotifierProvider.value(
+      value: authProvider,
       child: MainApp(
-        initialRoute: storedToken != null ? '/home' : '/onboarding',
+        appLinks: appLinks,
+        authProvider: authProvider,
+        initialLink: initialLink,
       ),
     ),
   );
-  runApp(ChangeNotifierProvider.value(
-    value: authProvider,
-    child: MainApp(
-      appLinks: appLinks,
-      authProvider: authProvider,
-      initialLink: initialLink,
-    ),
-  ));
 }
 
 class MainApp extends StatefulWidget {
@@ -104,12 +95,6 @@ class _MainAppState extends State<MainApp> {
       navigator.pushNamed('/slots/detail', arguments: slotId);
     });
   }
-}
-
-class MainApp extends StatelessWidget {
-  const MainApp({super.key, this.initialRoute = '/onboarding'});
-
-  final String initialRoute;
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +104,6 @@ class MainApp extends StatelessWidget {
       navigatorKey: _navigatorKey,
       onGenerateRoute: AppRouter.generateRoute,
       initialRoute: widget.authProvider.authToken == null ? '/' : '/home',
-      initialRoute: initialRoute,
       theme: AppTheme.appTHeme,
       darkTheme: AppTheme.appTHeme,
       themeMode: ThemeMode.light,

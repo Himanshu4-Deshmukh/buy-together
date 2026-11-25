@@ -61,8 +61,10 @@ class MySlotCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = slot['status']?.toString() ?? 'OPEN';
     final cancelled = status == 'CANCELLED';
-    final foreground = cancelled ? const Color(0xff59635B) : const Color(0xff202820);
-    final secondary = cancelled ? const Color(0xff737B75) : const Color(0xff68736B);
+    final foreground =
+        cancelled ? const Color(0xff59635B) : const Color(0xff202820);
+    final secondary =
+        cancelled ? const Color(0xff737B75) : const Color(0xff68736B);
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
