@@ -40,6 +40,9 @@ class AppColors {
   static const Color warningSoft = Color(0xFFFBF1DE);
   static const Color errorSoft = Color(0xFFF8EAE7);
 
+  // Primary ---------------------------------------------------------------
+  static const Color primaryGreenColor = Color(0xFF1F5C45);
+
   // Depth ----------------------------------------------------------------
   /// Warm-tinted shadow base; apply an alpha at the call site.
   static const Color shadowWarm = Color(0xFF1C140A);

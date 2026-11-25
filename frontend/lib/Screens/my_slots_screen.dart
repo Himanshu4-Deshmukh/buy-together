@@ -63,7 +63,8 @@ class _MySlotsScreenState extends State<MySlotsScreen>
           .whereType<Map>()
           .map((row) => Map<String, dynamic>.from(row))
           .toList();
-      final serverTime = DateTime.tryParse(page['serverTime']?.toString() ?? '');
+      final serverTime =
+          DateTime.tryParse(page['serverTime']?.toString() ?? '');
       if (!mounted) return;
       setState(() {
         if (append) {
@@ -142,8 +143,10 @@ class _MySlotsScreenState extends State<MySlotsScreen>
                         : ListView.separated(
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                            itemCount: _slots.length + (_nextCursor == null ? 0 : 1),
-                            separatorBuilder: (_, __) => const SizedBox(height: 10),
+                            itemCount:
+                                _slots.length + (_nextCursor == null ? 0 : 1),
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 10),
                             itemBuilder: (context, index) {
                               if (index == _slots.length) {
                                 return Center(
@@ -154,7 +157,9 @@ class _MySlotsScreenState extends State<MySlotsScreen>
                                               cursor: _nextCursor,
                                               append: true,
                                             ),
-                                    child: Text(_loadingMore ? 'Loading…' : 'Load more'),
+                                    child: Text(_loadingMore
+                                        ? 'Loading…'
+                                        : 'Load more'),
                                   ),
                                 );
                               }

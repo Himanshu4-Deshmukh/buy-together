@@ -226,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(width: AppSpacing.md),
                 const Text(
                   'BuyTogether',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.ivory,
                     fontFamily: AppFonts.display,
                     fontSize: 20,

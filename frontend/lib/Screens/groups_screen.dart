@@ -67,8 +67,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
     if (deadline == null) return 'Deadline unavailable';
     final remaining = deadline.difference(DateTime.now());
     if (remaining.isNegative) return 'Closed';
-    if (remaining.inDays > 0)
+    if (remaining.inDays > 0) {
       return '${remaining.inDays}d ${remaining.inHours % 24}h left';
+    }
     return '${remaining.inHours.toString().padLeft(2, '0')}:${(remaining.inMinutes % 60).toString().padLeft(2, '0')} left';
   }
 
