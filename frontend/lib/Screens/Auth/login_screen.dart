@@ -338,7 +338,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                   ],
-                  if (!_resetting)
+                  if (!_resetting) ...[
                     AppTextField(
                       label: 'Email address',
                       controller: _email,
@@ -349,6 +349,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? 'Enter a valid email'
                               : null,
                     ),
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
                   if (_resetting)
                     AppTextField(
                       label: 'One-time token from your email',
