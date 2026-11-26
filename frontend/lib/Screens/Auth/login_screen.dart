@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../../app_colors.dart';
 import '../../core/network/api_client.dart';
 import '../../Services/Providers/auth.provider.dart';
 import '../../ui/design_system.dart';

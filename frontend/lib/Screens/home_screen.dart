@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../app_colors.dart';
 import '../core/network/api_client.dart';
 import '../core/utils/deadline_format.dart';
 import '../core/my_slots_refresh.dart';
@@ -921,13 +920,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               style: const TextStyle(fontSize: 11, color: Color(0xff68736B))),
           const Spacer(),
           SizedBox(
-              height: 34,
+              width: 108,
+              height: 42,
               child: FilledButton(
                   onPressed: () => Navigator.pushNamed(context, '/slots/detail',
                       arguments: slotId),
                   style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primaryGreenColor,
                       padding: const EdgeInsets.symmetric(horizontal: 15),
+                      minimumSize: const Size(0, 42),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10))),
                   child: const Text('View slot',

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../app_colors.dart';
 import '../core/network/api_client.dart';
 import '../core/utils/deadline_format.dart';
 import '../ui/design_system.dart';

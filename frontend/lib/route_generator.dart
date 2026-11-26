@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'Screens/Auth/login_screen.dart';
 import 'Screens/Auth/onboarding_screen.dart';
+import 'Screens/admin/admin_dashboard_screen.dart';
+import 'Screens/admin/admin_categories_screen.dart';
+import 'Screens/admin/admin_users_screen.dart';
+import 'Screens/admin/access_screen.dart';
 import 'Screens/bookings_screen.dart';
 import 'Screens/error_screen.dart';
 import 'Screens/groups_screen.dart';
@@ -70,6 +74,14 @@ class AppRouter {
         return _page(settings, const ProfileScreen());
       case '/user/address':
         return _page(settings, const UserAddressScreen());
+      case '/admin':
+        return _page(settings, const AdminDashboardScreen());
+      case '/admin/categories':
+        return _page(settings, const AdminCategoriesScreen());
+      case '/admin/users':
+        return _page(settings, const AdminUsersScreen());
+      case '/access-denied':
+        return _page(settings, const AccessDeniedScreen());
       case '/help':
         return _page(settings, const HelpSupportScreen());
       default:

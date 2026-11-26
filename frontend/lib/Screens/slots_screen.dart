@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../app_colors.dart';
 import '../core/network/api_client.dart';
 import '../core/utils/deadline_format.dart';
 import '../Widgets/my_slot_card.dart';

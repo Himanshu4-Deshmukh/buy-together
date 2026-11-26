@@ -10,6 +10,8 @@
     "seed:admin": "node scripts/seed-admin.js",
     "seed:categories": "node scripts/seed-categories.js",
     "seed:demo": "node scripts/seed-demo.js",
+    "seed:marketplace": "node scripts/seed-marketplace.js",
+    "seed:all": "npm run seed:categories && npm run seed:demo && npm run seed:marketplace",
     "lint": "eslint \"src/**/*.ts\"",
     "test": "jest"
   },

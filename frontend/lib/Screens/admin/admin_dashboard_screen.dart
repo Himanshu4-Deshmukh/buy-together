@@ -1,0 +1,197 @@
+import 'package:flutter/material.dart';
+
+import '../../core/network/api_client.dart';
+import '../../Services/Providers/auth.provider.dart';
+import '../../Screens/admin/access_screen.dart';
+
+class AdminDashboardScreen extends StatefulWidget {
+  const AdminDashboardScreen({super.key});
+
+  @override
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  bool _started = false;
+  bool _isAdmin = false;
+  bool _loading = true;
+  bool _failed = false;
+  Map<String, dynamic>? _stats;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _isAdmin = AuthProvider.of(context).isAdmin;
+    if (_isAdmin) {
+      _loadStats();
+    } else {
+      _loading = false;
+    }
+  }
+
+  Future<void> _loadStats() async {
+    try {
+      final response = await ApiClient.instance
+          .get<Map<String, dynamic>>('/admin/dashboard');
+      if (!mounted) return;
+      setState(() {
+        _stats = response.data;
+        _failed = response.data == null;
+        _loading = false;
+      });
+    } catch (_) {   
+      if (!mounted) return;
+      setState(() {
+        _failed = true;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _retry() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    await _loadStats();
+  }
+
+  int? _count(String key) {
+    final source = _stats;
+    if (source == null) return null;
+    final totals = source['totals'];
+    final value = (totals is Map ? totals[key] : null) ?? source[key];
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isAdmin) {
+      return AccessDeniedScreen();
+    }
+
+    final cards = <_StatCard>[];
+    void add(String label, String key, IconData icon) {
+      final count = _count(key);
+      if (count != null) {
+        cards.add(_StatCard(label: label, value: count.toString(), icon: icon));
+      }
+    }
+
+    add('Users', 'users', Icons.people_outline);
+    add('Slots', 'slots', Icons.groups_outlined);
+    add('Bookings', 'bookings', Icons.receipt_long_outlined);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dashboard')),
+      body: _buildBody(cards),
+    );
+  }
+
+  Widget _buildBody(List<_StatCard> cards) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_failed) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Could not load the dashboard.'),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _retry, child: const Text('Retry')),
+          ],
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _loadStats,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (cards.isEmpty)
+                const Text('No dashboard data yet.')
+              else
+                Wrap(spacing: 12, runSpacing: 12, children: cards),
+              const SizedBox(height: 20),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.category_outlined),
+                      title: const Text('Manage categories'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.pushNamed(context, '/admin/categories'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.people_outline),
+                      title: const Text('Manage users'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.pushNamed(context, '/admin/users'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 180,
+      child: Card(
+        elevation: 0,
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: scheme.primary),
+              const SizedBox(height: 12),
+              Text(
+                value,
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineMedium
+                    ?.copyWith(fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 4),
+              Text(label, style: Theme.of(context).textTheme.bodyMedium),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

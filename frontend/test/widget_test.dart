@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ecom/Screens/home_screen.dart';
 import 'package:ecom/app_theme.dart';
-import 'package:ecom/app_colors.dart';
 import 'package:ecom/ui/design_system.dart';
 
 void main() {

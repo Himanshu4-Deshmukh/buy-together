@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../app_colors.dart';
 import '../ui/design_system.dart';
 
 class ErrorScreem extends StatelessWidget {

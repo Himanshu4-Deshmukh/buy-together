@@ -1,6 +1,6 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
-import '../app_colors.dart';
 import '../core/network/api_client.dart';
 import '../ui/design_system.dart';
 
@@ -16,6 +16,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
   List<Map<String, dynamic>> _orders = [];
   bool _loading = true;
   String? _error;
+  bool _requiresLogin = false;
 
   @override
   void initState() {
@@ -47,20 +48,36 @@ class _GroupsScreenState extends State<GroupsScreen> {
             : <Map<String, dynamic>>[];
         _loading = false;
         _error = null;
+        _requiresLogin = false;
+      });
+    } on DioException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _requiresLogin = error.response?.statusCode == 401;
+        _error = _requiresLogin
+            ? 'Your session has expired. Log in again to see your groups and orders.'
+            : 'Could not load your groups and orders. Check your connection and try again.';
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Sign in to see your groups and orders.';
+        _requiresLogin = false;
+        _error = 'Could not load your groups and orders. Try again.';
       });
     }
   }
 
-  Map<String, dynamic> _slotOf(Map<String, dynamic> membership) =>
-      membership['slotId'] is Map
-          ? Map<String, dynamic>.from(membership['slotId'] as Map)
-          : <String, dynamic>{};
+  Map<String, dynamic> _slotOf(Map<String, dynamic> record) {
+    final nestedSlot = record['slotId'];
+    final slot = nestedSlot is Map
+        ? Map<String, dynamic>.from(nestedSlot)
+        : Map<String, dynamic>.from(record);
+    final id = slot['_id'] ?? slot['id'] ?? nestedSlot;
+    if (id != null) slot['_id'] = id.toString();
+    return slot;
+  }
 
   String _remainingText(Map<String, dynamic> slot) {
     final deadline = DateTime.tryParse(slot['deadline']?.toString() ?? '');
@@ -74,10 +91,16 @@ class _GroupsScreenState extends State<GroupsScreen> {
   }
 
   double _discountProgress(Map<String, dynamic> slot) {
-    final current = (slot['lockedDiscountPercent'] as num?)?.toDouble() ?? 1.0;
-    final finalPercent =
-        (slot['finalDiscountPercent'] as num?)?.toDouble() ?? 1.5;
-    return finalPercent <= 0 ? 1 : (current / finalPercent).clamp(0.0, 1.0);
+    if (slot['status'] != 'OPEN') {
+      return slot['discountStatus'] == 'READY' ? 1 : 0;
+    }
+    final start = DateTime.tryParse(slot['createdAt']?.toString() ?? '');
+    final deadline = DateTime.tryParse(slot['deadline']?.toString() ?? '');
+    if (start == null || deadline == null) return 0;
+    final duration = deadline.difference(start).inMilliseconds;
+    if (duration <= 0) return 1;
+    return DateTime.now().difference(start).inMilliseconds.clamp(0, duration) /
+        duration;
   }
 
   @override
@@ -116,8 +139,10 @@ class _GroupsScreenState extends State<GroupsScreen> {
                     icon: AppIcons.alert,
                     title: 'Unable to load your groups',
                     description: _error,
-                    actionLabel: 'Try again',
-                    onAction: _load,
+                    actionLabel: _requiresLogin ? 'Log in' : 'Try again',
+                    onAction: _requiresLogin
+                        ? () => Navigator.pushNamed(context, '/login')
+                        : _load,
                     error: true,
                   )
                 : TabBarView(
@@ -192,7 +217,6 @@ class _GroupsScreenState extends State<GroupsScreen> {
     final slot = _slotOf(membership);
     final status = slot['status']?.toString() ?? 'OPEN';
     final participants = (slot['participantCount'] as num?)?.toInt() ?? 0;
-    final minimum = (slot['minParticipants'] as num?)?.toInt() ?? 1;
     final isOpen = status == 'OPEN';
     final statusColor = switch (status) {
       'OPEN' => AppColors.success,
@@ -276,16 +300,14 @@ class _GroupsScreenState extends State<GroupsScreen> {
           ),
           const SizedBox(height: AppSpacing.md),
           AppProgress(
-            value: isOpen && minimum > 1
-                ? (participants / minimum).clamp(0.0, 1.0)
-                : _discountProgress(slot),
+            value: _discountProgress(slot),
             color: isOpen ? AppColors.success : AppColors.emeraldLight,
-            label: isOpen && minimum > 1
-                ? 'Minimum $minimum participants'
-                : 'Discount progress',
-            trailing: isOpen && minimum > 1
-                ? '$participants/$minimum'
-                : '${(slot['lockedDiscountPercent'] ?? slot['finalDiscountPercent'] ?? 1).toString()}%',
+            label: isOpen ? 'Buying period' : 'Final discount',
+            trailing: isOpen
+                ? '${((slot['currentDiscountPercent'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}% today'
+                : slot['discountStatus'] == 'READY'
+                    ? 'Ready'
+                    : 'Being finalised',
           ),
         ],
       ),

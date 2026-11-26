@@ -4,7 +4,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../app_colors.dart';
 import '../core/network/api_client.dart';
 import '../core/my_slots_refresh.dart';
 import '../core/utils/deadline_format.dart';

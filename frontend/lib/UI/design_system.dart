@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_colors.dart';
+export '../app_colors.dart';
 
 class AppFonts {
   static const String body = 'Sans-serif';
@@ -60,7 +61,10 @@ class AppIcons {
   static const IconData groups = LucideIcons.usersRound;
   static const IconData orders = LucideIcons.receiptText;
   static const IconData notifications = LucideIcons.bell;
+  static const IconData admin = LucideIcons.shieldCheck;
   static const IconData profile = LucideIcons.userRound;
+  static const IconData slots = LucideIcons.package;
+  static const IconData bookings = LucideIcons.ticketPercent;
   static const IconData plus = LucideIcons.plus;
   static const IconData chevronRight = LucideIcons.chevronRight;
   static const IconData chevronLeft = LucideIcons.chevronLeft;
@@ -92,12 +96,17 @@ class AppIcons {
   static const IconData lock = LucideIcons.lockKeyhole;
   static const IconData key = LucideIcons.keyRound;
   static const IconData user = LucideIcons.circleUserRound;
+  static const IconData users = LucideIcons.users;
+  static const IconData sellers = LucideIcons.usersRound;
+  static const IconData products = LucideIcons.box;
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
   static const IconData tag = LucideIcons.tag;
   static const IconData gift = LucideIcons.gift;
   static const IconData star = LucideIcons.star;
   static const IconData warning = LucideIcons.triangleAlert;
+  static const IconData category = LucideIcons.folder;
+  static const IconData product = LucideIcons.box;
 }
 
 class AppNavigation {
@@ -1420,7 +1429,7 @@ class AppBottomNavigationBar extends StatelessWidget {
           BottomNavigationBarItem(icon: Icon(AppIcons.home), label: 'Home'),
           BottomNavigationBarItem(
               icon: Icon(AppIcons.explore), label: 'Explore'),
-          BottomNavigationBarItem(icon: Icon(AppIcons.groups), label: 'Groups'),
+          BottomNavigationBarItem(icon: Icon(AppIcons.bookings), label: 'Bookings'),
           BottomNavigationBarItem(
             icon: Icon(AppIcons.notifications),
             label: 'Updates',

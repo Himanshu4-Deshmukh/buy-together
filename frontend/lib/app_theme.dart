@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:ecom/app_colors.dart';
 import 'package:ecom/ui/design_system.dart';
 
 /// Global Material theme. All values resolve back to [AppColors] and the
