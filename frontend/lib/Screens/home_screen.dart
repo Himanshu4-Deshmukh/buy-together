@@ -598,7 +598,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _categoryList() {
     if (_categoriesLoading) return const AppCategorySkeletonList();
-    final shopCategories = _displayCategories;
+    final orderedSlugs = [
+      'automobile',
+      'property-buying',
+      'electronics-gadgets',
+      'construction-material',
+    ];
+    final shopCategories = _displayCategories.where((item) {
+      final slug = (item['slug'] ?? '').toString().trim().toLowerCase();
+      return orderedSlugs.contains(slug);
+    }).toList()
+      ..sort((a, b) {
+        final sa = (a['slug'] ?? '').toString().trim().toLowerCase();
+        final sb = (b['slug'] ?? '').toString().trim().toLowerCase();
+        return orderedSlugs.indexOf(sa).compareTo(orderedSlugs.indexOf(sb));
+      });
     if (shopCategories.isEmpty) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -627,7 +641,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
         itemBuilder: (context, index) {
           final item = shopCategories[index];
-          final name = item['name']?.toString() ?? 'Category';
+          final slug = (item['slug'] ?? '').toString().trim().toLowerCase();
+          final name = {
+            'property-buying': 'Flat and Plot',
+            'electronics-gadgets': 'Electronics',
+          }[slug] ?? item['name']?.toString() ?? 'Category';
           return SizedBox(
             width: 104,
             child: AppCard(
@@ -1071,7 +1089,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case 'construction-material':
         return AppIcons.tag;
       case 'property-buying':
-        return AppIcons.shieldCheck;
+        return AppIcons.home;
       case 'flat':
         return AppIcons.home;
       default:

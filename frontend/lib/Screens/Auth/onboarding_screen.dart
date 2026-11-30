@@ -16,26 +16,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const List<_OnboardingPage> _pages = [
     _OnboardingPage(
       icon: AppIcons.groups,
-      eyebrow: 'Buy together',
-      title: 'Better prices,\nshared with people.',
+      stepLabel: 'STEP 1 OF 3',
+      title: 'Join a group',
       description:
-          'Join a verified buying group and unlock a price nobody gets alone.',
+          'Browse verified buying groups for products like cars, flats/plots, electronics and construction material, and join one that matches what you want to buy.',
       accent: AppColors.emeraldLight,
     ),
     _OnboardingPage(
       icon: AppIcons.percent,
-      eyebrow: 'Live discounts',
-      title: 'Watch your saving\ngrow in real time.',
+      stepLabel: 'STEP 2 OF 3',
+      title: 'Unlock better prices',
       description:
-          'Every slot shows the current discount, the final target and exactly how much time is left.',
+          'As more people join the group, the discount grows live. The more members, the lower the price for everyone.',
       accent: AppColors.gold,
     ),
     _OnboardingPage(
-      icon: AppIcons.shieldCheck,
-      eyebrow: 'Simple and secure',
-      title: 'One group.\nOne confirmed booking.',
+      icon: AppIcons.check,
+      stepLabel: 'STEP 3 OF 3',
+      title: 'Auto booking',
       description:
-          'When the slot closes, your booking is created automatically and you are notified instantly.',
+          'When the group closes, the order is booked automatically at the final discounted price, with one simple checkout.',
       accent: AppColors.goldDeep,
     ),
   ];
@@ -55,15 +55,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  double _dragStartX = 0;
+
   void _next() {
     if (_page < _pages.length - 1) {
-      _controller.nextPage(
-        duration: AppMotion.normal,
-        curve: AppMotion.curve,
-      );
+      setState(() => _page++);
       return;
     }
-    Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+  }
+
+  void _onHorizontalDragStart(DragStartDetails details) {
+    _dragStartX = details.globalPosition.dx;
+  }
+
+  void _onHorizontalDragEnd(DragEndDetails details) {
+    final dx = details.globalPosition.dx - _dragStartX;
+    if (dx < -50 && _page < _pages.length - 1) {
+      setState(() => _page++);
+    } else if (dx > 50 && _page > 0) {
+      setState(() => _page--);
+    }
   }
 
   @override
@@ -80,21 +92,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             constraints: const BoxConstraints(maxWidth: 1120),
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              child: isWide
-                  ? Row(
-                      children: [
-                        Expanded(child: _buildVisual(page, compact: false)),
-                        const SizedBox(width: AppSpacing.xxxl),
-                        Expanded(child: _buildContent()),
-                      ],
-                    )
-                  : Column(
-                      children: [
-                        _buildVisual(page, compact: true),
-                        const SizedBox(height: AppSpacing.xl),
-                        Expanded(child: _buildContent()),
-                      ],
-                    ),
+              child: GestureDetector(
+                onHorizontalDragStart: _onHorizontalDragStart,
+                onHorizontalDragEnd: _onHorizontalDragEnd,
+                child: isWide
+                    ? Row(
+                        children: [
+                          Expanded(child: _buildVisual(page, compact: false)),
+                          const SizedBox(width: AppSpacing.xxxl),
+                          Expanded(child: _buildContent()),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          _buildVisual(page, compact: true),
+                          const SizedBox(height: AppSpacing.md),
+                          Expanded(child: _buildContent()),
+                        ],
+                      ),
+                ),
             ),
           ),
         ),
@@ -107,7 +123,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       key: const ValueKey('onboarding-content'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const BrandMark(size: 48),
         const Spacer(),
         AnimatedSwitcher(
           duration: AppMotion.normal,
@@ -117,7 +132,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _pages[_page].eyebrow.toUpperCase(),
+                _pages[_page].stepLabel,
                 style: const TextStyle(
                   color: AppColors.goldDeep,
                   fontSize: 11,
@@ -125,7 +140,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   letterSpacing: 1.4,
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 _pages[_page].title,
                 style: Theme.of(context).textTheme.displayLarge,
@@ -162,7 +177,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const Spacer(),
             TextButton(
               onPressed: () => Navigator.of(context)
-                  .pushNamedAndRemoveUntil('/', (_) => false),
+                  .pushNamedAndRemoveUntil('/login', (_) => false),
               child: const Text('Skip'),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -222,55 +237,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ),
             Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TweenAnimationBuilder<double>(
-                    tween: Tween<double>(begin: 0.82, end: 1),
-                    duration: const Duration(milliseconds: 380),
-                    curve: Curves.easeOutBack,
-                    builder: (context, scale, _) => Transform.scale(
-                      scale: scale,
-                      child: Container(
-                        width: compact ? 78 : 120,
-                        height: compact ? 78 : 120,
-                        decoration: BoxDecoration(
-                          color: AppColors.gold.withValues(alpha: 0.1),
-                          borderRadius:
-                              BorderRadius.circular(compact ? 26 : 38),
-                          border: Border.all(
-                            color: page.accent.withValues(alpha: 0.7),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Icon(
-                          page.icon,
-                          size: compact ? 40 : 60,
-                          color: AppColors.gold,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
-                    ),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0.82, end: 1),
+                duration: const Duration(milliseconds: 380),
+                curve: Curves.easeOutBack,
+                builder: (context, scale, _) => Transform.scale(
+                  scale: scale,
+                  child: Container(
+                    width: compact ? 78 : 120,
+                    height: compact ? 78 : 120,
                     decoration: BoxDecoration(
-                      color: AppColors.gold.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Text(
-                      page.eyebrow,
-                      style: const TextStyle(
-                        color: AppColors.ivory,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                      color: AppColors.gold.withValues(alpha: 0.1),
+                      borderRadius:
+                          BorderRadius.circular(compact ? 26 : 38),
+                      border: Border.all(
+                        color: page.accent.withValues(alpha: 0.7),
+                        width: 1.5,
                       ),
                     ),
+                    child: Icon(
+                      page.icon,
+                      size: compact ? 40 : 60,
+                      color: AppColors.gold,
+                    ),
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -283,14 +274,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 class _OnboardingPage {
   const _OnboardingPage({
     required this.icon,
-    required this.eyebrow,
+    required this.stepLabel,
     required this.title,
     required this.description,
     required this.accent,
   });
 
   final IconData icon;
-  final String eyebrow;
+  final String stepLabel;
   final String title;
   final String description;
   final Color accent;
