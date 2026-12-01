@@ -104,6 +104,10 @@ export class SlotsService {
       return presentSlot({
         id: String(slot._id),
         productName: slot.productName,
+        brandModel: slot.brandModel,
+        materialKey: slot.materialKey,
+        unitPrice: slot.unitPrice,
+        discountTargetPercent: slot.discountTargetPercent,
         categoryName: slot.categoryId?.name ?? null,
         city: slot.city,
         status: slot.status,
@@ -163,6 +167,35 @@ export class SlotsService {
     try { normalizedDeadline = normalizeSlotDeadline(dto, new Date()); }
     catch (error: any) { throw new ConflictException(error?.message ?? 'Invalid buying period end date'); }
     const { deadline } = normalizedDeadline;
+    const category: any = await this.categories.findOne({ _id: dto.categoryId, isActive: true }).select('slug').lean();
+    if (!category) throw new NotFoundException('Active category not found');
+    if (category.slug === 'construction-material') {
+      const minimums: Record<string, number> = { cement: 100, steel: 2, sand: 1200, aggregate: 1200, bricks: 6000 };
+      const brands: Record<string, string[]> = {
+        cement: ['UltraTech', 'Ambuja', 'Shree', 'ACC', 'Dalmia'],
+        steel: ['Tata Tiscon', 'JSW Neosteel', 'SAIL TMT', 'Jindal Panther'],
+        sand: [], aggregate: [], bricks: ['Red bricks', 'Fly ash bricks'],
+      };
+      const materialKey = dto.materialKey;
+      const minimum = materialKey ? minimums[materialKey] : undefined;
+      if (!materialKey || minimum == null || dto.unitPrice == null || dto.discountTargetPercent == null) {
+        throw new BadRequestException('Choose a construction material and enter its unit price and discount target');
+      }
+      if (dto.discountTargetPercent < this.baseDiscountPercent) {
+        throw new BadRequestException(`Discount target must be at least ${this.baseDiscountPercent}%`);
+      }
+      if (dto.quantityPerUser < minimum) {
+        throw new BadRequestException(`Minimum quantity for ${materialKey} is ${minimum}`);
+      }
+      const allowedBrands = brands[materialKey];
+      if (allowedBrands.length && !allowedBrands.includes(dto.brandModel ?? '')) {
+        throw new BadRequestException('Choose a valid brand for this construction material');
+      }
+      if (!allowedBrands.length && dto.brandModel) {
+        throw new BadRequestException('This construction material does not use a brand');
+      }
+    } else if (dto.materialKey || dto.unitPrice != null || dto.discountTargetPercent != null) {
+      throw new BadRequestException('Construction material details require the Construction Material category');
     const category = await this.categories.findOne({ _id: dto.categoryId, isActive: true }).select('kind').lean();
     if (!category) throw new NotFoundException('Active category not found');
     if (category.kind === 'LISTING') {
@@ -181,7 +214,7 @@ export class SlotsService {
         }], activeSession ? { session: activeSession } : {});
         created = rows[0];
         await this.members.create([{ slotId: created._id, userId, quantityPerUser: dto.quantityPerUser }], activeSession ? { session: activeSession } : {});
-        const finalPercent = this.effectiveFinal(product?.maxDiscountPercent);
+        const finalPercent = this.effectiveFinal(product?.maxDiscountPercent, dto.discountTargetPercent);
         const currentPercent = currentDiscountPercent(new Date(), created.createdAt, created.deadline, this.baseDiscountPercent, finalPercent);
         await this.notifyCongratulations(created, userId, currentPercent, activeSession);
       });
@@ -212,7 +245,7 @@ export class SlotsService {
         const updated = await this.slots.updateOne({ _id: slotId, status: SlotStatus.OPEN, deadline: { $gt: new Date() } }, { $inc: { participantCount: 1 } }, activeSession ? { session: activeSession } : {});
         if (!updated.modifiedCount) throw new ConflictException('Slot closed while you were joining');
         const product = await this.getProduct(slot, activeSession);
-        const finalPercent = this.effectiveFinal(product?.maxDiscountPercent);
+        const finalPercent = this.effectiveFinal(product?.maxDiscountPercent, slot.discountTargetPercent);
         const currentPercent = currentDiscountPercent(new Date(), slot.createdAt, slot.deadline, this.baseDiscountPercent, finalPercent);
         await this.notifyCongratulations(slot, userId, currentPercent, activeSession);
       });
@@ -282,7 +315,7 @@ export class SlotsService {
             return;
           }
           const product = await this.getProduct(due, activeSession);
-          const lockedDiscountPercent = this.effectiveFinal(product?.maxDiscountPercent);
+          const lockedDiscountPercent = this.effectiveFinal(product?.maxDiscountPercent, due.discountTargetPercent);
           slot = await this.slots.findOneAndUpdate(
             { _id: slotId, status: SlotStatus.OPEN, deadline: { $lte: now } },
             { $set: {
@@ -321,9 +354,9 @@ export class SlotsService {
         members ??= await this.members.find({ slotId }).session(activeSession ?? null).lean();
         const count = members.length;
         const product = await this.getProduct(slot, activeSession);
-        const lockedDiscountPercent = slot.lockedDiscountPercent ?? this.effectiveFinal(product?.maxDiscountPercent);
+        const lockedDiscountPercent = slot.lockedDiscountPercent ?? this.effectiveFinal(product?.maxDiscountPercent, slot.discountTargetPercent);
         const bookingFields = (member: any) => {
-          const originalPrice = product?.regularPrice == null ? undefined : Number(product.regularPrice);
+          const originalPrice = slot.unitPrice ?? (product?.regularPrice == null ? undefined : Number(product.regularPrice));
           const finalPrice = originalPrice == null ? undefined : originalPrice * member.quantityPerUser * (1 - lockedDiscountPercent / 100);
           return {
             slotId: slot._id, userId: member.userId, categoryId: slot.categoryId, productName: slot.productName,
@@ -357,7 +390,7 @@ export class SlotsService {
 
   private async enrich(slot: any, now: Date) {
     const product = await this.getProduct(slot);
-    const finalPercent = slot.lockedDiscountPercent ?? this.effectiveFinal(product?.maxDiscountPercent);
+    const finalPercent = slot.lockedDiscountPercent ?? this.effectiveFinal(product?.maxDiscountPercent, slot.discountTargetPercent);
     const currentPercent = slot.status === SlotStatus.OPEN
       ? currentDiscountPercent(now, slot.createdAt, slot.deadline, this.baseDiscountPercent, finalPercent)
       : null;
@@ -386,6 +419,8 @@ export class SlotsService {
     return query.lean();
   }
 
+  private effectiveFinal(productCap?: number | null, requestedTarget?: number | null) {
+    return effectiveFinalDiscountPercent(requestedTarget ?? this.configuredFinalDiscountPercent, productCap);
   private isListingCategory(categoryId: any) {
     return this.categories.exists({ _id: categoryId, kind: 'LISTING' });
   }

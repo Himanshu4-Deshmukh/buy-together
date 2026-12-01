@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
 import '../core/network/api_client.dart';
+import '../core/construction_materials.dart';
 import '../core/utils/deadline_format.dart';
 
 typedef DiscountConfigFetcher = Future<Map<String, dynamic>?> Function();
@@ -12,9 +13,11 @@ class SlotCreateScreen extends StatefulWidget {
       {super.key,
       this.categoryId,
       this.categoryName,
+      this.materialKey,
       this.fetchDiscountConfig});
   final String? categoryId;
   final String? categoryName;
+  final String? materialKey;
   final DiscountConfigFetcher? fetchDiscountConfig;
 
   @override
@@ -26,6 +29,11 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
   final _name = TextEditingController();
   final _description = TextEditingController();
   final _city = TextEditingController();
+  final _quantity = TextEditingController();
+  final _unitPrice = TextEditingController();
+  final _discountTarget = TextEditingController(text: '1.5');
+  ConstructionMaterial? _material;
+  String? _brand;
   late DateTime _lastDate;
   int? _selectedPreset = 7;
   bool _saving = false;
@@ -55,15 +63,40 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
 
   bool get _canSubmit =>
       !_saving &&
-      _validProductName &&
+      (_isConstructionMaterial || _validProductName) &&
       _description.text.length <= 300 &&
       _city.text.trim().length >= 2 &&
       _city.text.trim().length <= 100 &&
+      (!_isConstructionMaterial || _validConstructionFields) &&
       (widget.categoryId?.isNotEmpty ?? false);
+
+  bool get _isConstructionMaterial =>
+      widget.categoryName?.toLowerCase().contains('construction material') ==
+      true;
+
+  bool get _validConstructionFields {
+    final quantity = int.tryParse(_quantity.text.trim());
+    final price = double.tryParse(_unitPrice.text.trim());
+    final target = double.tryParse(_discountTarget.text.trim());
+    return _material != null &&
+        quantity != null &&
+        quantity >= _material!.minimumQuantity &&
+        price != null &&
+        price > 0 &&
+        target != null &&
+        target >= (_discountStartsPercent ?? 0.01) &&
+        target <= 100 &&
+        (_material!.brandOptions.isEmpty || _brand != null);
+  }
 
   @override
   void initState() {
     super.initState();
+    _material = ConstructionMaterial.byKey(widget.materialKey);
+    if (_material != null) _quantity.text = '${_material!.minimumQuantity}';
+    if (_material?.brandOptions.isNotEmpty == true) {
+      _brand = _material!.brandOptions.first;
+    }
     _lastDate = _addDays(_todayIst(), 7);
     _loadDiscountConfiguration();
   }
@@ -90,6 +123,9 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
     _name.dispose();
     _description.dispose();
     _city.dispose();
+    _quantity.dispose();
+    _unitPrice.dispose();
+    _discountTarget.dispose();
     super.dispose();
   }
 
@@ -134,9 +170,20 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
         '/slots',
         data: {
           'categoryId': categoryId,
-          'productName': _name.text.trim(),
-          'description': _description.text.trim(),
-          'quantityPerUser': 1,
+          'productName': _isConstructionMaterial
+              ? '${_material!.name} bulk order'
+              : _name.text.trim(),
+          'description': _isConstructionMaterial
+              ? 'Minimum ${_material!.minimumQuantity} ${_material!.unit}; unit price ₹${_unitPrice.text.trim()} per ${_material!.unit}'
+              : _description.text.trim(),
+          'quantityPerUser':
+              _isConstructionMaterial ? int.parse(_quantity.text.trim()) : 1,
+          if (_isConstructionMaterial) ...{
+            'materialKey': _material!.key,
+            'brandModel': _brand,
+            'unitPrice': double.parse(_unitPrice.text.trim()),
+            'discountTargetPercent': double.parse(_discountTarget.text.trim()),
+          },
           'city': _city.text.trim(),
           'lastDate': _dateIso(_lastDate),
         },
@@ -206,41 +253,47 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
-                  controller: _name,
-                  maxLength: 80,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: 'Product name (brand + model)',
-                    helperText:
-                        'Write brand and model together so others can join the same product',
-                    hintText: _placeholder(),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none),
+                if (_isConstructionMaterial) ...[
+                  _buildConstructionFields(),
+                  const SizedBox(height: 12),
+                ] else
+                  TextFormField(
+                    controller: _name,
+                    maxLength: 80,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: 'Product name (brand + model)',
+                      helperText:
+                          'Write brand and model together so others can join the same product',
+                      hintText: _placeholder(),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none),
+                    ),
+                    validator: (value) {
+                      final text = value?.trim() ?? '';
+                      if (text.isEmpty) return null;
+                      final words = text.split(RegExp(r'\s+'));
+                      if (text.length < 3 ||
+                          text.length > 80 ||
+                          words.length < 2) {
+                        return 'Please write brand and model, e.g. Asus TUF F15';
+                      }
+                      return null;
+                    },
                   ),
-                  validator: (value) {
-                    final text = value?.trim() ?? '';
-                    if (text.isEmpty) return null;
-                    final words = text.split(RegExp(r'\s+'));
-                    if (text.length < 3 ||
-                        text.length > 80 ||
-                        words.length < 2) {
-                      return 'Please write brand and model, e.g. Asus TUF F15';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _description,
-                  maxLength: 300,
-                  maxLines: 3,
-                  onChanged: (_) => setState(() {}),
-                  decoration: _decoration('Details (optional)'),
-                ),
+                if (!_isConstructionMaterial) ...[
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _description,
+                    maxLength: 300,
+                    maxLines: 3,
+                    onChanged: (_) => setState(() {}),
+                    decoration: _decoration('Details (optional)'),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _city,
@@ -316,6 +369,95 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildConstructionFields() {
+    final material = _material;
+    if (material == null) {
+      return DropdownButtonFormField<String>(
+        decoration: _decoration('Material'),
+        items: ConstructionMaterial.all
+            .map((item) => DropdownMenuItem(
+                  value: item.key,
+                  child: Text(item.name),
+                ))
+            .toList(),
+        onChanged: (key) => setState(() {
+          _material = ConstructionMaterial.byKey(key);
+          _quantity.text = '${_material!.minimumQuantity}';
+          _brand = _material!.brandOptions.isEmpty
+              ? null
+              : _material!.brandOptions.first;
+        }),
+        validator: (value) => value == null ? 'Choose a material' : null,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (material.brandOptions.isNotEmpty) ...[
+          DropdownButtonFormField<String>(
+            initialValue: _brand,
+            decoration: _decoration('Brand'),
+            items: material.brandOptions
+                .map((brand) => DropdownMenuItem(
+                      value: brand,
+                      child: Text(brand),
+                    ))
+                .toList(),
+            onChanged: (brand) => setState(() => _brand = brand),
+          ),
+          const SizedBox(height: 12),
+        ] else ...[
+          Text('${material.name} does not use a brand'),
+          const SizedBox(height: 12),
+        ],
+        TextFormField(
+          controller: _quantity,
+          keyboardType: TextInputType.number,
+          onChanged: (_) => setState(() {}),
+          decoration: _decoration('Quantity (${material.unit})'),
+          validator: (value) {
+            final quantity = int.tryParse(value?.trim() ?? '');
+            if (quantity == null || quantity < material.minimumQuantity) {
+              return 'Minimum quantity is ${material.minimumQuantity} ${material.unit}';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _unitPrice,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => setState(() {}),
+          decoration: _decoration('Price per ${material.unit} (₹)'),
+          validator: (value) {
+            final price = double.tryParse(value?.trim() ?? '');
+            if (price == null || price <= 0) return 'Enter a valid unit price';
+            return null;
+          },
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _discountTarget,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => setState(() {}),
+          decoration: _decoration('Discount target (%)'),
+          validator: (value) {
+            final target = double.tryParse(value?.trim() ?? '');
+            if (target == null || target > 100 || target <= 0) {
+              return 'Enter a discount from 0.01% to 100%';
+            }
+            if (_discountStartsPercent != null &&
+                target < _discountStartsPercent!) {
+              return 'Must be at least ${_percent(_discountStartsPercent!)}%';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 12),
+      ],
     );
   }
 

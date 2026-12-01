@@ -686,6 +686,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         itemBuilder: (context, index) {
           final item = shopCategories[index];
           final slug = (item['slug'] ?? '').toString().trim().toLowerCase();
+          final name = {
           final name =
               {
                 'property-buying': 'Flat and Plot',
@@ -699,6 +700,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               padding: const EdgeInsets.all(AppSpacing.md),
               onTap: () => Navigator.pushNamed(
                 context,
+                slug == 'construction-material'
+                    ? '/construction/materials'
+                    : '/slots',
+                arguments: {
+                  '_id': item['_id'],
+                  'categoryId': item['_id'],
+                  'name': name,
+                },
                 '/slots',
                 arguments: {'_id': item['_id'], 'name': name},
               ),
@@ -1113,6 +1122,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     );
     if (category == null || !mounted) return;
+    if (category['slug']?.toString() == 'construction-material') {
+      await Navigator.pushNamed(context, '/construction/materials',
+          arguments: category);
+      return;
+    }
+    await Navigator.pushNamed(context, '/slots/create', arguments: {
+      'categoryId': category['_id']?.toString(),
+      'categoryName': category['name']?.toString(),
+    });
     await Navigator.pushNamed(
       context,
       '/slots/create',
