@@ -167,8 +167,14 @@ export class SlotsService {
     try { normalizedDeadline = normalizeSlotDeadline(dto, new Date()); }
     catch (error: any) { throw new ConflictException(error?.message ?? 'Invalid buying period end date'); }
     const { deadline } = normalizedDeadline;
-    const category: any = await this.categories.findOne({ _id: dto.categoryId, isActive: true }).select('slug').lean();
+    const category = await this.categories
+      .findOne({ _id: dto.categoryId, isActive: true })
+      .select('slug kind')
+      .lean();
     if (!category) throw new NotFoundException('Active category not found');
+    if (category.kind === 'LISTING') {
+      throw new BadRequestException('This category is for property listings and does not accept group slots');
+    }
     if (category.slug === 'construction-material') {
       const minimums: Record<string, number> = { cement: 100, steel: 2, sand: 1200, aggregate: 1200, bricks: 6000 };
       const brands: Record<string, string[]> = {
@@ -196,11 +202,8 @@ export class SlotsService {
       }
     } else if (dto.materialKey || dto.unitPrice != null || dto.discountTargetPercent != null) {
       throw new BadRequestException('Construction material details require the Construction Material category');
-    const category = await this.categories.findOne({ _id: dto.categoryId, isActive: true }).select('kind').lean();
-    if (!category) throw new NotFoundException('Active category not found');
-    if (category.kind === 'LISTING') {
-      throw new BadRequestException('This category is for property listings and does not accept group slots');
     }
+
     const product = dto.productId ? await this.products.findOne({ _id: dto.productId, categoryId: dto.categoryId, status: 'ACTIVE' }).lean() : null;
     if (dto.productId && !product) throw new NotFoundException('Active product not found in this category');
 
@@ -421,12 +424,10 @@ export class SlotsService {
 
   private effectiveFinal(productCap?: number | null, requestedTarget?: number | null) {
     return effectiveFinalDiscountPercent(requestedTarget ?? this.configuredFinalDiscountPercent, productCap);
-  private isListingCategory(categoryId: any) {
-    return this.categories.exists({ _id: categoryId, kind: 'LISTING' });
   }
 
-  private effectiveFinal(productCap?: number | null) {
-    return effectiveFinalDiscountPercent(this.configuredFinalDiscountPercent, productCap);
+  private isListingCategory(categoryId: any) {
+    return this.categories.exists({ _id: categoryId, kind: 'LISTING' });
   }
 
   private congratulation(slot: any) {
