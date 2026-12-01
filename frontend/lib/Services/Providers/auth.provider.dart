@@ -21,26 +21,37 @@ extension UserRoleExtension on UserRole {
 }
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({String? authToken}) : _authToken = authToken;
+  AuthProvider({String? authToken, this.profileLoader})
+    : _authToken = authToken;
 
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+  final Future<Map<String, dynamic>?> Function()? profileLoader;
   String? _authToken;
   UserRole? _role;
   Map<String, dynamic>? _userProfile;
+  bool _isLoading = true;
 
   String? get authToken => _authToken;
   UserRole? get role => _role;
   Map<String, dynamic>? get userProfile => _userProfile;
+  bool get isLoading => _isLoading;
+  String get roleLabel => _role?.label ?? 'MEMBER';
   bool get isAdmin => role?.isAdmin ?? false;
   bool get isSeller => role?.isSeller ?? false;
 
-  Future<void> setTokens(String accessToken, String refreshToken, {UserRole? role, Map<String, dynamic>? userProfile}) async {
+  Future<void> setTokens(
+    String accessToken,
+    String refreshToken, {
+    UserRole? role,
+    Map<String, dynamic>? userProfile,
+  }) async {
+    _isLoading = true;
     _authToken = accessToken;
     _role = role;
     _userProfile = userProfile;
     await _secureStorage.write(key: 'accessToken', value: accessToken);
     await _secureStorage.write(key: 'refreshToken', value: refreshToken);
-    notifyListeners();
+    await refreshProfile();
   }
 
   Future<void> logout() async {
@@ -52,6 +63,7 @@ class AuthProvider extends ChangeNotifier {
     _authToken = null;
     _role = null;
     _userProfile = null;
+    _isLoading = false;
     await _secureStorage.delete(key: 'authToken');
     await _secureStorage.delete(key: 'accessToken');
     await _secureStorage.delete(key: 'refreshToken');
@@ -59,31 +71,54 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> getAuthToken() async {
-    final token = await _secureStorage.read(key: 'accessToken') ??
-        await _secureStorage.read(key: 'authToken');
-    _authToken = token;
-    if (token != null) {
-      try {
-        final response =
-            await ApiClient.instance.get<Map<String, dynamic>>('/users/me');
-        if (response.data != null) {
-          final roles = response.data?['roles'] as List<dynamic>?;
-          _role = roles != null
-              ? roles.contains('SUPER_ADMIN')
-                  ? UserRole.superAdmin
-                  : roles.contains('ADMIN')
-                      ? UserRole.admin
-                      : roles.contains('SELLER')
-                          ? UserRole.seller
-                          : UserRole.customer
-              : UserRole.customer;
-          _userProfile = response.data;
-        }
-      } catch (_) {
-        _role = _role ?? UserRole.customer;
-      }
-    }
+    _isLoading = true;
     notifyListeners();
+    try {
+      _authToken =
+          await _secureStorage.read(key: 'accessToken') ??
+          await _secureStorage.read(key: 'authToken');
+    } catch (_) {
+      _authToken = null;
+    }
+    if (_authToken == null) {
+      _role = null;
+      _userProfile = null;
+      _isLoading = false;
+      notifyListeners();
+      return;
+    }
+    await refreshProfile();
+  }
+
+  Future<void> refreshProfile() async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final profile = profileLoader != null
+          ? await profileLoader!()
+          : (await ApiClient.instance.get<Map<String, dynamic>>(
+              '/users/me',
+            )).data;
+      if (profile != null) {
+        _userProfile = profile;
+        final roles = profile['roles'] as List<dynamic>? ?? const [];
+        _role = roles.contains('SUPER_ADMIN')
+            ? UserRole.superAdmin
+            : roles.contains('ADMIN')
+            ? UserRole.admin
+            : roles.contains('SELLER')
+            ? UserRole.seller
+            : UserRole.customer;
+      } else {
+        _role = UserRole.customer;
+        _userProfile = null;
+      }
+    } catch (_) {
+      _role ??= UserRole.customer;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   static AuthProvider of(BuildContext context) =>

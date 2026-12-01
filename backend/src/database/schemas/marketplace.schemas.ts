@@ -3,6 +3,9 @@ import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 
 export type UserDocument = HydratedDocument<User>;
 export enum Role { CUSTOMER = 'CUSTOMER', SELLER = 'SELLER', ADMIN = 'ADMIN', SUPER_ADMIN = 'SUPER_ADMIN' }
+export enum CategoryKind { SLOT = 'SLOT', LISTING = 'LISTING' }
+export enum PropertyType { FLAT = 'FLAT', PLOT = 'PLOT' }
+export enum PropertyStatus { DRAFT = 'DRAFT', PUBLISHED = 'PUBLISHED', SOLD = 'SOLD' }
 
 @Schema({ timestamps: true, collection: 'users' })
 export class User {
@@ -43,8 +46,31 @@ export class Category {
   @Prop() image?: string;
   @Prop({ default: 0, index: true }) sortOrder: number;
   @Prop({ default: true, index: true }) isActive: boolean;
+  @Prop({ enum: CategoryKind, default: CategoryKind.SLOT, index: true }) kind: CategoryKind;
 }
 export const CategorySchema = SchemaFactory.createForClass(Category);
+
+@Schema({ timestamps: true, collection: 'properties' })
+export class Property {
+  @Prop({ enum: PropertyType, required: true, index: true }) type: PropertyType;
+  @Prop({ required: true, trim: true, minlength: 3, maxlength: 80 }) title: string;
+  @Prop({ required: true, trim: true, minlength: 2, maxlength: 80 }) locality: string;
+  @Prop({ required: true, trim: true, minlength: 2, maxlength: 60, index: true }) city: string;
+  @Prop({ required: true, min: 1, max: 100000000000 }) priceInr: number;
+  @Prop({ required: true, min: 1, max: 10000000 }) areaSqFt: number;
+  @Prop({ min: 1, max: 20 }) bedrooms?: number;
+  @Prop({ required: true, trim: true, minlength: 10, maxlength: 1500 }) description: string;
+  @Prop({ type: [String], default: [], validate: [(images: string[]) => images.length <= 5, 'A property can have at most 5 images'] }) images: string[];
+  @Prop({ trim: true, maxlength: 40 }) reraNumber?: string;
+  @Prop({ trim: true, match: /^\+?\d{10,15}$/ }) contactPhone?: string;
+  @Prop({ default: false, index: true }) isFeatured: boolean;
+  @Prop({ default: false, index: true }) isSample: boolean;
+  @Prop({ enum: PropertyStatus, default: PropertyStatus.DRAFT, index: true }) status: PropertyStatus;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true, index: true }) createdBy: Types.ObjectId;
+}
+export const PropertySchema = SchemaFactory.createForClass(Property);
+PropertySchema.index({ status: 1, isFeatured: 1, createdAt: -1 });
+PropertySchema.index({ type: 1, status: 1, priceInr: 1 });
 
 @Schema({ timestamps: true, collection: 'products' })
 export class Product {
@@ -118,6 +144,8 @@ export class Booking {
   @Prop({ required: true }) discountRevealAt: Date;
   @Prop({ default: false, index: true }) discountVisible: boolean;
   @Prop({ default: false }) discountRevealNotified: boolean;
+  @Prop({ enum: ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'], default: 'PENDING', index: true }) fulfillmentStatus: string;
+  @Prop({ maxlength: 300 }) adminNote?: string;
 }
 export const BookingSchema = SchemaFactory.createForClass(Booking);
 BookingSchema.index({ slotId: 1, userId: 1 }, { unique: true });
@@ -134,6 +162,17 @@ export class Notification {
   @Prop({ default: false, index: true }) isRead: boolean;
 }
 export const NotificationSchema = SchemaFactory.createForClass(Notification);
+
+@Schema({ timestamps: { createdAt: true, updatedAt: false }, collection: 'admin_audit_logs' })
+export class AdminAuditLog {
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true, index: true }) adminId: Types.ObjectId;
+  @Prop({ required: true, index: true }) action: string;
+  @Prop({ required: true, index: true }) targetType: string;
+  @Prop({ required: true, index: true }) targetId: string;
+  @Prop({ trim: true, maxlength: 300 }) reason?: string;
+}
+export const AdminAuditLogSchema = SchemaFactory.createForClass(AdminAuditLog);
+AdminAuditLogSchema.index({ createdAt: -1 });
 
 @Schema({ timestamps: true, collection: 'addresses' })
 export class Address {
@@ -154,7 +193,9 @@ AddressSchema.index({ userId: 1, isDefault: 1 }, { unique: true, partialFilterEx
 export const MARKETPLACE_SCHEMAS = [
   { name: User.name, schema: UserSchema }, { name: SellerProfile.name, schema: SellerProfileSchema },
   { name: Category.name, schema: CategorySchema }, { name: Product.name, schema: ProductSchema },
+  { name: Property.name, schema: PropertySchema },
   { name: Slot.name, schema: SlotSchema }, { name: SlotMember.name, schema: SlotMemberSchema },
   { name: Booking.name, schema: BookingSchema },
   { name: Notification.name, schema: NotificationSchema }, { name: Address.name, schema: AddressSchema },
+  { name: AdminAuditLog.name, schema: AdminAuditLogSchema },
 ];

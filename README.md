@@ -15,14 +15,14 @@ The core data collections are users, categories, slots, slot members, bookings, 
 Requires Node.js 20+, MongoDB, Flutter, and Dart. From the repository root:
 
 1. Copy `backend/.env.example` to `backend/.env`.
-2. Set `MONGODB_URI=mongodb://localhost:27017/buytogether?replicaSet=rs0`, unique access/refresh JWT secrets, `BASE_DISCOUNT_PERCENT=1.0` and `FINAL_DISCOUNT_PERCENT=1.5` (both optional; these are the defaults).
+2. Set `MONGODB_URI` to your local development database URI (use a database name ending in `_dev`), unique access/refresh JWT secrets, `BASE_DISCOUNT_PERCENT=1.0` and `FINAL_DISCOUNT_PERCENT=1.5` (both optional; these are the defaults).
 3. Start the backend and MongoDB:
 
 ```sh
 docker compose up --build
 ```
 
-The API is at `http://localhost:3000`; Swagger is at `http://localhost:3000/api/docs`. Compose initializes MongoDB as replica set `rs0`, which enables multi-document transactions. The slot service falls back to atomic writes and unique indexes on standalone MongoDB, but use a replica set for deployment.
+The Compose API is at `http://localhost:3001`; Swagger is at `http://localhost:3001/api/docs`. Set `API_HOST_PORT` to use a different host port (for example, `API_HOST_PORT=3002 docker compose up --build`). Compose initializes MongoDB as replica set `rs0`, which enables multi-document transactions. The slot service falls back to atomic writes and unique indexes on standalone MongoDB, but use a replica set for deployment.
 
 After Compose is healthy, seed through the API container so the replica-set hostname `mongo` resolves correctly:
 
@@ -40,7 +40,7 @@ npm run seed:demo
 npm run start:dev
 ```
 
-Seed commands require `MONGODB_URI` in `backend/.env`. `npm run seed:demo` upserts demo accounts/categories and replaces demo-owned slots with examples at different elapsed-time percentages. It also removes legacy campaign/order/group-request collections from the configured BuyTogether database.
+The `seed:categories`, `seed:demo`, and `migrate:category-kind` scripts refuse to run unless the database name ends in `_dev` or `_test`. For a deliberate one-off against another database, pass `--i-know-this-is-not-production`; inspect the target database name before doing so. The scripts never print database URIs or credentials. `seed:demo` also requires `SEED_DEMO_PASSWORD` and `SEED_ADMIN_PASSWORD` to be configured in the environment. It upserts demo accounts/categories, replaces demo-owned slots, and removes legacy campaign/order/group-request collections from the selected database.
 
 To start Flutter, from `frontend/`:
 
@@ -50,23 +50,23 @@ flutter run -d web-server --web-port 8080
 flutter run
 ```
 
-The default API base URL is `http://localhost:3000`. For an Android emulator, use `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000`; on a physical device, use your computer's LAN IP.
+The default API base URL is `http://localhost:3001` for Compose. For an Android emulator, use `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3001`; on a physical device, use your computer's LAN IP and port `3001`. A locally run backend still listens on port `3000` by default; set `API_BASE_URL` to that port when using it.
 
 ## Demo accounts
 
-The admin email defaults to `admin@buytogether.com`; the password is the configured `SEED_ADMIN_PASSWORD` (default `Admin@1234567890`). Customers use `Demo@12345`.
+The admin email defaults to `admin@buytogether.com`. Configure account passwords through environment variables; do not put them in source control or command output.
 
-| Role | Email | Password |
-| --- | --- | --- |
-| Admin | `admin@buytogether.com` | `SEED_ADMIN_PASSWORD` |
-| Customer | `aarav@example.com` | `Demo@12345` |
-| Customer | `diya@example.com` | `Demo@12345` |
-| Customer | `kabir@example.com` | `Demo@12345` |
-| Customer | `nisha@example.com` | `Demo@12345` |
+| Role | Email |
+| --- | --- |
+| Admin | `admin@buytogether.com` |
+| Customer | `aarav@example.com` |
+| Customer | `diya@example.com` |
+| Customer | `kabir@example.com` |
+| Customer | `nisha@example.com` |
 
 Demo data includes open slots in multiple categories, a closed slot with generated bookings and notifications, and a cancelled slot. The actual admin email can be overridden with `SEED_ADMIN_EMAIL`.
 
-For a separate initial admin bootstrap, set `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (at least 16 characters), and `SEED_ADMIN_NAME` in `backend/.env`, then run `npm run seed:admin` from `backend/`. Existing accounts require `npm run seed:admin -- --promote` before their admin roles are changed.
+For a separate initial admin bootstrap, set `MONGODB_URI`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (at least 16 characters), and `SEED_ADMIN_NAME` in `backend/.env`, then run `npm run seed:admin` from `backend/`. Existing accounts require `npm run seed:admin -- --promote` before their admin roles are changed.
 
 ## Discount visibility
 
@@ -94,4 +94,4 @@ npm test -- --runInBand
 npm run build
 ```
 
-The slot integration suite uses a MongoDB database configured through `MONGODB_URI`; without it, Jest skips that suite. Use a disposable test database, preferably a Mongo replica set, when running those tests.
+The integration suite uses `MONGODB_TEST_URI` only. Set it to a disposable MongoDB database whose name ends in `_test` (preferably a replica set) or the suite is skipped. A URI with any other database name is rejected before a connection is attempted. No integration test uses `MONGODB_URI`.

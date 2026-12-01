@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Category, CategorySchema } from '../database/schemas/marketplace.schemas';
-import { CategoriesController } from './categories.controller';
+import { AdminCategoriesController, CategoriesController } from './categories.controller';
 import { CategoriesService } from './categories.service';
 import { RolesGuard } from '../common/roles.guard';
-@Module({ imports: [MongooseModule.forFeature([{ name: Category.name, schema: CategorySchema }])], controllers: [CategoriesController], providers: [CategoriesService, RolesGuard] })
+import { AdminAuditModule } from '../admin/admin-audit.module';
+@Module({ imports: [MongooseModule.forFeature([{ name: Category.name, schema: CategorySchema }]), AdminAuditModule], controllers: [CategoriesController, AdminCategoriesController], providers: [CategoriesService, RolesGuard] })
 export class CategoriesModule {}

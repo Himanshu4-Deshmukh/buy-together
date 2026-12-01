@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../core/network/api_client.dart';
 import '../Services/Providers/auth.provider.dart';
 import '../ui/design_system.dart';
 
@@ -11,160 +11,129 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  Map<String, dynamic>? _user;
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
   Future<void> _load() async {
-    try {
-      final response =
-          await ApiClient.instance.get<Map<String, dynamic>>('/users/me');
-      if (mounted) setState(() => _user = response.data);
-    } catch (_) {
-      if (mounted) setState(() => _user = null);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+    await AuthProvider.of(context).refreshProfile();
   }
 
-  String get _initials {
-    final name = _user?['fullName']?.toString().trim() ?? '';
+  String _initials(Map<String, dynamic>? user) {
+    final name = user?['fullName']?.toString().trim() ?? '';
     if (name.isEmpty) return 'BT';
     final parts = name.split(RegExp(r'\s+'));
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
-  UserRole _roleFromData(Map<String, dynamic> data) {
-    final roles = data['roles'] as List<dynamic>?;
-    if (roles == null) return UserRole.customer;
-    if (roles.contains('SUPER_ADMIN')) return UserRole.superAdmin;
-    if (roles.contains('ADMIN')) return UserRole.admin;
-    if (roles.contains('SELLER')) return UserRole.seller;
-    return UserRole.customer;
-  }
-
-  String _roleLabel(UserRole role) => role.label;
-
   Color _roleColor(UserRole role) => switch (role) {
-        UserRole.superAdmin => Colors.purple,
-        UserRole.admin => Colors.red,
-        UserRole.seller => Colors.orange,
-        UserRole.customer => Colors.green,
-      };
+    UserRole.superAdmin => Colors.purple,
+    UserRole.admin => Colors.red,
+    UserRole.seller => Colors.orange,
+    UserRole.customer => Colors.green,
+  };
 
   Widget _tile({
     required IconData icon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
-  }) =>
-      InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+  }) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.goldSoft,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: Icon(icon, color: AppColors.emeraldLight, size: 18),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.goldSoft,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.headingColor,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                child: Icon(icon, color: AppColors.emeraldLight, size: 18),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: AppColors.headingColor,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(
-                AppIcons.chevronRight,
-                size: 17,
-                color: AppColors.bodyColor,
-              ),
-            ],
+                const SizedBox(height: AppSpacing.xs),
+                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
           ),
-        ),
-      );
+          const Icon(
+            AppIcons.chevronRight,
+            size: 17,
+            color: AppColors.bodyColor,
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _divider() => const Padding(
-        padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        child: Divider(height: 1),
-      );
+    padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+    child: Divider(height: 1),
+  );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.ivory,
-        appBar: AppBar(
-          title: const Text('My profile'),
-          actions: [
-            AppIconButton(
-              icon: AppIcons.refresh,
-              tooltip: 'Refresh profile',
-              onPressed: _load,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-        ),
-        bottomNavigationBar: AppBottomNavigationBar(
-          currentIndex: 4,
-          onTap: (index) => AppNavigation.go(context, index),
-        ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            100,
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    return Scaffold(
+      backgroundColor: AppColors.ivory,
+      appBar: AppBar(
+        title: const Text('My profile'),
+        actions: [
+          AppIconButton(
+            icon: AppIcons.refresh,
+            tooltip: 'Refresh profile',
+            onPressed: _load,
           ),
-          children: [
-            _profileHeader(),
-            const SizedBox(height: AppSpacing.xl),
-            _profileMenu(),
-            const SizedBox(height: AppSpacing.xl),
-            const Center(
-              child: Text(
-                'BuyTogether · Buy together, save together',
-                style: TextStyle(
-                  color: AppColors.bodyColor,
-                  fontSize: 11,
-                ),
-              ),
-            ),
-          ],
+          const SizedBox(width: AppSpacing.sm),
+        ],
+      ),
+      bottomNavigationBar: AppBottomNavigationBar(
+        currentIndex: 4,
+        onTap: (index) => AppNavigation.go(context, index),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          100,
         ),
-      );
+        children: [
+          _profileHeader(auth),
+          const SizedBox(height: AppSpacing.xl),
+          _profileMenu(auth),
+          const SizedBox(height: AppSpacing.xl),
+          const Center(
+            child: Text(
+              'BuyTogether · Buy together, save together',
+              style: TextStyle(color: AppColors.bodyColor, fontSize: 11),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-  Widget _profileHeader() {
-    final authenticated = _user != null;
-    final role = _user != null ? _roleFromData(_user!) : UserRole.customer;
-    final isAuth = _user != null;
+  Widget _profileHeader(AuthProvider auth) {
+    final user = auth.userProfile;
+    final authenticated = user != null;
+    final role = auth.role ?? UserRole.customer;
+    final isAuth = auth.authToken != null && user != null;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -175,8 +144,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border:
-            Border.all(color: AppColors.goldHairline.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: AppColors.goldHairline.withValues(alpha: 0.5),
+        ),
       ),
       child: Row(
         children: [
@@ -189,7 +159,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               border: Border.all(color: Colors.white.withValues(alpha: 0.38)),
             ),
             child: Center(
-              child: _loading
+              child: auth.isLoading
                   ? const SizedBox.square(
                       dimension: 22,
                       child: CircularProgressIndicator(
@@ -198,7 +168,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     )
                   : Text(
-                      _initials,
+                      _initials(user),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 22,
@@ -214,21 +184,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Text(
                   isAuth
-                      ? (_user?['fullName']?.toString() ?? 'BuyTogether member')
+                      ? (user['fullName']?.toString() ?? 'BuyTogether member')
                       : 'BuyTogether member',
                   style: const TextStyle(
                     color: AppColors.ivory,
                     fontFamily: AppFonts.display,
-                    fontVariations: <FontVariation>[
-                      FontVariation('wght', 600),
-                    ],
+                    fontVariations: <FontVariation>[FontVariation('wght', 600)],
                     fontSize: 18,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   isAuth
-                      ? (_user?['email']?.toString() ?? '')
+                      ? (user['email']?.toString() ?? '')
                       : 'Sign in to sync your groups and orders',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -237,7 +205,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     fontSize: 12,
                   ),
                 ),
-                if (!authenticated && !_loading) ...[
+                if (!authenticated && !auth.isLoading) ...[
                   const SizedBox(height: AppSpacing.sm),
                   FilledButton(
                     onPressed: () => Navigator.pushNamed(context, '/'),
@@ -264,116 +232,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           if (isAuth)
             StatusPill(
-              label: _roleLabel(role),
+              label: auth.roleLabel,
               icon: AppIcons.badgeCheck,
               color: Colors.white,
               backgroundColor: _roleColor(role).withValues(alpha: 0.2),
               compact: true,
-            ),
-          // Admin console row for admins
-          if (isAuth && role.isAdmin)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: AppCard(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: AppColors.goldSoft,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                      child: const Icon(AppIcons.admin, color: AppColors.emerald, size: 18),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Admin console',
-                            style: TextStyle(
-                              color: AppColors.headingColor,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            'Approvals, categories and users',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      AppIcons.chevronRight,
-                      size: 17,
-                      color: AppColors.bodyColor,
-                    ),
-                  ],
-                ),
-              ),
             ),
         ],
       ),
     );
   }
 
-  Widget _profileMenu() {
-    final role = _user != null ? _roleFromData(_user!) : UserRole.customer;
-    final isAdmin = role.isAdmin;
+  Widget _profileMenu(AuthProvider auth) {
+    final isAdmin = auth.isAdmin;
 
     // Renamed items based on requirements
     final List<Widget> menuItems = isAdmin
         ? [
-            // Admin section above YOUR ACTIVITY
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: AppCard(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: AppColors.goldSoft,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                      child: const Icon(AppIcons.admin, color: AppColors.emerald, size: 18),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Admin console',
-                            style: TextStyle(
-                              color: AppColors.headingColor,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            'Approvals, categories and users',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      AppIcons.chevronRight,
-                      size: 17,
-                      color: AppColors.bodyColor,
-                    ),
-                  ],
-                ),
-              ),
+            _buildNavTile(
+              icon: AppIcons.admin,
+              title: 'Admin console',
+              subtitle: 'Approvals, categories and users',
+              onTap: () => Navigator.pushNamed(context, '/admin'),
             ),
             _buildNavTile(
               icon: AppIcons.slots,
@@ -394,7 +274,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: () => Navigator.pushNamed(context, '/user/address'),
             ),
           ]
-          : [
+        : [
             _buildNavTile(
               icon: AppIcons.slots,
               title: 'My slots',
@@ -484,11 +364,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
-              Icon(
-                AppIcons.chevronRight,
-                size: 17,
-                color: AppColors.error,
-              ),
+              Icon(AppIcons.chevronRight, size: 17, color: AppColors.error),
             ],
           ),
         ),
@@ -502,37 +378,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String title,
     required String subtitle,
     required VoidCallback onTap,
-  }) =>
-      _tile(
-        icon: icon,
-        title: title,
-        subtitle: subtitle,
-        onTap: onTap,
-      );
+  }) => _tile(icon: icon, title: title, subtitle: subtitle, onTap: onTap);
 }
 
 class _LogoutDialog extends StatelessWidget {
   const _LogoutDialog();
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text('You can sign in again any time.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
-          AppButton(
-            label: 'Log out',
-            compact: true,
-            variant: AppButtonVariant.danger,
-            onPressed: () async {
-              await AuthProvider.of(context).logout();
-              if (context.mounted) {
-                Navigator.of(context)
-                    .pushNamedAndRemoveUntil('/', (_) => false);
-              }
-            },
-          ),
-        ],
-      );
+    title: const Text('Log out?'),
+    content: const Text('You can sign in again any time.'),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      AppButton(
+        label: 'Log out',
+        compact: true,
+        variant: AppButtonVariant.danger,
+        onPressed: () async {
+          await AuthProvider.of(context).logout();
+          if (context.mounted) {
+            Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+          }
+        },
+      ),
+    ],
+  );
 }

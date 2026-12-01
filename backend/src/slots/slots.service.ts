@@ -30,10 +30,12 @@ export class SlotsService {
 
   async list(categoryId?: string, city?: string, userId?: string) {
     const now = new Date();
-    const filter: any = { status: SlotStatus.OPEN, deadline: { $gt: now } };
-    if (categoryId) filter.categoryId = categoryId;
+    const listingCategoryIds = await this.categories.find({ kind: 'LISTING' }).distinct('_id');
+    const categoryFilter: any = { $nin: listingCategoryIds };
+    if (categoryId) categoryFilter.$eq = categoryId;
+    const filter: any = { status: SlotStatus.OPEN, deadline: { $gt: now }, categoryId: categoryFilter };
     if (city?.trim()) filter.city = new RegExp(`^${this.escape(city.trim())}$`, 'i');
-    const rows = await this.slots.find(filter).sort({ deadline: 1 }).populate('categoryId', 'name slug').populate('creatorId', 'fullName').populate('productId', 'name description regularPrice maxDiscountPercent stockQuantity').lean();
+    const rows = await this.slots.find(filter).sort({ deadline: 1 }).populate('categoryId', 'name slug kind').populate('creatorId', 'fullName').populate('productId', 'name description regularPrice maxDiscountPercent stockQuantity').lean();
     const memberIds = userId
       ? new Set((await this.members.find({ userId, slotId: { $in: rows.map((slot: any) => slot._id) } }).select('slotId').lean()).map((row: any) => String(row.slotId)))
       : new Set<string>();
@@ -49,9 +51,11 @@ export class SlotsService {
     const now = new Date();
     const memberships = await this.members.find({ userId })
       .sort({ joinedAt: -1 })
-      .populate({ path: 'slotId', populate: [{ path: 'categoryId', select: 'name' }] })
+      .populate({ path: 'slotId', populate: [{ path: 'categoryId', select: 'name kind' }] })
       .lean();
-    const liveMemberships = memberships.filter((membership: any) => membership.slotId && typeof membership.slotId === 'object');
+    const liveMemberships = memberships.filter((membership: any) =>
+      membership.slotId && typeof membership.slotId === 'object' &&
+      membership.slotId.categoryId?.kind !== 'LISTING');
     const slotIds = liveMemberships.map((membership: any) => membership.slotId._id);
     const bookings = await this.bookings.find({ userId, slotId: { $in: slotIds } })
       .select('_id slotId discountVisible discountRevealAt')
@@ -132,8 +136,9 @@ export class SlotsService {
   }
 
   async get(id: string, userId?: string) {
-    const slot: any = await this.slots.findById(id).populate('categoryId', 'name slug').populate('creatorId', 'fullName').populate('productId', 'name description regularPrice maxDiscountPercent stockQuantity').lean();
+    const slot: any = await this.slots.findById(id).populate('categoryId', 'name slug kind').populate('creatorId', 'fullName').populate('productId', 'name description regularPrice maxDiscountPercent stockQuantity').lean();
     if (!slot) throw new NotFoundException('Slot not found');
+    if (slot.categoryId?.kind === 'LISTING') throw new NotFoundException('Slot not found');
     const detail = await this.enrich(slot, new Date());
     if (userId) {
       const [member, booking] = await Promise.all([
@@ -158,7 +163,11 @@ export class SlotsService {
     try { normalizedDeadline = normalizeSlotDeadline(dto, new Date()); }
     catch (error: any) { throw new ConflictException(error?.message ?? 'Invalid buying period end date'); }
     const { deadline } = normalizedDeadline;
-    if (!(await this.categories.exists({ _id: dto.categoryId, isActive: true }))) throw new NotFoundException('Active category not found');
+    const category = await this.categories.findOne({ _id: dto.categoryId, isActive: true }).select('kind').lean();
+    if (!category) throw new NotFoundException('Active category not found');
+    if (category.kind === 'LISTING') {
+      throw new BadRequestException('This category is for property listings and does not accept group slots');
+    }
     const product = dto.productId ? await this.products.findOne({ _id: dto.productId, categoryId: dto.categoryId, status: 'ACTIVE' }).lean() : null;
     if (dto.productId && !product) throw new NotFoundException('Active product not found in this category');
 
@@ -191,6 +200,7 @@ export class SlotsService {
           if (!(await this.slots.exists({ _id: slotId }))) throw new NotFoundException('Slot not found');
           throw new ConflictException('This buying period has ended');
         }
+        if (await this.isListingCategory(slot.categoryId)) throw new NotFoundException('Slot not found');
         const quantity = requestedQuantity ?? slot.quantityPerUser;
         if (quantity !== slot.quantityPerUser) throw new ConflictException('This slot has a fixed quantity per user');
         try {
@@ -221,6 +231,7 @@ export class SlotsService {
           if (!(await this.slots.exists({ _id: slotId }))) throw new NotFoundException('Slot not found');
           throw new ConflictException('You can leave only while the buying period is open');
         }
+        if (await this.isListingCategory(slot.categoryId)) throw new NotFoundException('Slot not found');
         const removed = await this.members.findOneAndDelete({ slotId, userId }, activeSession ? { session: activeSession } : {});
         if (!removed) throw new ConflictException('You have not joined this slot');
         const updated = await this.slots.updateOne({ _id: slotId, status: SlotStatus.OPEN, deadline: { $gt: new Date() }, participantCount: { $gt: 0 } }, { $inc: { participantCount: -1 } }, activeSession ? { session: activeSession } : {});
@@ -373,6 +384,10 @@ export class SlotsService {
     let query: any = this.products.findById(slot.productId).select('name description regularPrice maxDiscountPercent stockQuantity');
     if (session) query = query.session(session);
     return query.lean();
+  }
+
+  private isListingCategory(categoryId: any) {
+    return this.categories.exists({ _id: categoryId, kind: 'LISTING' });
   }
 
   private effectiveFinal(productCap?: number | null) {

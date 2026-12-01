@@ -50,4 +50,4 @@ async function run() {
   console.log(`Created the initial super admin account: ${email}`);
 }
 
-run().catch((error) => { console.error(error.message); process.exitCode = 1; }).finally(() => mongoose.disconnect());
+run().catch(() => { console.error('Admin seeding failed. Check the seed configuration.'); process.exitCode = 1; }).finally(() => mongoose.disconnect());

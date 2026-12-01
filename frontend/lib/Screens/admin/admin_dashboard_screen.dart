@@ -1,50 +1,59 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
-import '../../Services/Providers/auth.provider.dart';
-import '../../Screens/admin/access_screen.dart';
+import 'admin_error.dart';
+import 'admin_navigation.dart';
+import 'admin_guard.dart';
 
-class AdminDashboardScreen extends StatefulWidget {
-  const AdminDashboardScreen({super.key});
+class AdminDashboardScreen extends StatelessWidget {
+  const AdminDashboardScreen({super.key, this.fetchDashboard});
+
+  final Future<Map<String, dynamic>> Function()? fetchDashboard;
 
   @override
-  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+  Widget build(BuildContext context) =>
+      AdminGuard(child: _AdminDashboardContent(fetchDashboard: fetchDashboard));
 }
 
-class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  bool _started = false;
-  bool _isAdmin = false;
+class _AdminDashboardContent extends StatefulWidget {
+  const _AdminDashboardContent({this.fetchDashboard});
+  final Future<Map<String, dynamic>> Function()? fetchDashboard;
+
+  @override
+  State<_AdminDashboardContent> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
   bool _loading = true;
   bool _failed = false;
+  String _error = 'Could not load the dashboard.';
   Map<String, dynamic>? _stats;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    _isAdmin = AuthProvider.of(context).isAdmin;
-    if (_isAdmin) {
-      _loadStats();
-    } else {
-      _loading = false;
-    }
+  void initState() {
+    super.initState();
+    _loadStats();
   }
 
   Future<void> _loadStats() async {
     try {
-      final response = await ApiClient.instance
-          .get<Map<String, dynamic>>('/admin/dashboard');
+      final stats = widget.fetchDashboard != null
+          ? await widget.fetchDashboard!()
+          : (await ApiClient.instance.get<Map<String, dynamic>>(
+              '/admin/dashboard',
+            ))
+              .data;
       if (!mounted) return;
       setState(() {
-        _stats = response.data;
-        _failed = response.data == null;
+        _stats = stats;
+        _failed = stats == null;
         _loading = false;
       });
-    } catch (_) {   
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _failed = true;
+        _error = adminErrorMessage(error);
         _loading = false;
       });
     }
@@ -69,24 +78,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_isAdmin) {
-      return AccessDeniedScreen();
-    }
-
     final cards = <_StatCard>[];
-    void add(String label, String key, IconData icon) {
+    void add(String label, String key, IconData icon, String route) {
       final count = _count(key);
       if (count != null) {
-        cards.add(_StatCard(label: label, value: count.toString(), icon: icon));
+        cards.add(
+          _StatCard(
+            label: label,
+            value: count.toString(),
+            icon: icon,
+            route: route,
+          ),
+        );
       }
     }
 
-    add('Users', 'users', Icons.people_outline);
-    add('Slots', 'slots', Icons.groups_outlined);
-    add('Bookings', 'bookings', Icons.receipt_long_outlined);
+    add('Users', 'users', Icons.people_outline, '/admin/users');
+    add('Slots', 'slots', Icons.groups_outlined, '/admin/slots');
+    add(
+      'Bookings',
+      'bookings',
+      Icons.receipt_long_outlined,
+      '/admin/bookings',
+    );
+    add('Properties', 'properties', Icons.apartment_outlined,
+        '/admin/properties');
+    add('Open slots', 'openSlots', Icons.groups_outlined, '/admin/slots');
+    add(
+      'Awaiting reveal',
+      'closedSlotsAwaitingReveal',
+      Icons.lock_clock_outlined,
+      '/admin/slots',
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Dashboard')),
+      bottomNavigationBar: const AdminNavigation(currentIndex: 0),
       body: _buildBody(cards),
     );
   }
@@ -100,7 +127,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Could not load the dashboard.'),
+            Text(_error),
             const SizedBox(height: 12),
             FilledButton(onPressed: _retry, child: const Text('Retry')),
           ],
@@ -125,6 +152,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 child: Column(
                   children: [
                     ListTile(
+                      leading: const Icon(Icons.groups_outlined),
+                      title: const Text('Manage slots'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.pushNamed(context, '/admin/slots'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.receipt_long_outlined),
+                      title: const Text('Manage bookings'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.pushNamed(context, '/admin/bookings'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.category_outlined),
                       title: const Text('Manage categories'),
                       trailing: const Icon(Icons.chevron_right),
@@ -137,6 +179,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       title: const Text('Manage users'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.pushNamed(context, '/admin/users'),
+                    ),
+                    if (_count('properties') != null) ...[
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.apartment_outlined),
+                        title: const Text('Manage properties'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () =>
+                            Navigator.pushNamed(context, '/admin/properties'),
+                      ),
+                    ],
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.history),
+                      title: const Text('Activity'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.pushNamed(context, '/admin/activity'),
                     ),
                   ],
                 ),
@@ -154,11 +214,13 @@ class _StatCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.icon,
+    required this.route,
   });
 
   final String label;
   final String value;
   final IconData icon;
+  final String route;
 
   @override
   Widget build(BuildContext context) {
@@ -168,27 +230,35 @@ class _StatCard extends StatelessWidget {
       child: Card(
         elevation: 0,
         color: scheme.surface,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: scheme.outlineVariant),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: scheme.primary),
-              const SizedBox(height: 12),
-              Text(
-                value,
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineMedium
-                    ?.copyWith(fontWeight: FontWeight.w500),
+        child: Semantics(
+          button: true,
+          label: '$label: $value',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => Navigator.pushNamed(context, route),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(icon, color: scheme.primary),
+                  const SizedBox(height: 12),
+                  Text(
+                    value,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(label, style: Theme.of(context).textTheme.bodyMedium),
+                ],
               ),
-              const SizedBox(height: 4),
-              Text(label, style: Theme.of(context).textTheme.bodyMedium),
-            ],
+            ),
           ),
         ),
       ),

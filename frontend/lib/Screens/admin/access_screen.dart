@@ -33,7 +33,7 @@ class AccessDeniedScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           const Text(
-            'You do not have administrator privileges to access this page.',
+            'You do not have access to this section.',
             style: TextStyle(color: AppColors.bodyColor, fontSize: 16),
             textAlign: TextAlign.center,
           ),

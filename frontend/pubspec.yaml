@@ -48,6 +48,7 @@ flutter:
     - Assets/SubCategories/
     - Assets/Products/
     - Assets/Images/
+    - assets/images/properties/
 
 
   fonts:
