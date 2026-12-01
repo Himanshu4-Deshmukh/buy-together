@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'bookings_screen.dart';
+import '../core/construction_materials.dart';
 import '../core/network/api_client.dart';
 import '../core/utils/deadline_format.dart';
 import '../Widgets/my_slot_card.dart';
@@ -14,12 +16,14 @@ class SlotsScreen extends StatefulWidget {
     super.key,
     required this.categoryId,
     required this.categoryName,
+    this.materialKey,
     this.searchQuery = '',
     this.fetchSlots,
   });
 
   final String categoryId;
   final String categoryName;
+  final String? materialKey;
   final String searchQuery;
   final OpenSlotsFetcher? fetchSlots;
 
@@ -66,15 +70,24 @@ class _SlotsScreenState extends State<SlotsScreen> {
             });
       if (!mounted) return;
       final query = widget.searchQuery.trim().toLowerCase();
+      final material = ConstructionMaterial.byKey(widget.materialKey);
       final items = rows
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
-          .where((slot) =>
-              query.isEmpty ||
-              '${slot['productName'] ?? ''} ${slot['brandModel'] ?? ''} ${slot['description'] ?? ''}'
-                  .toLowerCase()
-                  .contains(query))
-          .toList();
+          .where((slot) {
+        final slotText =
+            '${slot['productName'] ?? ''} ${slot['brandModel'] ?? ''}'
+                .toLowerCase();
+        final matchesMaterial = widget.materialKey == null ||
+            slot['materialKey']?.toString() == widget.materialKey ||
+            (material != null &&
+                slotText.contains(material.name.toLowerCase()));
+        final matchesSearch = query.isEmpty ||
+            '$slotText ${slot['description'] ?? ''}'
+                .toLowerCase()
+                .contains(query);
+        return matchesMaterial && matchesSearch;
+      }).toList();
       _sortItems(items);
       setState(() {
         _slots = items;
@@ -149,8 +162,15 @@ class _SlotsScreenState extends State<SlotsScreen> {
           actions: [
             AppIconButton(
               icon: AppIcons.orders,
-              tooltip: 'My bookings',
-              onPressed: () => Navigator.pushNamed(context, '/bookings'),
+              tooltip: widget.materialKey == null ? 'My bookings' : 'My orders',
+              onPressed: () => Navigator.pushNamed(
+                context,
+                widget.materialKey == null
+                    ? BookingsScreen.routeForCategoryName(
+                            widget.categoryName) ??
+                        '/bookings'
+                    : '/construction/orders',
+              ),
             ),
             const SizedBox(width: AppSpacing.sm),
           ],
@@ -164,6 +184,7 @@ class _SlotsScreenState extends State<SlotsScreen> {
                   arguments: {
                     'categoryId': widget.categoryId,
                     'categoryName': widget.categoryName,
+                    'materialKey': widget.materialKey,
                   },
                 ),
                 icon: const Icon(AppIcons.plus),
@@ -290,6 +311,11 @@ class _SlotsScreenState extends State<SlotsScreen> {
         brand.isNotEmpty && !product.toLowerCase().contains(brand.toLowerCase())
             ? '$product $brand'
             : product;
+    final material = ConstructionMaterial.fromSlot(slot);
+    final unitPrice = (slot['unitPrice'] as num?)?.toDouble();
+    final unitPriceLabel = material == null || unitPrice == null
+        ? null
+        : '₹${unitPrice.toStringAsFixed(2)} / ${material.unit}';
     final joinDate = formatBuyingPeriodEndDate(
       lastJoinDate: slot['lastJoinDate']?.toString(),
       endTimestamp: slot['deadline']?.toString(),
@@ -315,16 +341,34 @@ class _SlotsScreenState extends State<SlotsScreen> {
           padding: const EdgeInsets.only(top: AppSpacing.sm),
           child: Text(
             '${slot['brandModel'] ?? 'Any brand'} · ${slot['city'] ?? ''}\n'
-            '$participants participants · $remaining',
+            '$participants participants · $remaining'
+            '${material == null ? '' : '\nQuantity ${slot['quantityPerUser'] ?? material.minimumQuantity} ${material.unit}'}',
           ),
         ),
-        trailing: Text(
-          '${discount.toStringAsFixed(2)}%\ntoday',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AppColors.primaryGreenColor,
-            fontWeight: FontWeight.w800,
-          ),
+        trailing: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              '${discount.toStringAsFixed(2)}%\ntoday',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.primaryGreenColor,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            if (unitPriceLabel != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                unitPriceLabel,
+                style: const TextStyle(
+                  color: AppColors.emerald,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ],
         ),
         onTap: () => Navigator.pushNamed(
           context,

@@ -175,12 +175,59 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
                 Wrap(spacing: 12, runSpacing: 12, children: cards),
               const SizedBox(height: 20),
               Card(
-                child: ListTile(
-                  leading: const Icon(Icons.history),
-                  title: const Text('Activity'),
-                  subtitle: const Text('Review recent admin changes'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.pushNamed(context, '/admin/activity'),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.groups_outlined),
+                      title: const Text('Manage slots'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.pushNamed(context, '/admin/slots'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.receipt_long_outlined),
+                      title: const Text('Manage bookings'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.pushNamed(context, '/admin/bookings'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.people_outline),
+                      title: const Text('Manage users'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.pushNamed(context, '/admin/users'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.local_shipping_outlined),
+                      title: const Text('Construction orders'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        '/admin/construction-orders',
+                      ),
+                    ),
+                    if (_count('properties') != null) ...[
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.apartment_outlined),
+                        title: const Text('Manage properties'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () =>
+                            Navigator.pushNamed(context, '/admin/properties'),
+                      ),
+                    ],
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.history),
+                      subtitle: const Text('Review recent admin changes'),
+                      title: const Text('Activity'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.pushNamed(context, '/admin/activity'),
+                    ),
+                  ],
                 ),
               ),
             ],

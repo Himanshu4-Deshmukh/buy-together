@@ -11,6 +11,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { AddressesModule } from './addresses/addresses.module';
 import { SlotsModule } from './slots/slots.module';
 import { BookingsModule } from './bookings/bookings.module';
+import { ConstructionOrdersModule } from './construction-orders/construction-orders.module';
 import { PropertiesModule } from './properties/properties.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { APP_GUARD } from '@nestjs/core';
@@ -34,6 +35,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
     AddressesModule,
     SlotsModule,
     BookingsModule,
+    ConstructionOrdersModule,
     PropertiesModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
