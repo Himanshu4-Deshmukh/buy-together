@@ -41,7 +41,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _failed = response.data == null;
         _loading = false;
       });
-    } catch (_) {   
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _failed = true;
@@ -137,6 +137,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       title: const Text('Manage users'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.pushNamed(context, '/admin/users'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.local_shipping_outlined),
+                      title: const Text('Construction orders'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.pushNamed(
+                          context, '/admin/construction-orders'),
                     ),
                   ],
                 ),

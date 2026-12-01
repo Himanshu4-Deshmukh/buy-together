@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../Screens/bookings_screen.dart';
 import '../app_colors.dart';
 
 class JoinedBadge extends StatelessWidget {
@@ -36,7 +37,11 @@ void openMySlot(BuildContext context, Map<String, dynamic> slot) {
   final status = slot['status']?.toString();
   final id = slot['id']?.toString() ?? slot['_id']?.toString() ?? '';
   if (status == 'CLOSED' && slot['myBookingId'] != null) {
-    Navigator.pushNamed(context, '/bookings',
+    final route = BookingsScreen.routeForCategoryName(
+          slot['categoryName']?.toString(),
+        ) ??
+        '/bookings';
+    Navigator.pushNamed(context, route,
         arguments: slot['myBookingId'].toString());
     return;
   }

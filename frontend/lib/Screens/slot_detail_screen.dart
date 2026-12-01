@@ -4,7 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'bookings_screen.dart';
 import '../core/network/api_client.dart';
+import '../core/construction_materials.dart';
 import '../core/my_slots_refresh.dart';
 import '../core/utils/deadline_format.dart';
 import '../ui/design_system.dart';
@@ -114,6 +116,12 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
         setState(() => _slot = Map<String, dynamic>.from(updated));
       }
       if (join && mounted) {
+        final updatedCategory = updated is Map ? updated['categoryId'] : null;
+        final updatedCategoryName =
+            updatedCategory is Map ? updatedCategory['name']?.toString() : null;
+        final ordersRoute =
+            BookingsScreen.routeForCategoryName(updatedCategoryName);
+        final isConstructionOrder = ordersRoute == '/bookings/construction';
         final congratulation = result['congratulation'];
         await showModalBottomSheet<void>(
           context: context,
@@ -125,10 +133,14 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                 ? congratulation['message']?.toString() ??
                     'You joined this slot.'
                 : 'You joined this slot.',
-            actionLabel: 'View my groups',
+            actionLabel:
+                isConstructionOrder ? 'View my orders' : 'View my groups',
             onAction: () {
               Navigator.pop(context);
-              Navigator.pushNamed(context, '/groups');
+              Navigator.pushNamed(
+                context,
+                isConstructionOrder ? ordersRoute! : '/groups',
+              );
             },
           ),
         );
@@ -304,7 +316,46 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
   }
 
   Future<void> _openBooking() async {
-    await Navigator.pushNamed(context, '/bookings');
+    final category = _slot?['categoryId'];
+    final categoryName = category is Map ? category['name']?.toString() : null;
+    final route =
+        BookingsScreen.routeForCategoryName(categoryName) ?? '/bookings';
+    await Navigator.pushNamed(context, route,
+        arguments: _slot?['myBookingId']?.toString());
+  }
+
+  Future<void> _joinOrConfirm(Map<String, dynamic> slot) async {
+    final category = slot['categoryId'];
+    final categoryName = category is Map ? category['name']?.toString() : '';
+    final material = ConstructionMaterial.fromSlot(slot);
+    if (categoryName?.toLowerCase().contains('construction material') != true ||
+        material == null) {
+      await _performAction(join: true);
+      return;
+    }
+    final quantity =
+        (slot['quantityPerUser'] as num?)?.toInt() ?? material.minimumQuantity;
+    final unitPrice = (slot['unitPrice'] as num?)?.toDouble();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm order'),
+        content: Text(
+          'Join this ${material.name.toLowerCase()} slot for $quantity ${material.unit}${unitPrice == null ? '' : ' at ₹${unitPrice.toStringAsFixed(2)} per ${material.unit}'}? Delivery is 7 days after the slot closes.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Confirm order'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await _performAction(join: true);
   }
 
   Widget _buildHeroCard(Map<String, dynamic> slot) {
@@ -624,7 +675,7 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
     return AppButton(
       label: 'Join slot',
       icon: AppIcons.groups,
-      onPressed: _busy ? null : () => _performAction(join: true),
+      onPressed: _busy ? null : () => _joinOrConfirm(slot),
       loading: _busy,
       expanded: true,
       variant: AppButtonVariant.premium,

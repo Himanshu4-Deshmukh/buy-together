@@ -5,8 +5,14 @@ import 'Screens/Auth/onboarding_screen.dart';
 import 'Screens/admin/admin_dashboard_screen.dart';
 import 'Screens/admin/admin_categories_screen.dart';
 import 'Screens/admin/admin_users_screen.dart';
+import 'Screens/admin/admin_construction_orders_screen.dart';
 import 'Screens/admin/access_screen.dart';
 import 'Screens/bookings_screen.dart';
+import 'Screens/construction_materials_screen.dart';
+import 'Screens/construction_order_book_screen.dart';
+import 'Screens/construction_order_status_screen.dart';
+import 'Screens/construction_delivery_details_screen.dart';
+import 'Screens/construction_orders_screen.dart';
 import 'Screens/error_screen.dart';
 import 'Screens/groups_screen.dart';
 import 'Screens/help_support_screen.dart';
@@ -45,8 +51,43 @@ class AppRouter {
                 category['name']?.toString() ??
                 'Slots',
             searchQuery: category['search']?.toString() ?? '',
+            materialKey: category['materialKey']?.toString(),
           ),
         );
+      case '/construction/materials':
+        final category =
+            args is Map ? Map<String, dynamic>.from(args) : <String, dynamic>{};
+        return _page(
+          settings,
+          ConstructionMaterialsScreen(
+            categoryId: category['categoryId']?.toString() ??
+                category['_id']?.toString() ??
+                '',
+          ),
+        );
+      case '/construction/book':
+        final order =
+            args is Map ? Map<String, dynamic>.from(args) : <String, dynamic>{};
+        return _page(
+          settings,
+          ConstructionOrderBookScreen(
+            materialKey: order['materialKey']?.toString() ?? '',
+            brand: order['brand']?.toString() ?? '',
+            unitPrice: (order['unitPrice'] as num?)?.toDouble(),
+          ),
+        );
+      case '/construction/order-status':
+        return _page(
+          settings,
+          ConstructionOrderStatusScreen(orderId: args?.toString() ?? ''),
+        );
+      case '/construction/delivery-details':
+        return _page(
+          settings,
+          ConstructionDeliveryDetailsScreen(orderId: args?.toString() ?? ''),
+        );
+      case '/construction/orders':
+        return _page(settings, const ConstructionOrdersScreen());
       case '/slots/detail':
         return _page(
           settings,
@@ -62,12 +103,48 @@ class AppRouter {
           SlotCreateScreen(
             categoryId: values['categoryId']?.toString(),
             categoryName: values['categoryName']?.toString(),
+            materialKey: values['materialKey']?.toString(),
           ),
         );
       case '/groups':
         return _page(settings, const GroupsScreen());
       case '/bookings':
-        return _page(settings, const BookingsScreen());
+        return _page(
+          settings,
+          BookingsScreen(initialBookingId: args?.toString()),
+        );
+      case '/bookings/automobile':
+        return _page(
+          settings,
+          BookingsScreen(
+            categoryKey: 'automobile',
+            initialBookingId: args?.toString(),
+          ),
+        );
+      case '/bookings/flat_plot':
+        return _page(
+          settings,
+          BookingsScreen(
+            categoryKey: 'flat_plot',
+            initialBookingId: args?.toString(),
+          ),
+        );
+      case '/bookings/electronics':
+        return _page(
+          settings,
+          BookingsScreen(
+            categoryKey: 'electronics',
+            initialBookingId: args?.toString(),
+          ),
+        );
+      case '/bookings/construction':
+        return _page(
+          settings,
+          BookingsScreen(
+            categoryKey: 'construction',
+            initialBookingId: args?.toString(),
+          ),
+        );
       case '/notifications':
         return _page(settings, const NotificationsScreen());
       case '/profile':
@@ -80,6 +157,8 @@ class AppRouter {
         return _page(settings, const AdminCategoriesScreen());
       case '/admin/users':
         return _page(settings, const AdminUsersScreen());
+      case '/admin/construction-orders':
+        return _page(settings, const AdminConstructionOrdersScreen());
       case '/access-denied':
         return _page(settings, const AccessDeniedScreen());
       case '/help':

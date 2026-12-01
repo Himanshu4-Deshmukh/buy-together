@@ -76,7 +76,10 @@ export class Slot {
   @Prop({ required: true, trim: true, maxlength: 150 }) productName: string;
   @Prop({ required: true, trim: true, maxlength: 2000 }) description: string;
   @Prop({ trim: true, maxlength: 150 }) brandModel?: string;
+  @Prop({ trim: true, lowercase: true }) materialKey?: string;
   @Prop({ required: true, min: 1 }) quantityPerUser: number;
+  @Prop({ min: 0 }) unitPrice?: number;
+  @Prop({ min: 0.01, max: 100 }) discountTargetPercent?: number;
   @Prop({ default: 1, min: 1 }) minParticipants: number;
   @Prop({ required: true, trim: true, index: true }) city: string;
   @Prop({ required: true, index: true }) deadline: Date;
@@ -123,6 +126,42 @@ export const BookingSchema = SchemaFactory.createForClass(Booking);
 BookingSchema.index({ slotId: 1, userId: 1 }, { unique: true });
 BookingSchema.index({ discountVisible: 1, discountRevealAt: 1 });
 
+export enum ConstructionOrderStatus {
+  GROUP_BUILDING = 'GROUP_BUILDING',
+  FINAL_PRICE_READY = 'FINAL_PRICE_READY',
+  PRICE_ACCEPTED = 'PRICE_ACCEPTED',
+  DELIVERY_DETAILS_GIVEN = 'DELIVERY_DETAILS_GIVEN',
+  OUT_FOR_DELIVERY = 'OUT_FOR_DELIVERY',
+  DELIVERED = 'DELIVERED',
+}
+
+@Schema({ timestamps: true, collection: 'construction_orders' })
+export class ConstructionOrder {
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true, index: true }) userId: Types.ObjectId;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Category.name, required: true, index: true }) categoryId: Types.ObjectId;
+  @Prop({ required: true, enum: ['cement', 'steel', 'sand', 'aggregate', 'bricks'], index: true }) materialKey: string;
+  @Prop({ required: true, trim: true }) brand: string;
+  @Prop({ required: true, trim: true, maxlength: 100 }) fullName: string;
+  @Prop({ required: true, match: /^\d{10}$/ }) mobile: string;
+  @Prop({ required: true, min: 1 }) quantity: number;
+  @Prop({ required: true, trim: true }) unit: string;
+  @Prop({ required: true, trim: true }) priceUnit: string;
+  @Prop({ required: true, min: 1, default: 1 }) unitsPerOrder: number;
+  @Prop({ trim: true, lowercase: true, required: true, index: true }) groupKey: string;
+  @Prop({ min: 0.01 }) unitPrice?: number;
+  @Prop({ min: 0.01, max: 100 }) finalDiscountPercent?: number;
+  @Prop({ min: 0 }) finalUnitPrice?: number;
+  @Prop({ min: 0 }) finalPrice?: number;
+  @Prop({ enum: ConstructionOrderStatus, default: ConstructionOrderStatus.GROUP_BUILDING, index: true }) status: ConstructionOrderStatus;
+  @Prop() priceAcceptedAt?: Date;
+  @Prop({ type: MongooseSchema.Types.Mixed }) deliveryDetails?: Record<string, unknown>;
+  @Prop() outForDeliveryAt?: Date;
+  @Prop() deliveredAt?: Date;
+}
+export const ConstructionOrderSchema = SchemaFactory.createForClass(ConstructionOrder);
+ConstructionOrderSchema.index({ userId: 1, createdAt: -1 });
+ConstructionOrderSchema.index({ groupKey: 1, status: 1 });
+
 @Schema({ timestamps: true, collection: 'notifications' })
 export class Notification {
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true, index: true }) userId: Types.ObjectId;
@@ -156,5 +195,6 @@ export const MARKETPLACE_SCHEMAS = [
   { name: Category.name, schema: CategorySchema }, { name: Product.name, schema: ProductSchema },
   { name: Slot.name, schema: SlotSchema }, { name: SlotMember.name, schema: SlotMemberSchema },
   { name: Booking.name, schema: BookingSchema },
+  { name: ConstructionOrder.name, schema: ConstructionOrderSchema },
   { name: Notification.name, schema: NotificationSchema }, { name: Address.name, schema: AddressSchema },
 ];

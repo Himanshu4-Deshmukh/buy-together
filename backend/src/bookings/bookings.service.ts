@@ -8,7 +8,7 @@ import { presentBooking } from './booking-public.util';
 export class BookingsService {
   constructor(@InjectModel(Booking.name) private readonly bookings: Model<Booking>) {}
   async mine(userId: string) {
-    const rows = await this.bookings.find({ userId }).sort({ createdAt: -1 }).populate('categoryId', 'name slug').populate('slotId', 'city deadline status productName brandModel').lean();
+    const rows = await this.bookings.find({ userId }).sort({ createdAt: -1 }).populate('categoryId', 'name slug').populate('slotId', 'city deadline status productName brandModel materialKey unitPrice').lean();
     return rows.map(presentBooking);
   }
   async get(id: string, userId: string) {

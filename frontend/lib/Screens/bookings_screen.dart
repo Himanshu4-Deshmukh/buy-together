@@ -1,16 +1,52 @@
 import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
+import '../core/construction_materials.dart';
 import '../core/utils/deadline_format.dart';
 import '../ui/design_system.dart';
 
 typedef BookingsFetcher = Future<List<dynamic>> Function();
 
 class BookingsScreen extends StatefulWidget {
-  const BookingsScreen({super.key, this.fetchBookings, this.initialBookingId});
+  const BookingsScreen({
+    super.key,
+    this.fetchBookings,
+    this.initialBookingId,
+    this.categoryKey,
+  });
 
   final BookingsFetcher? fetchBookings;
   final String? initialBookingId;
+
+  /// One of automobile, flat_plot, electronics, or construction.
+  /// Null keeps the original all-category bookings page.
+  final String? categoryKey;
+
+  static const categoryNames = <String, String>{
+    'automobile': 'Automobile',
+    'flat_plot': 'Flat & Plot',
+    'electronics': 'Electronics',
+    'construction': 'Construction',
+  };
+
+  static String? keyForCategoryName(String? name) {
+    final value = name?.trim().toLowerCase();
+    if (value == null || value.isEmpty) return null;
+    if (value.contains('automobile')) return 'automobile';
+    if (value == 'flat' ||
+        value.contains('property') ||
+        value.contains('plot')) {
+      return 'flat_plot';
+    }
+    if (value.contains('electronic')) return 'electronics';
+    if (value.contains('construction')) return 'construction';
+    return null;
+  }
+
+  static String? routeForCategoryName(String? name) {
+    final key = keyForCategoryName(name);
+    return key == null ? null : '/bookings/$key';
+  }
 
   @override
   State<BookingsScreen> createState() => _BookingsScreenState();
@@ -32,12 +68,52 @@ class _BookingsScreenState extends State<BookingsScreen> {
       final rows = widget.fetchBookings == null
           ? await ApiClient.instance.list('/bookings/me')
           : await widget.fetchBookings!();
+      final items = rows
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .where((row) =>
+              widget.categoryKey == null ||
+              BookingsScreen.keyForCategoryName(_categoryName(row)) ==
+                  widget.categoryKey)
+          .toList();
+      if (widget.categoryKey == 'construction' &&
+          widget.fetchBookings == null) {
+        final joined = await ApiClient.instance.list('/slots/mine', query: {
+          'limit': 50,
+        });
+        for (final row in joined.whereType<Map>()) {
+          final slot = Map<String, dynamic>.from(row);
+          final categoryName = slot['categoryName']?.toString() ?? '';
+          if (slot['status'] != 'OPEN' ||
+              !categoryName.toLowerCase().contains('construction material')) {
+            continue;
+          }
+          final material = ConstructionMaterial.fromSlot(slot);
+          final deadline =
+              DateTime.tryParse(slot['deadline']?.toString() ?? '');
+          if (material == null || deadline == null) continue;
+          final unitPrice = (slot['unitPrice'] as num?)?.toDouble();
+          items.add({
+            ...slot,
+            'productName': slot['productName'] ?? material.name,
+            'quantityPerUser': slot['quantityPerUser'],
+            'productUnitPrice': unitPrice,
+            'discountStatus': 'BEING_FINALISED',
+            'isPendingOrder': true,
+            'discountRevealAt':
+                deadline.add(const Duration(days: 7)).toUtc().toIso8601String(),
+            'categoryId': {'name': 'Construction Material'},
+            'slotId': {
+              'materialKey': material.key,
+              'brandModel': slot['brandModel'],
+              'unitPrice': unitPrice,
+            },
+          });
+        }
+      }
       if (!mounted) return;
       setState(() {
-        _items = rows
-            .whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row))
-            .toList();
+        _items = items;
         final initialId = widget.initialBookingId;
         if (initialId != null) {
           _items.sort((a, b) =>
@@ -56,11 +132,22 @@ class _BookingsScreenState extends State<BookingsScreen> {
     }
   }
 
+  static String? _categoryName(Map<String, dynamic> booking) {
+    final category = booking['categoryId'];
+    return category is Map ? category['name']?.toString() : null;
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: AppColors.ivory,
         appBar: AppBar(
-          title: const Text('My bookings'),
+          title: Text(
+            widget.categoryKey == null
+                ? 'My bookings'
+                : widget.categoryKey == 'construction'
+                    ? 'My orders'
+                    : 'My Booking - ${BookingsScreen.categoryNames[widget.categoryKey] ?? 'Category'}',
+          ),
           backgroundColor: AppColors.surface,
           actions: [
             IconButton(
@@ -82,9 +169,11 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     error: true,
                   )
                 : _items.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
-                          'Bookings appear here when a buying period ends.',
+                          widget.categoryKey == 'construction'
+                              ? 'Construction orders appear here when a buying period ends.'
+                              : 'Bookings appear here when a buying period ends.',
                         ),
                       )
                     : RefreshIndicator(
@@ -108,6 +197,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
         : 'Group booking';
     final bookingName = booking['productName']?.toString() ?? 'Booking';
     final slot = booking['slotId'];
+    final material = slot is Map
+        ? ConstructionMaterial.byKey(slot['materialKey']?.toString())
+        : null;
+    final unitPrice = (booking['productUnitPrice'] as num?)?.toDouble();
     final brand =
         slot is Map ? slot['brandModel']?.toString().trim() ?? '' : '';
     final productName = brand.isNotEmpty &&
@@ -120,9 +213,12 @@ class _BookingsScreenState extends State<BookingsScreen> {
     final revealBy = formatIstInstantDate(
       booking['discountRevealAt']?.toString(),
     );
-    final discountText = discountVisible && discount != null
-        ? 'Final discount: ${discount.toStringAsFixed(2)}%'
-        : 'Final discount is being finalised (by $revealBy)';
+    final pendingOrder = booking['isPendingOrder'] == true;
+    final discountText = pendingOrder
+        ? 'Order confirmed - waiting for slot to close'
+        : discountVisible && discount != null
+            ? 'Final discount: ${discount.toStringAsFixed(2)}%'
+            : 'Final discount is being finalised (by $revealBy)';
 
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -144,7 +240,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  '$category · Quantity ${booking['quantityPerUser'] ?? 1}',
+                  '$category · Quantity ${booking['quantityPerUser'] ?? 1}${material == null ? '' : ' ${material.unit}'}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -155,6 +251,21 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (material != null && unitPrice != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Unit price: ₹${unitPrice.toStringAsFixed(2)} / ${material.unit}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Delivery date: ${formatIstInstantDate(booking['discountRevealAt']?.toString())}',
+                    style: const TextStyle(
+                      color: AppColors.emeraldLight,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
                 if (discountVisible && price != null) ...[
                   const SizedBox(height: AppSpacing.xs),
                   Text(
