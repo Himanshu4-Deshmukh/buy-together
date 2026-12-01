@@ -49,7 +49,6 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
         _failed = stats == null;
         _loading = false;
       });
-    } catch (_) {
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -187,7 +186,10 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
                       title: const Text('Construction orders'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.pushNamed(
-                          context, '/admin/construction-orders'),
+                        context,
+                        '/admin/construction-orders',
+                      ),
+                    ),
                     if (_count('properties') != null) ...[
                       const Divider(height: 1),
                       ListTile(
