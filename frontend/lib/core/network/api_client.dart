@@ -11,6 +11,7 @@ const apiBaseUrl = String.fromEnvironment(
 class ApiClient {
   Future<Map<String, String>>? _refreshFuture;
   String? _refreshSourceToken;
+  void Function()? onSessionExpired;
 
   ApiClient._() {
     dio = Dio(
@@ -34,13 +35,18 @@ class ApiClient {
             handler.next(error);
             return;
           }
-          if (error.response?.statusCode != 401 ||
-              request.extra['refreshAttempted'] == true) {
+          if (error.response?.statusCode != 401) {
+            handler.next(error);
+            return;
+          }
+          if (request.extra['refreshAttempted'] == true) {
+            await _expireSession();
             handler.next(error);
             return;
           }
           final refreshToken = await _storage.read(key: 'refreshToken');
           if (refreshToken == null) {
+            await _expireSession();
             handler.next(error);
             return;
           }
@@ -53,8 +59,7 @@ class ApiClient {
           try {
             tokens = await sharedRefresh;
           } catch (_) {
-            await _storage.delete(key: 'accessToken');
-            await _storage.delete(key: 'refreshToken');
+            await _expireSession();
             handler.next(error);
             return;
           }
@@ -63,7 +68,11 @@ class ApiClient {
             request.headers['Authorization'] = 'Bearer $access';
             request.extra['refreshAttempted'] = true;
             handler.resolve(await dio.fetch(request));
-          } catch (_) {
+          } catch (retryError) {
+            if (retryError is DioException &&
+                retryError.response?.statusCode == 401) {
+              await _expireSession();
+            }
             handler.next(error);
           }
         },
@@ -74,6 +83,13 @@ class ApiClient {
   static final ApiClient instance = ApiClient._();
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
   late final Dio dio;
+
+  Future<void> _expireSession() async {
+    await _storage.delete(key: 'accessToken');
+    await _storage.delete(key: 'refreshToken');
+    await _storage.delete(key: 'authToken');
+    onSessionExpired?.call();
+  }
 
   Future<Map<String, String>> _rotateTokens(String refreshToken) async {
     final refreshDio = Dio(BaseOptions(baseUrl: apiBaseUrl));

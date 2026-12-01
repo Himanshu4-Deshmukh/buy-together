@@ -7,7 +7,6 @@ class AdminNavigation extends StatelessWidget {
   static const _routes = [
     '/admin',
     '/admin/slots',
-    '/admin/categories',
     '/admin/users',
     '/admin/properties',
     '/admin/bookings',
@@ -15,7 +14,6 @@ class AdminNavigation extends StatelessWidget {
   static const _items = [
     (Icons.dashboard_outlined, 'Dashboard'),
     (Icons.groups_outlined, 'Slots'),
-    (Icons.category_outlined, 'Categories'),
     (Icons.people_outline, 'Users'),
     (Icons.apartment_outlined, 'Properties'),
     (Icons.receipt_long_outlined, 'Bookings'),
@@ -41,9 +39,9 @@ class AdminNavigation extends StatelessWidget {
                       onTap: index == currentIndex
                           ? null
                           : () => Navigator.pushReplacementNamed(
-                              context,
-                              _routes[index],
-                            ),
+                                context,
+                                _routes[index],
+                              ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -57,7 +55,9 @@ class AdminNavigation extends StatelessWidget {
                           Text(
                             _items[index].$2,
                             maxLines: 1,
-                            style: Theme.of(context).textTheme.labelSmall
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelSmall
                                 ?.copyWith(
                                   color: index == currentIndex
                                       ? scheme.primary

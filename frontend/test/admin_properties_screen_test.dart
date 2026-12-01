@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:ecom/Screens/admin/admin_properties_screen.dart';
 import 'package:flutter/material.dart';
@@ -33,6 +34,9 @@ class FakeAdminPropertiesRepository implements AdminPropertiesRepository {
 
   @override
   Future<void> delete(String id) async {}
+
+  @override
+  Future<void> uploadImage(String id, Uint8List bytes, String filename) async {}
 
   @override
   Future<void> removeImage(String id, String imageUrl) async {}

@@ -11,9 +11,7 @@ import {
   Booking,
   Category,
   Notification,
-  Product,
   Property,
-  SellerProfile,
   Slot,
   SlotMember,
   User,
@@ -31,9 +29,7 @@ import { presentSlot } from '../slots/slot-public.util';
 export class AdminService {
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
-    @InjectModel(SellerProfile.name) private readonly sellers: Model<SellerProfile>,
     @InjectModel(Slot.name) private readonly slots: Model<Slot>,
-    @InjectModel(Product.name) private readonly products: Model<Product>,
     @InjectModel(Booking.name) private readonly bookings: Model<Booking>,
     @InjectModel(Property.name) private readonly properties: Model<Property>,
     @InjectModel(Category.name) private readonly categories: Model<Category>,
@@ -46,10 +42,6 @@ export class AdminService {
     const now = new Date();
     const [
       users,
-      sellers,
-      pendingSellers,
-      products,
-      pendingProducts,
       slots,
       openSlots,
       closedSlotsAwaitingReveal,
@@ -61,10 +53,6 @@ export class AdminService {
       cancelledFulfillment,
     ] = await Promise.all([
       this.users.countDocuments(),
-      this.sellers.countDocuments(),
-      this.sellers.countDocuments({ verificationStatus: 'PENDING' }),
-      this.products.countDocuments(),
-      this.products.countDocuments({ status: 'PENDING_APPROVAL' }),
       this.slots.countDocuments(),
       this.slots.countDocuments({ status: 'OPEN' }),
       this.slots.countDocuments({ status: 'CLOSED', discountRevealAt: { $gt: now } }),
@@ -76,7 +64,7 @@ export class AdminService {
       this.bookings.countDocuments({ fulfillmentStatus: 'CANCELLED' }),
     ]);
     return {
-      users, sellers, pendingSellers, products, pendingProducts, slots, openSlots,
+      users, slots, openSlots,
       closedSlotsAwaitingReveal, bookings, properties,
       bookingsByFulfillmentStatus: {
         PENDING: pendingFulfillment,
@@ -119,20 +107,13 @@ export class AdminService {
     return updated;
   }
 
-  async listSellers(page = 1, limit = 20, verificationStatus?: string) {
-    const pagination = this.pagination(page, limit);
-    const filter = verificationStatus ? { verificationStatus } : {};
-    const [items, total] = await Promise.all([
-      this.sellers.find(filter).populate('userId', 'fullName email').sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.size).lean(),
-      this.sellers.countDocuments(filter),
-    ]);
-    return this.pageResult(items, total, pagination);
-  }
-
   async listSlots(query: AdminSlotListDto = new AdminSlotListDto()) {
     const page = this.page(query);
     const listingCategoryIds = await this.categories.find({ kind: 'LISTING' }).distinct('_id');
-    const filter: any = { categoryId: { $nin: listingCategoryIds }, ...(query.status && { status: query.status }) };
+    const categoryFilter = query.categoryId
+      ? { $eq: new Types.ObjectId(query.categoryId), $nin: listingCategoryIds }
+      : { $nin: listingCategoryIds };
+    const filter: any = { categoryId: categoryFilter, ...(query.status && { status: query.status }) };
     const [items, total] = await Promise.all([
       this.slots.find(filter).populate('categoryId', 'name').populate('creatorId', 'fullName email').sort({ createdAt: -1 }).skip(page.skip).limit(page.size).lean(),
       this.slots.countDocuments(filter),
@@ -174,7 +155,10 @@ export class AdminService {
       finalPrice: booking.finalPrice,
       quantityPerUser: booking.quantityPerUser,
     })) : [];
-    return { slot, participants, bookings: bookingSummaries };
+    const categoryName = slot.categoryId?.slug === 'property-buying'
+      ? 'Property'
+      : slot.categoryId?.name;
+    return { slot: { ...slot, categoryName }, participants, bookings: bookingSummaries };
   }
 
   async cancelSlot(id: string, reason: string, adminId: string) {
@@ -328,20 +312,6 @@ export class AdminService {
       this.audit.count(),
     ]);
     return this.pageResult(items, total, page);
-  }
-
-  async listSellersLegacy(page = 1, limit = 20, verificationStatus?: string) {
-    return this.listSellers(page, limit, verificationStatus);
-  }
-
-  async listProducts(page = 1, limit = 20, status = 'PENDING_APPROVAL') {
-    const pagination = this.pagination(page, limit);
-    const filter = { status };
-    const [items, total] = await Promise.all([
-      this.products.find(filter).populate('categoryId', 'name').populate('sellerId', 'businessName').sort({ createdAt: 1 }).skip(pagination.skip).limit(pagination.size).lean(),
-      this.products.countDocuments(filter),
-    ]);
-    return this.pageResult(items, total, pagination);
   }
 
   private adminBooking(booking: any) {

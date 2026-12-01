@@ -7,8 +7,6 @@ import { AdminService } from './admin.service';
 import {
   AdminBookingListDto,
   AdminPaginationDto,
-  AdminProductListDto,
-  AdminSellerListDto,
   AdminSlotListDto,
   AdminUserListDto,
   CancelSlotDto,
@@ -30,9 +28,6 @@ export class AdminController {
   @Patch('users/:id/status') updateUserStatus(@Param('id') id: string, @Body() dto: AdminUserStatusDto, @Req() req: any) {
     return this.admin.updateUserStatus(id, dto.status, req.user.userId);
   }
-  @Get('sellers') sellers(@Query() query: AdminSellerListDto) {
-    return this.admin.listSellers(query.page, query.limit, query.verificationStatus);
-  }
   @Get('slots') slots(@Query() query: AdminSlotListDto) { return this.admin.listSlots(query); }
   @Get('slots/:id') slot(@Param('id') id: string) { return this.admin.getSlot(id); }
   @Post('slots/:id/cancel') cancelSlot(@Param('id') id: string, @Body() dto: CancelSlotDto, @Req() req: any) {
@@ -50,7 +45,4 @@ export class AdminController {
     return this.admin.updateBooking(id, dto, req.user.userId);
   }
   @Get('audit-logs') auditLogs(@Query() query: AdminPaginationDto) { return this.admin.listAuditLogs(query); }
-  @Get('products') products(@Query() query: AdminProductListDto) {
-    return this.admin.listProducts(query.page, query.limit, query.status);
-  }
 }

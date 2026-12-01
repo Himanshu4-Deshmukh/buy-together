@@ -42,9 +42,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _navigateAfterLogin() {
     final navigator = Navigator.of(context);
-    navigator.pushNamedAndRemoveUntil('/home', (_) => false);
+    final isAdmin = AuthProvider.of(context).isAdmin;
+    navigator.pushNamedAndRemoveUntil(
+      isAdmin ? '/admin' : '/home',
+      (_) => false,
+    );
     final slotId = widget.returnSlotId;
-    if (slotId != null && slotId.isNotEmpty) {
+    if (!isAdmin && slotId != null && slotId.isNotEmpty) {
       navigator.pushNamed('/slots/detail', arguments: slotId);
     }
   }
@@ -91,6 +95,9 @@ class _LoginScreenState extends State<LoginScreen> {
       await AuthProvider.of(context).setTokens(
         data['accessToken'] as String,
         data['refreshToken'] as String,
+        userProfile: data['user'] is Map
+            ? Map<String, dynamic>.from(data['user'] as Map)
+            : null,
       );
       if (mounted) {
         _navigateAfterLogin();

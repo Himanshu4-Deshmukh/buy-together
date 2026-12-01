@@ -24,67 +24,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Color _roleColor(UserRole role) => switch (role) {
-    UserRole.superAdmin => Colors.purple,
-    UserRole.admin => Colors.red,
-    UserRole.seller => Colors.orange,
-    UserRole.customer => Colors.green,
-  };
+        UserRole.superAdmin => Colors.purple,
+        UserRole.admin => Colors.red,
+        UserRole.seller => Colors.orange,
+        UserRole.customer => Colors.green,
+      };
 
   Widget _tile({
     required IconData icon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
-  }) => InkWell(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.md,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.goldSoft,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: Icon(icon, color: AppColors.emeraldLight, size: 18),
+  }) =>
+      InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: AppColors.headingColor,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.goldSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
+                child: Icon(icon, color: AppColors.emeraldLight, size: 18),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: AppColors.headingColor,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(subtitle,
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const Icon(
+                AppIcons.chevronRight,
+                size: 17,
+                color: AppColors.bodyColor,
+              ),
+            ],
           ),
-          const Icon(
-            AppIcons.chevronRight,
-            size: 17,
-            color: AppColors.bodyColor,
-          ),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 
   Widget _divider() => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-    child: Divider(height: 1),
-  );
+        padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        child: Divider(height: 1),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -252,7 +254,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _buildNavTile(
               icon: AppIcons.admin,
               title: 'Admin console',
-              subtitle: 'Approvals, categories and users',
+              subtitle: 'Manage listings, slots and users',
               onTap: () => Navigator.pushNamed(context, '/admin'),
             ),
             _buildNavTile(
@@ -378,31 +380,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String title,
     required String subtitle,
     required VoidCallback onTap,
-  }) => _tile(icon: icon, title: title, subtitle: subtitle, onTap: onTap);
+  }) =>
+      _tile(icon: icon, title: title, subtitle: subtitle, onTap: onTap);
 }
 
 class _LogoutDialog extends StatelessWidget {
   const _LogoutDialog();
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Log out?'),
-    content: const Text('You can sign in again any time.'),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      AppButton(
-        label: 'Log out',
-        compact: true,
-        variant: AppButtonVariant.danger,
-        onPressed: () async {
-          await AuthProvider.of(context).logout();
-          if (context.mounted) {
-            Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
-          }
-        },
-      ),
-    ],
-  );
+        title: const Text('Log out?'),
+        content: const Text('You can sign in again any time.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          AppButton(
+            label: 'Log out',
+            compact: true,
+            variant: AppButtonVariant.danger,
+            onPressed: () async {
+              await AuthProvider.of(context).logout();
+              if (context.mounted) {
+                Navigator.of(context)
+                    .pushNamedAndRemoveUntil('/', (_) => false);
+              }
+            },
+          ),
+        ],
+      );
 }

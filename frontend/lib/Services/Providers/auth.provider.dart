@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -22,7 +23,9 @@ extension UserRoleExtension on UserRole {
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider({String? authToken, this.profileLoader})
-    : _authToken = authToken;
+      : _authToken = authToken {
+    ApiClient.instance.onSessionExpired = _handleSessionExpired;
+  }
 
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final Future<Map<String, dynamic>?> Function()? profileLoader;
@@ -39,6 +42,14 @@ class AuthProvider extends ChangeNotifier {
   bool get isAdmin => role?.isAdmin ?? false;
   bool get isSeller => role?.isSeller ?? false;
 
+  void _handleSessionExpired() {
+    _authToken = null;
+    _role = null;
+    _userProfile = null;
+    _isLoading = false;
+    notifyListeners();
+  }
+
   Future<void> setTokens(
     String accessToken,
     String refreshToken, {
@@ -47,8 +58,8 @@ class AuthProvider extends ChangeNotifier {
   }) async {
     _isLoading = true;
     _authToken = accessToken;
-    _role = role;
     _userProfile = userProfile;
+    _role = role ?? _roleFromProfile(userProfile) ?? _role;
     await _secureStorage.write(key: 'accessToken', value: accessToken);
     await _secureStorage.write(key: 'refreshToken', value: refreshToken);
     await refreshProfile();
@@ -74,8 +85,7 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      _authToken =
-          await _secureStorage.read(key: 'accessToken') ??
+      _authToken = await _secureStorage.read(key: 'accessToken') ??
           await _secureStorage.read(key: 'authToken');
     } catch (_) {
       _authToken = null;
@@ -98,23 +108,25 @@ class AuthProvider extends ChangeNotifier {
           ? await profileLoader!()
           : (await ApiClient.instance.get<Map<String, dynamic>>(
               '/users/me',
-            )).data;
+            ))
+              .data;
       if (profile != null) {
         _userProfile = profile;
-        final roles = profile['roles'] as List<dynamic>? ?? const [];
-        _role = roles.contains('SUPER_ADMIN')
-            ? UserRole.superAdmin
-            : roles.contains('ADMIN')
-            ? UserRole.admin
-            : roles.contains('SELLER')
-            ? UserRole.seller
-            : UserRole.customer;
+        _role = _roleFromProfile(profile) ?? _role ?? UserRole.customer;
       } else {
-        _role = UserRole.customer;
-        _userProfile = null;
+        _role ??= UserRole.customer;
       }
-    } catch (_) {
-      _role ??= UserRole.customer;
+    } catch (error) {
+      if (error is DioException && error.response?.statusCode == 401) {
+        _authToken = null;
+        _role = null;
+        _userProfile = null;
+        await _secureStorage.delete(key: 'accessToken');
+        await _secureStorage.delete(key: 'refreshToken');
+        await _secureStorage.delete(key: 'authToken');
+      } else {
+        _role ??= UserRole.customer;
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -123,4 +135,13 @@ class AuthProvider extends ChangeNotifier {
 
   static AuthProvider of(BuildContext context) =>
       Provider.of<AuthProvider>(context, listen: false);
+
+  static UserRole? _roleFromProfile(Map<String, dynamic>? profile) {
+    final roles = profile?['roles'] as List<dynamic>? ?? const [];
+    if (roles.contains('SUPER_ADMIN')) return UserRole.superAdmin;
+    if (roles.contains('ADMIN')) return UserRole.admin;
+    if (roles.contains('SELLER')) return UserRole.seller;
+    if (roles.contains('CUSTOMER')) return UserRole.customer;
+    return null;
+  }
 }

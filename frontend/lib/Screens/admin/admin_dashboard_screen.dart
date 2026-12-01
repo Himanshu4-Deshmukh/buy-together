@@ -79,7 +79,13 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
   @override
   Widget build(BuildContext context) {
     final cards = <_StatCard>[];
-    void add(String label, String key, IconData icon, String route) {
+    void add(
+      String label,
+      String key,
+      IconData icon,
+      String route, {
+      String? subtitle,
+    }) {
       final count = _count(key);
       if (count != null) {
         cards.add(
@@ -88,31 +94,51 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
             value: count.toString(),
             icon: icon,
             route: route,
+            subtitle: subtitle,
           ),
         );
       }
     }
 
     add('Users', 'users', Icons.people_outline, '/admin/users');
-    add('Slots', 'slots', Icons.groups_outlined, '/admin/slots');
+    final openSlots = _count('openSlots');
+    final awaitingReveal = _count('closedSlotsAwaitingReveal');
+    final slotSummary = [
+      if (openSlots != null) '$openSlots open',
+      if (awaitingReveal != null) '$awaitingReveal awaiting reveal',
+    ].join(' · ');
+    add(
+      'Slots',
+      'slots',
+      Icons.groups_outlined,
+      '/admin/slots',
+      subtitle: slotSummary.isEmpty ? null : slotSummary,
+    );
     add(
       'Bookings',
       'bookings',
       Icons.receipt_long_outlined,
       '/admin/bookings',
     );
-    add('Properties', 'properties', Icons.apartment_outlined,
-        '/admin/properties');
-    add('Open slots', 'openSlots', Icons.groups_outlined, '/admin/slots');
     add(
-      'Awaiting reveal',
-      'closedSlotsAwaitingReveal',
-      Icons.lock_clock_outlined,
-      '/admin/slots',
+      'Properties',
+      'properties',
+      Icons.apartment_outlined,
+      '/admin/properties',
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Dashboard')),
+      appBar: AppBar(
+        title: const Text('Dashboard'),
+        actions: [
+          IconButton(
+            tooltip: 'Admin profile',
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () => Navigator.pushNamed(context, '/admin/profile'),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
       bottomNavigationBar: const AdminNavigation(currentIndex: 0),
       body: _buildBody(cards),
     );
@@ -149,56 +175,12 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
                 Wrap(spacing: 12, runSpacing: 12, children: cards),
               const SizedBox(height: 20),
               Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.groups_outlined),
-                      title: const Text('Manage slots'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.pushNamed(context, '/admin/slots'),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.receipt_long_outlined),
-                      title: const Text('Manage bookings'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () =>
-                          Navigator.pushNamed(context, '/admin/bookings'),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.category_outlined),
-                      title: const Text('Manage categories'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () =>
-                          Navigator.pushNamed(context, '/admin/categories'),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.people_outline),
-                      title: const Text('Manage users'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.pushNamed(context, '/admin/users'),
-                    ),
-                    if (_count('properties') != null) ...[
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(Icons.apartment_outlined),
-                        title: const Text('Manage properties'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () =>
-                            Navigator.pushNamed(context, '/admin/properties'),
-                      ),
-                    ],
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.history),
-                      title: const Text('Activity'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () =>
-                          Navigator.pushNamed(context, '/admin/activity'),
-                    ),
-                  ],
+                child: ListTile(
+                  leading: const Icon(Icons.history),
+                  title: const Text('Activity'),
+                  subtitle: const Text('Review recent admin changes'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pushNamed(context, '/admin/activity'),
                 ),
               ),
             ],
@@ -215,12 +197,14 @@ class _StatCard extends StatelessWidget {
     required this.value,
     required this.icon,
     required this.route,
+    this.subtitle,
   });
 
   final String label;
   final String value;
   final IconData icon;
   final String route;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -237,7 +221,7 @@ class _StatCard extends StatelessWidget {
         ),
         child: Semantics(
           button: true,
-          label: '$label: $value',
+          label: '$label: $value${subtitle == null ? '' : ', $subtitle'}',
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: () => Navigator.pushNamed(context, route),
@@ -256,6 +240,17 @@ class _StatCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(label, style: Theme.of(context).textTheme.bodyMedium),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
                 ],
               ),
             ),

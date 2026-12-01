@@ -10,8 +10,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
   app.setGlobalPrefix('api/v1');
-  app.use('/uploads', express.static(join(process.cwd(), 'uploads'), { dotfiles: 'deny', setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff') }));
   app.enableCors({ origin: config.get<string>('FRONTEND_URL'), credentials: true });
+  app.use('/uploads', express.static(join(process.cwd(), 'uploads'), { dotfiles: 'deny', setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff') }));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
   const swagger = new DocumentBuilder().setTitle('BuyTogether API').setDescription('Group buying marketplace API').setVersion('1.0.0').addBearerAuth().build();
   SwaggerModule.setup('/api/docs', app, SwaggerModule.createDocument(app, swagger), { jsonDocumentUrl: '/api/docs-json' });

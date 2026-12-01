@@ -91,133 +91,138 @@ class _BookingListState extends State<_BookingList> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Bookings')),
-    bottomNavigationBar: const AdminNavigation(currentIndex: 5),
-    body: _loading && _items.isEmpty
-        ? const Center(child: CircularProgressIndicator())
-        : _failed && _items.isEmpty
-        ? AdminLoadFailure(message: _error, onRetry: _load)
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              children: [
-                TextField(
-                  controller: _search,
-                  decoration: InputDecoration(
-                    labelText: 'Search name, email, or product',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.search),
-                      onPressed: _load,
+        appBar: AppBar(title: const Text('Bookings')),
+        bottomNavigationBar: const AdminNavigation(currentIndex: 4),
+        body: _loading && _items.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : _failed && _items.isEmpty
+                ? AdminLoadFailure(message: _error, onRetry: _load)
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      children: [
+                        TextField(
+                          controller: _search,
+                          decoration: InputDecoration(
+                            labelText: 'Search name, email, or product',
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: IconButton(
+                              icon: const Icon(Icons.search),
+                              onPressed: _load,
+                            ),
+                          ),
+                          onSubmitted: (_) => _load(),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        TextField(
+                          controller: _slotId,
+                          decoration: InputDecoration(
+                            labelText: 'Slot ID (optional)',
+                            suffixIcon: IconButton(
+                              icon: const Icon(Icons.filter_alt_outlined),
+                              onPressed: _load,
+                            ),
+                          ),
+                          onSubmitted: (_) => _load(),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        DropdownButtonFormField<String>(
+                          initialValue: _status,
+                          decoration: const InputDecoration(
+                            labelText: 'Fulfillment status',
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                                value: '', child: Text('All statuses')),
+                            DropdownMenuItem(
+                                value: 'PENDING', child: Text('Pending')),
+                            DropdownMenuItem(
+                              value: 'CONFIRMED',
+                              child: Text('Confirmed'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'DELIVERED',
+                              child: Text('Delivered'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'CANCELLED',
+                              child: Text('Cancelled'),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            setState(() => _status = value ?? '');
+                            _load();
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        DropdownButtonFormField<String>(
+                          initialValue: _discountStatus,
+                          decoration: const InputDecoration(
+                            labelText: 'Discount status',
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: '',
+                              child: Text('All discount states'),
+                            ),
+                            DropdownMenuItem(
+                                value: 'READY', child: Text('Ready')),
+                            DropdownMenuItem(
+                              value: 'BEING_FINALISED',
+                              child: Text('Being finalised'),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            setState(() => _discountStatus = value ?? '');
+                            _load();
+                          },
+                        ),
+                        if (_failed)
+                          ListTile(
+                            title: Text(_error),
+                            trailing: TextButton(
+                              onPressed: _load,
+                              child: const Text('Retry'),
+                            ),
+                          ),
+                        if (_items.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(AppSpacing.xxl),
+                            child: Center(child: Text('No bookings found.')),
+                          ),
+                        for (final booking in _items)
+                          Card(
+                            child: ListTile(
+                              title: Text(_userName(booking)),
+                              subtitle: Text(
+                                '${booking['productName'] ?? 'Booking'} - ${booking['fulfillmentStatus'] ?? 'PENDING'}',
+                              ),
+                              trailing: Text(
+                                booking['discountStatus']?.toString() ??
+                                    'BEING_FINALISED',
+                              ),
+                              onTap: () => Navigator.pushNamed(
+                                context,
+                                '/admin/bookings/detail',
+                                arguments: (booking['_id'] ?? booking['id'])
+                                    .toString(),
+                              ),
+                            ),
+                          ),
+                        if (_page < _pages)
+                          Center(
+                            child: OutlinedButton(
+                              onPressed:
+                                  _loading ? null : () => _load(append: true),
+                              child: const Text('Load more'),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  onSubmitted: (_) => _load(),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                TextField(
-                  controller: _slotId,
-                  decoration: InputDecoration(
-                    labelText: 'Slot ID (optional)',
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.filter_alt_outlined),
-                      onPressed: _load,
-                    ),
-                  ),
-                  onSubmitted: (_) => _load(),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                DropdownButtonFormField<String>(
-                  initialValue: _status,
-                  decoration: const InputDecoration(
-                    labelText: 'Fulfillment status',
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: '', child: Text('All statuses')),
-                    DropdownMenuItem(value: 'PENDING', child: Text('Pending')),
-                    DropdownMenuItem(
-                      value: 'CONFIRMED',
-                      child: Text('Confirmed'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'DELIVERED',
-                      child: Text('Delivered'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'CANCELLED',
-                      child: Text('Cancelled'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    setState(() => _status = value ?? '');
-                    _load();
-                  },
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                DropdownButtonFormField<String>(
-                  initialValue: _discountStatus,
-                  decoration: const InputDecoration(
-                    labelText: 'Discount status',
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: '',
-                      child: Text('All discount states'),
-                    ),
-                    DropdownMenuItem(value: 'READY', child: Text('Ready')),
-                    DropdownMenuItem(
-                      value: 'BEING_FINALISED',
-                      child: Text('Being finalised'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    setState(() => _discountStatus = value ?? '');
-                    _load();
-                  },
-                ),
-                if (_failed)
-                  ListTile(
-                    title: Text(_error),
-                    trailing: TextButton(
-                      onPressed: _load,
-                      child: const Text('Retry'),
-                    ),
-                  ),
-                if (_items.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(AppSpacing.xxl),
-                    child: Center(child: Text('No bookings found.')),
-                  ),
-                for (final booking in _items)
-                  Card(
-                    child: ListTile(
-                      title: Text(_userName(booking)),
-                      subtitle: Text(
-                        '${booking['productName'] ?? 'Booking'} - ${booking['fulfillmentStatus'] ?? 'PENDING'}',
-                      ),
-                      trailing: Text(
-                        booking['discountStatus']?.toString() ??
-                            'BEING_FINALISED',
-                      ),
-                      onTap: () => Navigator.pushNamed(
-                        context,
-                        '/admin/bookings/detail',
-                        arguments: (booking['_id'] ?? booking['id']).toString(),
-                      ),
-                    ),
-                  ),
-                if (_page < _pages)
-                  Center(
-                    child: OutlinedButton(
-                      onPressed: _loading ? null : () => _load(append: true),
-                      child: const Text('Load more'),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-  );
+      );
 }
 
 class AdminBookingDetailScreen extends StatelessWidget {
@@ -231,8 +236,9 @@ class AdminBookingDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AdminGuard(
-    child: _BookingDetail(bookingId: bookingId, api: api ?? defaultAdminApi),
-  );
+        child:
+            _BookingDetail(bookingId: bookingId, api: api ?? defaultAdminApi),
+      );
 }
 
 class _BookingDetail extends StatefulWidget {
@@ -331,73 +337,76 @@ class _BookingDetailState extends State<_BookingDetail> {
         : const <String, dynamic>{};
     return Scaffold(
       appBar: AppBar(title: const Text('Booking details')),
-      bottomNavigationBar: const AdminNavigation(currentIndex: 5),
+      bottomNavigationBar: const AdminNavigation(currentIndex: 4),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? AdminLoadFailure(message: _error!, onRetry: _load)
-          : ListView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              children: [
-                Text(
-                  user['fullName']?.toString() ?? 'Unknown user',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                Text(user['email']?.toString() ?? ''),
-                if (user['phone'] != null) Text(user['phone'].toString()),
-                const SizedBox(height: AppSpacing.md),
-                Text('Product: ${_booking['productName'] ?? 'Unknown'}'),
-                Text(
-                  'Slot: ${slot['productName'] ?? 'Unknown'} - ${slot['city'] ?? ''}',
-                ),
-                Text(
-                  'Discount: ${_booking['discountStatus'] ?? 'BEING_FINALISED'}',
-                ),
-                if (_booking['discountVisible'] == true)
-                  Text(
-                    'Final discount: ${_booking['lockedDiscountPercent']}% - Final price: ${_booking['finalPrice'] ?? 'Not set'}',
-                  ),
-                const SizedBox(height: AppSpacing.lg),
-                DropdownButtonFormField<String>(
-                  initialValue: _status,
-                  decoration: const InputDecoration(
-                    labelText: 'Fulfillment status',
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'PENDING', child: Text('Pending')),
-                    DropdownMenuItem(
-                      value: 'CONFIRMED',
-                      child: Text('Confirmed'),
+              ? AdminLoadFailure(message: _error!, onRetry: _load)
+              : ListView(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  children: [
+                    Text(
+                      user['fullName']?.toString() ?? 'Unknown user',
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    DropdownMenuItem(
-                      value: 'DELIVERED',
-                      child: Text('Delivered'),
+                    Text(user['email']?.toString() ?? ''),
+                    if (user['phone'] != null) Text(user['phone'].toString()),
+                    const SizedBox(height: AppSpacing.md),
+                    Text('Product: ${_booking['productName'] ?? 'Unknown'}'),
+                    Text(
+                      'Slot: ${slot['productName'] ?? 'Unknown'} - ${slot['city'] ?? ''}',
                     ),
-                    DropdownMenuItem(
-                      value: 'CANCELLED',
-                      child: Text('Cancelled'),
+                    Text(
+                      'Discount: ${_booking['discountStatus'] ?? 'BEING_FINALISED'}',
+                    ),
+                    if (_booking['discountVisible'] == true)
+                      Text(
+                        'Final discount: ${_booking['lockedDiscountPercent']}% - Final price: ${_booking['finalPrice'] ?? 'Not set'}',
+                      ),
+                    const SizedBox(height: AppSpacing.lg),
+                    DropdownButtonFormField<String>(
+                      initialValue: _status,
+                      decoration: const InputDecoration(
+                        labelText: 'Fulfillment status',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                            value: 'PENDING', child: Text('Pending')),
+                        DropdownMenuItem(
+                          value: 'CONFIRMED',
+                          child: Text('Confirmed'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'DELIVERED',
+                          child: Text('Delivered'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'CANCELLED',
+                          child: Text('Cancelled'),
+                        ),
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (value) =>
+                              setState(() => _status = value ?? 'PENDING'),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextField(
+                      controller: _note,
+                      maxLength: 300,
+                      maxLines: 4,
+                      enabled: !_saving,
+                      decoration:
+                          const InputDecoration(labelText: 'Admin note'),
+                    ),
+                    FilledButton(
+                      onPressed: _saving ? null : _save,
+                      child: _saving
+                          ? const CircularProgressIndicator()
+                          : const Text('Save'),
                     ),
                   ],
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() => _status = value ?? 'PENDING'),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: _note,
-                  maxLength: 300,
-                  maxLines: 4,
-                  enabled: !_saving,
-                  decoration: const InputDecoration(labelText: 'Admin note'),
-                ),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: _saving
-                      ? const CircularProgressIndicator()
-                      : const Text('Save'),
-                ),
-              ],
-            ),
     );
   }
 }

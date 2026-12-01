@@ -69,7 +69,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Sample listing'), findsOneWidget);
-    expect(find.text('Close'), findsOneWidget);
+    expect(find.text('Create slot for this property'), findsOneWidget);
   });
 
   testWidgets('hides the section when the property list is empty', (

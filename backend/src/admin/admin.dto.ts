@@ -4,6 +4,7 @@ import {
   IsInt,
   IsOptional,
   IsNumber,
+  IsMongoId,
   IsString,
   Length,
   Max,
@@ -19,19 +20,12 @@ export class AdminPaginationDto {
 
 export class AdminSlotListDto extends AdminPaginationDto {
   @IsOptional() @IsIn(['OPEN', 'CLOSED', 'CANCELLED']) status?: string;
-}
-
-export class AdminSellerListDto extends AdminPaginationDto {
-  @IsOptional() @IsIn(['PENDING', 'APPROVED', 'REJECTED']) verificationStatus?: string;
-}
-
-export class AdminProductListDto extends AdminPaginationDto {
-  @IsOptional() @IsIn(['PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'INACTIVE']) status?: string;
+  @IsOptional() @IsMongoId() categoryId?: string;
 }
 
 export class AdminUserListDto extends AdminPaginationDto {
   @IsOptional() @IsString() @MaxLength(100) q?: string;
-  @IsOptional() @IsIn(['CUSTOMER', 'SELLER', 'ADMIN', 'SUPER_ADMIN']) role?: string;
+  @IsOptional() @IsIn(['CUSTOMER', 'ADMIN', 'SUPER_ADMIN']) role?: string;
   @IsOptional() @IsIn(['ACTIVE', 'SUSPENDED']) status?: string;
 }
 

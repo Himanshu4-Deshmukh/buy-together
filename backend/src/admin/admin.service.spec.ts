@@ -9,15 +9,13 @@ const lean = (value: any) => ({ lean: jest.fn().mockResolvedValue(value) });
 
 function setup(overrides: Record<string, any> = {}) {
   const models = {
-    users: {}, sellers: {}, slots: {}, products: {}, bookings: {}, properties: {},
+    users: {}, slots: {}, bookings: {}, properties: {},
     categories: {}, members: {}, notifications: {}, audit: { write: jest.fn().mockResolvedValue({}) },
     ...overrides,
   };
   const service = new AdminService(
     models.users as any,
-    models.sellers as any,
     models.slots as any,
-    models.products as any,
     models.bookings as any,
     models.properties as any,
     models.categories as any,

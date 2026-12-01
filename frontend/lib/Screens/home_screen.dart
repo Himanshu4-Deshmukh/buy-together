@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/network/api_client.dart';
 import '../core/utils/deadline_format.dart';
@@ -53,8 +54,8 @@ List<AppSearchSuggestion> _suggestionsForSlots(
     final subtitle = kind == AppSearchSuggestionKind.group
         ? 'Group booking · $brandLabel · $cityLabel'
         : kind == AppSearchSuggestionKind.brand
-        ? '$productLabel · $cityLabel'
-        : '$brandLabel · $cityLabel';
+            ? '$productLabel · $cityLabel'
+            : '$brandLabel · $cityLabel';
 
     suggestions.add(
       AppSearchSuggestion(
@@ -124,6 +125,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             slug != 'flat' &&
             name != 'flat';
       }).toList();
+
+  String? get _propertyCategoryId {
+    for (final category in _displayCategories) {
+      if (category['slug']?.toString().trim().toLowerCase() ==
+          'property-buying') {
+        final id = category['_id']?.toString() ?? category['id']?.toString();
+        if (id != null && id.isNotEmpty) return id;
+      }
+    }
+    return null;
+  }
 
   @override
   void initState() {
@@ -292,13 +304,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   SliverToBoxAdapter(child: _search()),
                   SliverToBoxAdapter(child: _hero()),
                   SliverToBoxAdapter(
-                    child: PropertiesSection(properties: _featuredProperties),
+                    child: PropertiesSection(
+                      properties: _featuredProperties,
+                      propertyCategoryId: _propertyCategoryId,
+                    ),
                   ),
                   SliverToBoxAdapter(
                     child: MySlotsSection(
                       isLoggedIn:
-                          AuthProvider.of(context).authToken?.isNotEmpty ==
-                          true,
+                          context.watch<AuthProvider>().authToken?.isNotEmpty ==
+                              true,
                     ),
                   ),
                   const SliverToBoxAdapter(
@@ -363,14 +378,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           if (index == 0 || current == route) return;
           Navigator.of(context)
               .pushNamed(
-                route,
-                arguments: index == 1
-                    ? {'categoryId': '', 'name': 'All slots'}
-                    : null,
-              )
+            route,
+            arguments:
+                index == 1 ? {'categoryId': '', 'name': 'All slots'} : null,
+          )
               .then((_) {
-                if (mounted) setState(() => _selectedTab = 0);
-              });
+            if (mounted) setState(() => _selectedTab = 0);
+          });
         },
       ),
     );
@@ -384,114 +398,114 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _header() => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.lg,
-      AppSpacing.md,
-      AppSpacing.lg,
-      AppSpacing.sm,
-    ),
-    child: Row(
-      children: [
-        const BrandMark(size: 40, showShadow: false),
-        const SizedBox(width: AppSpacing.sm + 2),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _greeting.toUpperCase(),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  letterSpacing: 1.1,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 2),
-              const Text.rich(
-                TextSpan(
-                  children: [
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.sm,
+        ),
+        child: Row(
+          children: [
+            const BrandMark(size: 40, showShadow: false),
+            const SizedBox(width: AppSpacing.sm + 2),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _greeting.toUpperCase(),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          letterSpacing: 1.1,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text.rich(
                     TextSpan(
-                      text: 'Buy',
-                      style: TextStyle(
-                        fontFamily: AppFonts.display,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                        fontVariations: <FontVariation>[
-                          FontVariation('wght', 600),
-                        ],
-                        color: AppColors.emerald,
+                      children: [
+                        TextSpan(
+                          text: 'Buy',
+                          style: TextStyle(
+                            fontFamily: AppFonts.display,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            fontVariations: <FontVariation>[
+                              FontVariation('wght', 600),
+                            ],
+                            color: AppColors.emerald,
+                          ),
+                        ),
+                        TextSpan(
+                          text: 'Together',
+                          style: TextStyle(
+                            fontFamily: AppFonts.display,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            fontVariations: <FontVariation>[
+                              FontVariation('wght', 600),
+                            ],
+                            color: AppColors.goldDeep,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              onTap: _selectCity,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.stone),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      AppIcons.mapPin,
+                      size: 15,
+                      color: AppColors.emeraldLight,
+                    ),
+                    const SizedBox(width: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 110),
+                      child: Text(
+                        _city,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.emerald,
+                        ),
                       ),
                     ),
-                    TextSpan(
-                      text: 'Together',
-                      style: TextStyle(
-                        fontFamily: AppFonts.display,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                        fontVariations: <FontVariation>[
-                          FontVariation('wght', 600),
-                        ],
-                        color: AppColors.goldDeep,
-                      ),
+                    const Icon(
+                      AppIcons.chevronRight,
+                      size: 13,
+                      color: AppColors.bodyColor,
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-        InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: _selectCity,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
             ),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.stone),
+            const SizedBox(width: AppSpacing.sm),
+            AppIconButton(
+              icon: AppIcons.notifications,
+              tooltip: 'Notifications',
+              badge: true,
+              onPressed: () => Navigator.pushNamed(context, '/notifications'),
             ),
-            child: Row(
-              children: [
-                const Icon(
-                  AppIcons.mapPin,
-                  size: 15,
-                  color: AppColors.emeraldLight,
-                ),
-                const SizedBox(width: 6),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 110),
-                  child: Text(
-                    _city,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.emerald,
-                    ),
-                  ),
-                ),
-                const Icon(
-                  AppIcons.chevronRight,
-                  size: 13,
-                  color: AppColors.bodyColor,
-                ),
-              ],
-            ),
-          ),
+          ],
         ),
-        const SizedBox(width: AppSpacing.sm),
-        AppIconButton(
-          icon: AppIcons.notifications,
-          tooltip: 'Notifications',
-          badge: true,
-          onPressed: () => Navigator.pushNamed(context, '/notifications'),
-        ),
-      ],
-    ),
-  );
+      );
 
   void _submitSearch(String value) {
     Navigator.pushNamed(
@@ -521,124 +535,129 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       buildHomeSearchSuggestions(_slots, value.text);
 
   Widget _search() => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.lg,
-      AppSpacing.xs,
-      AppSpacing.lg,
-      AppSpacing.md,
-    ),
-    child: AppSearchAutocomplete(
-      controller: _searchController,
-      focusNode: _searchFocusNode,
-      optionsBuilder: _searchOptions,
-      onSubmitted: _submitSearch,
-      onSuggestionSelected: _onSuggestionSelected,
-      suffixIcon: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.emeraldSoft,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: const Icon(
-            AppIcons.filter,
-            size: 17,
-            color: AppColors.emerald,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.xs,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
+        child: AppSearchAutocomplete(
+          controller: _searchController,
+          focusNode: _searchFocusNode,
+          optionsBuilder: _searchOptions,
+          onSubmitted: _submitSearch,
+          onSuggestionSelected: _onSuggestionSelected,
+          suffixIcon: Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.emeraldSoft,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: const Icon(
+                AppIcons.filter,
+                size: 17,
+                color: AppColors.emerald,
+              ),
+            ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 
   Widget _hero() => Container(
-    margin: const EdgeInsets.fromLTRB(
-      AppSpacing.lg,
-      0,
-      AppSpacing.lg,
-      AppSpacing.md,
-    ),
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.xl,
-      AppSpacing.xxl,
-      AppSpacing.xl,
-      AppSpacing.xxl,
-    ),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      gradient: const LinearGradient(
-        colors: [AppColors.dark, AppColors.emeraldDark],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      border: Border.all(color: AppColors.goldHairline.withValues(alpha: 0.5)),
-      boxShadow: AppElevation.soft,
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'VERIFIED GROUP BUYING',
-                style: TextStyle(
-                  color: AppColors.gold,
-                  letterSpacing: 1.2,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const Text(
-                'Big buys.\nBetter prices.',
-                style: TextStyle(
-                  color: AppColors.ivory,
-                  fontFamily: AppFonts.display,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w600,
-                  fontVariations: <FontVariation>[FontVariation('wght', 600)],
-                  height: 1.1,
-                  letterSpacing: -0.8,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const Text(
-                'Join a slot and unlock a better discount with every passing day.',
-                style: TextStyle(
-                  color: AppColors.goldPale,
-                  fontSize: 13,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              AppButton(
-                label: 'Explore slots',
-                icon: AppIcons.arrowRight,
-                variant: AppButtonVariant.premium,
-                compact: true,
-                onPressed: () => Navigator.pushNamed(
-                  context,
-                  '/slots',
-                  arguments: {'categoryId': '', 'name': 'All slots'},
-                ),
-              ),
-            ],
-          ),
+        margin: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.md,
         ),
-        const SizedBox(width: AppSpacing.md),
-        Container(
-          width: 88,
-          height: 88,
-          decoration: BoxDecoration(
-            color: AppColors.gold.withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.gold.withValues(alpha: 0.45)),
-          ),
-          child: const Icon(AppIcons.groups, size: 42, color: AppColors.gold),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.xxl,
+          AppSpacing.xl,
+          AppSpacing.xxl,
         ),
-      ],
-    ),
-  );
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          gradient: const LinearGradient(
+            colors: [AppColors.dark, AppColors.emeraldDark],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          border:
+              Border.all(color: AppColors.goldHairline.withValues(alpha: 0.5)),
+          boxShadow: AppElevation.soft,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'VERIFIED GROUP BUYING',
+                    style: TextStyle(
+                      color: AppColors.gold,
+                      letterSpacing: 1.2,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const Text(
+                    'Big buys.\nBetter prices.',
+                    style: TextStyle(
+                      color: AppColors.ivory,
+                      fontFamily: AppFonts.display,
+                      fontSize: 32,
+                      fontWeight: FontWeight.w600,
+                      fontVariations: <FontVariation>[
+                        FontVariation('wght', 600)
+                      ],
+                      height: 1.1,
+                      letterSpacing: -0.8,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const Text(
+                    'Join a slot and unlock a better discount with every passing day.',
+                    style: TextStyle(
+                      color: AppColors.goldPale,
+                      fontSize: 13,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  AppButton(
+                    label: 'Explore slots',
+                    icon: AppIcons.arrowRight,
+                    variant: AppButtonVariant.premium,
+                    compact: true,
+                    onPressed: () => Navigator.pushNamed(
+                      context,
+                      '/slots',
+                      arguments: {'categoryId': '', 'name': 'All slots'},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                color: AppColors.gold.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+                border:
+                    Border.all(color: AppColors.gold.withValues(alpha: 0.45)),
+              ),
+              child:
+                  const Icon(AppIcons.groups, size: 42, color: AppColors.gold),
+            ),
+          ],
+        ),
+      );
 
   Widget _categoryList() {
     if (_categoriesLoading) return const AppCategorySkeletonList();
@@ -648,15 +667,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       'electronics-gadgets',
       'construction-material',
     ];
-    final shopCategories =
-        _displayCategories.where((item) {
-          final slug = (item['slug'] ?? '').toString().trim().toLowerCase();
-          return orderedSlugs.contains(slug);
-        }).toList()..sort((a, b) {
-          final sa = (a['slug'] ?? '').toString().trim().toLowerCase();
-          final sb = (b['slug'] ?? '').toString().trim().toLowerCase();
-          return orderedSlugs.indexOf(sa).compareTo(orderedSlugs.indexOf(sb));
-        });
+    final shopCategories = _displayCategories.where((item) {
+      final slug = (item['slug'] ?? '').toString().trim().toLowerCase();
+      return orderedSlugs.contains(slug);
+    }).toList()
+      ..sort((a, b) {
+        final sa = (a['slug'] ?? '').toString().trim().toLowerCase();
+        final sb = (b['slug'] ?? '').toString().trim().toLowerCase();
+        return orderedSlugs.indexOf(sa).compareTo(orderedSlugs.indexOf(sb));
+      });
     if (shopCategories.isEmpty) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -686,9 +705,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         itemBuilder: (context, index) {
           final item = shopCategories[index];
           final slug = (item['slug'] ?? '').toString().trim().toLowerCase();
-          final name =
-              {
-                'property-buying': 'Flat and Plot',
+          final name = {
+                'property-buying': 'Property',
                 'electronics-gadgets': 'Electronics',
               }[slug] ??
               item['name']?.toString() ??
@@ -840,15 +858,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final brand = slot['brandModel']?.toString().trim() ?? '';
     final productName =
         brand.isNotEmpty && !name.toLowerCase().contains(brand.toLowerCase())
-        ? '$name $brand'
-        : name;
+            ? '$name $brand'
+            : name;
     final createdAt = DateTime.tryParse(slot['createdAt']?.toString() ?? '');
     final timeProgress = createdAt == null || deadline == null
         ? 0.0
         : (DateTime.now().difference(createdAt).inMilliseconds /
-                  deadline.difference(createdAt).inMilliseconds)
-              .clamp(0.0, 1.0)
-              .toDouble();
+                deadline.difference(createdAt).inMilliseconds)
+            .clamp(0.0, 1.0)
+            .toDouble();
     return _buildDealCard(
       slotId: slot['_id']?.toString() ?? '',
       title: productName,
@@ -1124,82 +1142,85 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _requestBanner() => Container(
-    margin: const EdgeInsets.fromLTRB(
-      AppSpacing.lg,
-      AppSpacing.sm,
-      AppSpacing.lg,
-      0,
-    ),
-    padding: const EdgeInsets.all(AppSpacing.lg),
-    decoration: BoxDecoration(
-      color: AppColors.emeraldSoft,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      border: Border.all(color: AppColors.goldHairline),
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: const Icon(
-            AppIcons.plus,
-            color: AppColors.emeraldLight,
-            size: 21,
-          ),
+        margin: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          0,
         ),
-        const SizedBox(width: AppSpacing.md),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Can’t find your group booking?',
-                style: TextStyle(
-                  fontFamily: AppFonts.display,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  fontVariations: <FontVariation>[FontVariation('wght', 600)],
-                  color: AppColors.emerald,
-                ),
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: AppColors.emeraldSoft,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppColors.goldHairline),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
-              SizedBox(height: AppSpacing.xs),
-              Text(
-                'Create a slot and invite others to join.',
-                style: TextStyle(fontSize: 11.5, color: AppColors.bodyColor),
+              child: const Icon(
+                AppIcons.plus,
+                color: AppColors.emeraldLight,
+                size: 21,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Can’t find your group booking?',
+                    style: TextStyle(
+                      fontFamily: AppFonts.display,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      fontVariations: <FontVariation>[
+                        FontVariation('wght', 600)
+                      ],
+                      color: AppColors.emerald,
+                    ),
+                  ),
+                  SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Create a slot and invite others to join.',
+                    style:
+                        TextStyle(fontSize: 11.5, color: AppColors.bodyColor),
+                  ),
+                ],
+              ),
+            ),
+            AppButton(
+              label: 'Create',
+              compact: true,
+              variant: AppButtonVariant.secondary,
+              onPressed: _createSlot,
+            ),
+          ],
         ),
-        AppButton(
-          label: 'Create',
-          compact: true,
-          variant: AppButtonVariant.secondary,
-          onPressed: _createSlot,
-        ),
-      ],
-    ),
-  );
+      );
 
   Widget _stateMessage(String message, {VoidCallback? onRetry}) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.lg,
-      AppSpacing.sm,
-      AppSpacing.lg,
-      AppSpacing.lg,
-    ),
-    child: AppStateView(
-      icon: AppIcons.alert,
-      title: 'Could not load slots',
-      description: message,
-      actionLabel: onRetry == null ? null : 'Try again',
-      onAction: onRetry,
-      error: true,
-    ),
-  );
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: AppStateView(
+          icon: AppIcons.alert,
+          title: 'Could not load slots',
+          description: message,
+          actionLabel: onRetry == null ? null : 'Try again',
+          onAction: onRetry,
+          error: true,
+        ),
+      );
 
   IconData _categoryIcon(String slug) {
     switch (slug) {

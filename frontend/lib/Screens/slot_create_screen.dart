@@ -12,9 +12,19 @@ class SlotCreateScreen extends StatefulWidget {
       {super.key,
       this.categoryId,
       this.categoryName,
+      this.initialProductName,
+      this.initialDescription,
+      this.initialCity,
+      this.openCreatedSlot = false,
+      this.propertySummary,
       this.fetchDiscountConfig});
   final String? categoryId;
   final String? categoryName;
+  final String? initialProductName;
+  final String? initialDescription;
+  final String? initialCity;
+  final bool openCreatedSlot;
+  final Map<String, dynamic>? propertySummary;
   final DiscountConfigFetcher? fetchDiscountConfig;
 
   @override
@@ -64,6 +74,9 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
   @override
   void initState() {
     super.initState();
+    _name.text = widget.initialProductName ?? '';
+    _description.text = widget.initialDescription ?? '';
+    _city.text = widget.initialCity ?? '';
     _lastDate = _addDays(_todayIst(), 7);
     _loadDiscountConfiguration();
   }
@@ -95,6 +108,9 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
 
   String _placeholder() {
     switch (widget.categoryName?.trim().toLowerCase()) {
+      case 'property':
+      case 'property buying':
+        return 'e.g. Sai Regency Apartment';
       case 'electronics':
         return 'e.g. Samsung Galaxy S24 128GB';
       case 'vehicles':
@@ -159,7 +175,17 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
         ),
       );
       if (mounted) {
-        Navigator.pop(context, (result.data?['slot'] as Map?)?['_id']);
+        final slotId =
+            ((result.data?['slot'] as Map?)?['_id'] ?? '').toString();
+        if (widget.openCreatedSlot && slotId.isNotEmpty) {
+          Navigator.pushReplacementNamed(
+            context,
+            '/slots/detail',
+            arguments: slotId,
+          );
+        } else {
+          Navigator.pop(context, slotId);
+        }
       }
     } on DioException catch (error) {
       final body = error.response?.data;
@@ -201,19 +227,28 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Text(
-                  'Category: ${widget.categoryName ?? 'Select a category first'}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
+                if (widget.propertySummary != null &&
+                    widget.categoryName?.trim().toLowerCase() == 'property')
+                  _PropertySummaryCard(summary: widget.propertySummary!)
+                else
+                  Text(
+                    'Category: ${widget.categoryName ?? 'Select a category first'}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _name,
                   maxLength: 80,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    labelText: 'Product name (brand + model)',
-                    helperText:
-                        'Write brand and model together so others can join the same product',
+                    labelText:
+                        widget.categoryName?.trim().toLowerCase() == 'property'
+                            ? 'Property name'
+                            : 'Product name (brand + model)',
+                    helperText: widget.categoryName?.trim().toLowerCase() ==
+                            'property'
+                        ? 'Use the property name and location so others can join it'
+                        : 'Write brand and model together so others can join the same product',
                     hintText: _placeholder(),
                     filled: true,
                     fillColor: Colors.white,
@@ -228,7 +263,10 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                     if (text.length < 3 ||
                         text.length > 80 ||
                         words.length < 2) {
-                      return 'Please write brand and model, e.g. Asus TUF F15';
+                      return widget.categoryName?.trim().toLowerCase() ==
+                              'property'
+                          ? 'Enter the property name and location.'
+                          : 'Please write brand and model, e.g. Asus TUF F15';
                     }
                     return null;
                   },
@@ -334,4 +372,82 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
           .toStringAsFixed(2)
           .replaceFirst(RegExp(r'0+$'), '')
           .replaceFirst(RegExp(r'\.$'), '');
+}
+
+class _PropertySummaryCard extends StatelessWidget {
+  const _PropertySummaryCard({required this.summary});
+
+  final Map<String, dynamic> summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = summary['imageUrl']?.toString();
+    final imageUrl = image == null || image.isEmpty
+        ? null
+        : Uri.parse(apiBaseUrl).resolve(image).toString();
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: const Color(0xffE4DED2)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 64,
+              height: 64,
+              child: imageUrl == null
+                  ? const ColoredBox(
+                      color: Color(0xffF2EFE8),
+                      child: Icon(Icons.apartment_outlined,
+                          color: Color(0xff77736B)),
+                    )
+                  : Image.network(
+                      imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const ColoredBox(
+                        color: Color(0xffF2EFE8),
+                        child: Icon(Icons.apartment_outlined,
+                            color: Color(0xff77736B)),
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  summary['title']?.toString() ?? 'Property',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  summary['locality']?.toString() ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${summary['price'] ?? ''} · ${summary['area'] ?? ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xff14513E),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

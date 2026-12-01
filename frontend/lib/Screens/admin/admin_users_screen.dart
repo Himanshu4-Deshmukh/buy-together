@@ -29,7 +29,6 @@ class _UsersContentState extends State<_UsersContent> {
   bool _loading = true;
   bool _failed = false;
   String _error = 'Could not load users.';
-  String _role = '';
   String _status = '';
   int _page = 1;
   int _pages = 1;
@@ -65,7 +64,6 @@ class _UsersContentState extends State<_UsersContent> {
           'page': append ? _page + 1 : 1,
           'limit': 20,
           if (_search.text.trim().isNotEmpty) 'q': _search.text.trim(),
-          if (_role.isNotEmpty) 'role': _role,
           if (_status.isNotEmpty) 'status': _status,
         },
       );
@@ -150,147 +148,181 @@ class _UsersContentState extends State<_UsersContent> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Users')),
-    bottomNavigationBar: const AdminNavigation(currentIndex: 3),
-    body: _loading && _users.isEmpty
-        ? const Center(child: CircularProgressIndicator())
-        : _failed && _users.isEmpty
-        ? AdminLoadFailure(message: _error, onRetry: _loadUsers)
-        : RefreshIndicator(
-            onRefresh: _loadUsers,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              children: [
-                TextField(
-                  controller: _search,
-                  decoration: InputDecoration(
-                    labelText: 'Search name or email',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.search),
-                      onPressed: _loadUsers,
-                    ),
-                  ),
-                  onSubmitted: (_) => _loadUsers(),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                const Text('Role'),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final role in const [
-                      '',
-                      'CUSTOMER',
-                      'SELLER',
-                      'ADMIN',
-                      'SUPER_ADMIN',
-                    ])
-                      ChoiceChip(
-                        label: Text(
-                          role.isEmpty ? 'All' : role.replaceAll('_', ' '),
-                        ),
-                        selected: _role == role,
-                        onSelected: (_) {
-                          setState(() {
-                            _role = role;
-                            _users = [];
-                          });
-                          _loadUsers();
-                        },
-                      ),
-                  ],
-                ),
-                const Text('Status'),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final status in const ['', 'ACTIVE', 'SUSPENDED'])
-                      ChoiceChip(
-                        label: Text(status.isEmpty ? 'All' : status),
-                        selected: _status == status,
-                        onSelected: (_) {
-                          setState(() {
-                            _status = status;
-                            _users = [];
-                          });
-                          _loadUsers();
-                        },
-                      ),
-                  ],
-                ),
-                if (_failed)
-                  ListTile(
-                    title: Text(_error),
-                    trailing: TextButton(
-                      onPressed: _loadUsers,
-                      child: const Text('Retry'),
-                    ),
-                  ),
-                if (_users.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(AppSpacing.xxl),
-                    child: Center(child: Text('No users found.')),
-                  ),
-                for (final user in _users)
-                  Card(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user['fullName']?.toString() ?? 'Unknown',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          Text(user['email']?.toString() ?? ''),
-                          Text(
-                            'Roles: ${(user['roles'] as List? ?? const []).join(', ')}',
-                          ),
-                          Text('Status: ${user['status'] ?? 'ACTIVE'}'),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: OutlinedButton.icon(
-                              onPressed:
-                                  (user['roles'] as List? ?? const []).any(
-                                        (role) =>
-                                            role == 'ADMIN' ||
-                                            role == 'SUPER_ADMIN',
-                                      ) ||
-                                      (user['_id'] ?? user['id']).toString() ==
-                                          _currentUserId ||
-                                      _busyIds.contains(
-                                        (user['_id'] ?? user['id']).toString(),
-                                      )
-                                  ? null
-                                  : () => _toggleUserStatus(user),
-                              icon: const Icon(Icons.manage_accounts_outlined),
-                              label: Text(
-                                user['status']?.toString().toUpperCase() ==
-                                        'SUSPENDED'
-                                    ? 'Activate'
-                                    : 'Suspend',
-                              ),
-                            ),
-                          ),
-                        ],
+  Widget _filterRow(
+    String label,
+    List<String> values,
+    String selected,
+    ValueChanged<String> onSelected,
+  ) =>
+      Row(
+        children: [
+          SizedBox(width: 52, child: Text(label)),
+          Expanded(
+            child: SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final value in values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(value.isEmpty ? 'All' : value),
+                        selected: selected == value,
+                        onSelected: (_) => onSelected(value),
                       ),
                     ),
-                  ),
-                if (_page < _pages)
-                  Center(
-                    child: OutlinedButton(
-                      onPressed: _loading
-                          ? null
-                          : () => _loadUsers(append: true),
-                      child: const Text('Load more'),
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-  );
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Users')),
+        bottomNavigationBar: const AdminNavigation(currentIndex: 2),
+        body: _loading && _users.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : _failed && _users.isEmpty
+                ? AdminLoadFailure(message: _error, onRetry: _loadUsers)
+                : RefreshIndicator(
+                    onRefresh: _loadUsers,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      children: [
+                        TextField(
+                          controller: _search,
+                          decoration: InputDecoration(
+                            labelText: 'Search name or email',
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: IconButton(
+                              icon: const Icon(Icons.search),
+                              onPressed: _loadUsers,
+                            ),
+                          ),
+                          onSubmitted: (_) => _loadUsers(),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        _filterRow(
+                          'Status',
+                          const ['', 'ACTIVE', 'SUSPENDED'],
+                          _status,
+                          (value) {
+                            setState(() {
+                              _status = value;
+                              _users = [];
+                            });
+                            _loadUsers();
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        if (_failed)
+                          ListTile(
+                            title: Text(_error),
+                            trailing: TextButton(
+                              onPressed: _loadUsers,
+                              child: const Text('Retry'),
+                            ),
+                          ),
+                        if (_users.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(AppSpacing.xxl),
+                            child: Center(child: Text('No users found.')),
+                          ),
+                        for (final user in _users) _userCard(user),
+                        if (_page < _pages)
+                          Center(
+                            child: OutlinedButton(
+                              onPressed: _loading
+                                  ? null
+                                  : () => _loadUsers(append: true),
+                              child: const Text('Load more'),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+      );
+
+  Widget _userCard(Map<String, dynamic> user) {
+    final id = (user['_id'] ?? user['id']).toString();
+    final roles = user['roles'] as List? ?? const [];
+    final isAdmin = roles.any(
+      (role) => role == 'ADMIN' || role == 'SUPER_ADMIN',
+    );
+    final isSelf = id == _currentUserId;
+    final busy = _busyIds.contains(id);
+    final suspended = user['status']?.toString().toUpperCase() == 'SUSPENDED';
+    final action = suspended ? 'Activate' : 'Suspend';
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    user['fullName']?.toString() ?? 'Unknown',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    user['email']?.toString() ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    suspended ? 'SUSPENDED' : 'ACTIVE',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: suspended
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            OutlinedButton(
+              onPressed: isAdmin || isSelf || busy
+                  ? null
+                  : () => _toggleUserStatus(user),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: suspended
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.error,
+                minimumSize: const Size(0, 38),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                visualDensity: VisualDensity.compact,
+              ),
+              child: busy
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(action),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

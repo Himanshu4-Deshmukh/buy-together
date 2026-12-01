@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/utils/price_format.dart';
+import '../../core/utils/picked_property_image.dart';
+import '../../core/utils/property_image_picker.dart';
 import '../../ui/design_system.dart';
 import 'admin_error.dart';
 import 'admin_navigation.dart';
@@ -11,6 +15,7 @@ abstract class AdminPropertiesRepository {
   Future<Map<String, dynamic>> list({String? status});
   Future<Map<String, dynamic>> save(Map<String, dynamic> data, {String? id});
   Future<void> delete(String id);
+  Future<void> uploadImage(String id, Uint8List bytes, String filename);
   Future<void> removeImage(String id, String imageUrl);
 }
 
@@ -44,6 +49,15 @@ class ApiAdminPropertiesRepository implements AdminPropertiesRepository {
   @override
   Future<void> delete(String id) async {
     await ApiClient.instance.delete('/admin/properties/$id');
+  }
+
+  @override
+  Future<void> uploadImage(String id, Uint8List bytes, String filename) async {
+    await ApiClient.instance.uploadFile(
+      '/admin/properties/$id/images',
+      bytes: bytes,
+      filename: filename,
+    );
   }
 
   @override
@@ -205,7 +219,7 @@ class _AdminPropertiesScreenState extends State<_AdminPropertiesContent> {
           onPressed: () => Navigator.maybePop(context),
         ),
       ),
-      bottomNavigationBar: const AdminNavigation(currentIndex: 4),
+      bottomNavigationBar: const AdminNavigation(currentIndex: 3),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _failed
@@ -454,12 +468,15 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
   late final List<String> _images = List<String>.from(
     widget.property?['images'] ?? const [],
   );
+  final List<PickedPropertyImage> _newPhotos = [];
+  String? _savedPropertyId;
   bool _saving = false;
 
   String _value(String key, [String fallback = '']) =>
       widget.property?[key]?.toString() ?? fallback;
   String get _id =>
-      (widget.property?['_id'] ?? widget.property?['id'] ?? '').toString();
+      (_savedPropertyId ?? widget.property?['_id'] ?? widget.property?['id'] ?? '')
+          .toString();
 
   @override
   void dispose() {
@@ -493,6 +510,49 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
       return '$label must be between $min and $max.';
     }
     return null;
+  }
+
+  Future<void> _pickPhotos() async {
+    final remaining = 5 - _images.length - _newPhotos.length;
+    if (remaining <= 0) {
+      _showMessage('A property can have at most 5 photos.');
+      return;
+    }
+    try {
+      final selected = await pickPropertyImages();
+      if (!mounted) return;
+      if (selected.isEmpty) return;
+      final accepted = <PickedPropertyImage>[];
+      var skipped = 0;
+      for (final image in selected) {
+        final extension = image.filename.split('.').last.toLowerCase();
+        final validType = const {'jpg', 'jpeg', 'png', 'webp'}.contains(extension) &&
+            const {'image/jpeg', 'image/png', 'image/webp'}
+                .contains(image.mimeType.toLowerCase());
+        if (!validType || image.bytes.lengthInBytes > 5 * 1024 * 1024) {
+          skipped++;
+          continue;
+        }
+        if (accepted.length >= remaining) {
+          skipped++;
+          continue;
+        }
+        accepted.add(image);
+      }
+      setState(() => _newPhotos.addAll(accepted));
+      if (accepted.isEmpty && skipped == 0) {
+        _showMessage('The selected photos could not be read. Try again.');
+      }
+      if (skipped > 0) {
+        _showMessage(
+          'Some photos were skipped. Choose up to 5 JPG, PNG, or WebP files under 5 MB each.',
+        );
+      }
+    } on UnsupportedError catch (error) {
+      _showMessage(error.message?.toString() ?? 'Photo uploads are unavailable.');
+    } catch (error) {
+      _showMessage(adminErrorMessage(error));
+    }
   }
 
   Future<void> _removeSavedPhoto(String url) async {
@@ -532,11 +592,16 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
       };
       final property = await widget.repository.save(
         body,
-        id: widget.property == null ? null : _id,
+        id: widget.property == null && _savedPropertyId == null ? null : _id,
       );
       final id = (property['_id'] ?? property['id'] ?? _id).toString();
       if (id.isEmpty) {
         throw StateError('The saved property did not include an ID.');
+      }
+      _savedPropertyId = id;
+      for (final photo in List<PickedPropertyImage>.from(_newPhotos)) {
+        await widget.repository.uploadImage(id, photo.bytes, photo.filename);
+        if (mounted) setState(() => _newPhotos.remove(photo));
       }
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -691,9 +756,16 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    'Photos (${_images.length}/5)',
+                    'Photos (${_images.length + _newPhotos.length}/5)',
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
+                  if (_newPhotos.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Save property to upload the selected photos.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.sm),
                   Wrap(
                     spacing: AppSpacing.sm,
@@ -703,6 +775,17 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
                         _photoTile(
                           _savedImage(url),
                           () => _removeSavedPhoto(url),
+                        ),
+                      for (final photo in _newPhotos)
+                        _photoTile(
+                          Image.memory(photo.bytes, fit: BoxFit.cover),
+                          () => setState(() => _newPhotos.remove(photo)),
+                        ),
+                      if (_images.length + _newPhotos.length < 5)
+                        OutlinedButton.icon(
+                          onPressed: _saving ? null : _pickPhotos,
+                          icon: const Icon(Icons.add_photo_alternate_outlined),
+                          label: const Text('Add photos'),
                         ),
                     ],
                   ),

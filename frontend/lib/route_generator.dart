@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'Screens/Auth/login_screen.dart';
 import 'Screens/Auth/onboarding_screen.dart';
 import 'Screens/admin/admin_dashboard_screen.dart';
-import 'Screens/admin/admin_categories_screen.dart';
+import 'Screens/admin/admin_profile_screen.dart';
 import 'Screens/admin/admin_users_screen.dart';
 import 'Screens/admin/admin_properties_screen.dart';
 import 'Screens/admin/admin_slots_screen.dart';
@@ -38,18 +38,15 @@ class AppRouter {
       case '/home':
         return _page(settings, const HomeScreen());
       case '/slots':
-        final category = args is Map
-            ? Map<String, dynamic>.from(args)
-            : <String, dynamic>{};
+        final category =
+            args is Map ? Map<String, dynamic>.from(args) : <String, dynamic>{};
         return _page(
           settings,
           SlotsScreen(
-            categoryId:
-                category['categoryId']?.toString() ??
+            categoryId: category['categoryId']?.toString() ??
                 category['_id']?.toString() ??
                 '',
-            categoryName:
-                category['categoryName']?.toString() ??
+            categoryName: category['categoryName']?.toString() ??
                 category['name']?.toString() ??
                 'Slots',
             searchQuery: category['search']?.toString() ?? '',
@@ -63,14 +60,20 @@ class AppRouter {
       case '/slots/mine':
         return _page(settings, const MySlotsScreen());
       case '/slots/create':
-        final values = args is Map
-            ? Map<String, dynamic>.from(args)
-            : <String, dynamic>{};
+        final values =
+            args is Map ? Map<String, dynamic>.from(args) : <String, dynamic>{};
         return _page(
           settings,
           SlotCreateScreen(
             categoryId: values['categoryId']?.toString(),
             categoryName: values['categoryName']?.toString(),
+            initialProductName: values['productName']?.toString(),
+            initialDescription: values['description']?.toString(),
+            initialCity: values['city']?.toString(),
+            openCreatedSlot: values['openCreatedSlot'] == true,
+            propertySummary: values['propertySummary'] is Map
+                ? Map<String, dynamic>.from(values['propertySummary'] as Map)
+                : null,
           ),
         );
       case '/groups':
@@ -85,8 +88,8 @@ class AppRouter {
         return _page(settings, const UserAddressScreen());
       case '/admin':
         return _page(settings, const AdminDashboardScreen());
-      case '/admin/categories':
-        return _page(settings, const AdminCategoriesScreen());
+      case '/admin/profile':
+        return _page(settings, const AdminProfileScreen());
       case '/admin/users':
         return _page(settings, const AdminUsersScreen());
       case '/admin/properties':

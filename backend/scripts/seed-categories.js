@@ -7,7 +7,7 @@ const categories = [
   ['Electronics & Gadgets', 'electronics-gadgets'],
   ['Machinery', 'machinery'],
   ['Construction Material', 'construction-material'],
-  ['Property Buying', 'property-buying'],
+  ['Property', 'property-buying'],
   ['Flat and Plot', 'flat-and-plot'],
 ];
 

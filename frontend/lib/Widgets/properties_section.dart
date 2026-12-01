@@ -7,9 +7,14 @@ import '../models/property_ad.dart';
 import '../ui/design_system.dart';
 
 class PropertiesSection extends StatelessWidget {
-  const PropertiesSection({super.key, required this.properties});
+  const PropertiesSection({
+    super.key,
+    required this.properties,
+    this.propertyCategoryId,
+  });
 
   final List<PropertyAd> properties;
+  final String? propertyCategoryId;
 
   @override
   Widget build(BuildContext context) {
@@ -82,87 +87,163 @@ class PropertiesSection extends StatelessWidget {
           .toDouble();
 
   Future<void> _showPropertyDetails(
-    BuildContext context,
+    BuildContext pageContext,
     PropertyAd property,
-  ) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: AppColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-    ),
-    builder: (context) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
+  ) =>
+      showModalBottomSheet<void>(
+        context: pageContext,
+        isScrollControlled: true,
+        backgroundColor: AppColors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: _PropertyImage(
-                  property: property,
-                  placeholderIconSize: 40,
+        builder: (sheetContext) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: _PropertyImage(
+                      property: property,
+                      placeholderIconSize: 40,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              property.title,
-              style: const TextStyle(
-                color: AppColors.headingColor,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            _locality(property),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '${formatPriceInr(property.priceInr)} · ${_formatArea(property.areaSqFt)} sq ft',
-              style: const TextStyle(
-                color: AppColors.emerald,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              property.description,
-              style: const TextStyle(
-                color: AppColors.bodyColor,
-                fontSize: 14,
-                height: 1.45,
-              ),
-            ),
-            if (property.isSample) ...[
-              const SizedBox(height: AppSpacing.md),
-              const Text(
-                'Sample listing',
-                style: TextStyle(
-                  color: AppColors.captionColor,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  property.title,
+                  style: const TextStyle(
+                    color: AppColors.headingColor,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.lg),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close'),
+                const SizedBox(height: AppSpacing.xs),
+                _locality(property),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  '${formatPriceInr(property.priceInr)} · ${_formatArea(property.areaSqFt)} sq ft',
+                  style: const TextStyle(
+                    color: AppColors.emerald,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  property.description,
+                  style: const TextStyle(
+                    color: AppColors.bodyColor,
+                    fontSize: 14,
+                    height: 1.45,
+                  ),
+                ),
+                if (property.isSample) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  const Text(
+                    'Sample listing',
+                    style: TextStyle(
+                      color: AppColors.captionColor,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                FilledButton(
+                  onPressed: () => _createPropertySlot(
+                    pageContext,
+                    sheetContext,
+                    property,
+                  ),
+                  child: const Text('Create slot for this property'),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
+
+  Future<void> _createPropertySlot(
+    BuildContext pageContext,
+    BuildContext sheetContext,
+    PropertyAd property,
+  ) async {
+    String? categoryId = propertyCategoryId;
+    if (categoryId == null || categoryId.isEmpty) {
+      try {
+        final response = await ApiClient.instance.get<List<dynamic>>(
+          '/categories',
+        );
+        for (final row in response.data ?? const []) {
+          if (row is Map &&
+              row['slug']?.toString().toLowerCase() == 'property-buying' &&
+              row['kind']?.toString().toUpperCase() != 'LISTING') {
+            categoryId = (row['_id'] ?? row['id'])?.toString();
+            break;
+          }
+        }
+      } catch (_) {
+        categoryId = null;
+      }
+    }
+
+    if (!pageContext.mounted || !sheetContext.mounted) return;
+
+    if (categoryId == null || categoryId.isEmpty) {
+      ScaffoldMessenger.of(pageContext).showSnackBar(
+        const SnackBar(content: Text('Property slots are not available yet.')),
+      );
+      return;
+    }
+
+    final navigator = Navigator.of(pageContext);
+    final city = property.city.trim().isNotEmpty
+        ? property.city.trim()
+        : property.locality.split(',').last.trim();
+    final title = property.title.trim();
+    final productName = title.split(RegExp(r'\s+')).length > 1
+        ? title
+        : '$title ${city.isEmpty ? 'Property' : city}';
+    final details = [
+      property.locality,
+      'Price: ${formatPriceInr(property.priceInr)}',
+      'Area: ${NumberFormat.decimalPattern('en_IN').format(property.areaSqFt)} sq ft',
+      property.shortDescription,
+    ].where((part) => part.trim().isNotEmpty).join('. ');
+
+    Navigator.of(sheetContext).pop();
+    navigator.pushNamed(
+      '/slots/create',
+      arguments: {
+        'categoryId': categoryId,
+        'categoryName': 'Property',
+        'productName': productName,
+        'description':
+            details.length > 300 ? details.substring(0, 300) : details,
+        'city': city,
+        'openCreatedSlot': true,
+        'propertySummary': {
+          'title': property.title,
+          'locality': property.locality,
+          'price': formatPriceInr(property.priceInr),
+          'area': '${_formatArea(property.areaSqFt)} sq ft',
+          'imageUrl': property.imageUrl,
+        },
+      },
+    );
+  }
 }
 
 class _PropertyTile extends StatelessWidget {
@@ -302,30 +383,32 @@ class _PropertyImage extends StatelessWidget {
   }
 
   Widget _placeholder() => Container(
-    color: AppColors.ivory,
-    alignment: Alignment.center,
-    child: Icon(
-      property.type == 'flat' ? Icons.apartment_outlined : Icons.map_outlined,
-      size: placeholderIconSize,
-      color: AppColors.captionColor,
-    ),
-  );
+        color: AppColors.ivory,
+        alignment: Alignment.center,
+        child: Icon(
+          property.type == 'flat'
+              ? Icons.apartment_outlined
+              : Icons.map_outlined,
+          size: placeholderIconSize,
+          color: AppColors.captionColor,
+        ),
+      );
 }
 
 Widget _locality(PropertyAd property) => Row(
-  children: [
-    const Icon(AppIcons.mapPin, size: 12, color: AppColors.captionColor),
-    const SizedBox(width: AppSpacing.xs),
-    Expanded(
-      child: Text(
-        property.locality,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: AppColors.captionColor, fontSize: 10),
-      ),
-    ),
-  ],
-);
+      children: [
+        const Icon(AppIcons.mapPin, size: 12, color: AppColors.captionColor),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: Text(
+            property.locality,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: AppColors.captionColor, fontSize: 10),
+          ),
+        ),
+      ],
+    );
 
 String _formatArea(int area) =>
     NumberFormat.decimalPattern('en_IN').format(area);
