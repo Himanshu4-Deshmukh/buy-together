@@ -4,8 +4,11 @@ import { Booking, BookingSchema, Category, CategorySchema, Notification, Notific
 import { SlotsService } from './slots.service';
 import { lastJoinDateFromDeadline } from './deadline.util';
 import { BookingsService } from '../bookings/bookings.service';
+const { assertSafeDatabaseUri, OVERRIDE_FLAG } = require('../../scripts/database-safety');
 
-const integration = process.env.MONGODB_URI ? describe : describe.skip;
+const testDatabaseUri = process.env.MONGODB_TEST_URI;
+if (testDatabaseUri) assertSafeDatabaseUri(testDatabaseUri, process.argv.includes(OVERRIDE_FLAG), 'MONGODB_TEST_URI');
+const integration = testDatabaseUri ? describe : describe.skip;
 
 integration('slot booking integration', () => {
   let connection: mongoose.Connection;
@@ -26,7 +29,7 @@ integration('slot booking integration', () => {
   };
 
   beforeAll(async () => {
-    connection = await mongoose.createConnection(process.env.MONGODB_URI!).asPromise();
+    connection = await mongoose.createConnection(testDatabaseUri!).asPromise();
     slots = connection.model(Slot.name, useCollection(SlotSchema, 'slots'));
     members = connection.model(SlotMember.name, useCollection(SlotMemberSchema, 'members'));
     bookings = connection.model(Booking.name, useCollection(BookingSchema, 'bookings'));
@@ -72,6 +75,34 @@ integration('slot booking integration', () => {
     expect((await slots.findById(slot.slot._id)).participantCount).toBe(userIds.length + 1);
     await expect(service.join(String(slot.slot._id), userIds[0])).rejects.toThrow('already joined');
     expect(await notifications.countDocuments({ type: 'SLOT_CONGRATULATIONS', 'data.slotId': String(slot.slot._id) })).toBe(userIds.length + 1);
+  }, 30000);
+
+  it('rejects slot creation for a listing category and excludes listing slots from public and personal lists', async () => {
+    const listingCategory = await categories.create({
+      name: `${prefix} Flat and Plot`, slug: `${prefix}-listing`, kind: 'LISTING', isActive: true,
+    });
+    const ownerId = new Types.ObjectId();
+    const invalidCreate = {
+      categoryId: String(listingCategory._id), productName: 'Listing category item',
+      description: 'This category is for property listings only.', quantityPerUser: 1,
+      city: 'Listing Test City', lastDate: new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10),
+    };
+    await expect(service.create(ownerId.toString(), invalidCreate as any))
+      .rejects.toThrow('This category is for property listings and does not accept group slots');
+
+    const listingSlot = await slots.create({
+      creatorId: ownerId, categoryId: listingCategory._id, productName: 'Legacy property slot',
+      description: 'A slot created before the category became a listing category.',
+      quantityPerUser: 1, city: 'Listing Test City', deadline: new Date(Date.now() + 86_400_000),
+      participantCount: 1, status: 'OPEN',
+    });
+    await members.create({ slotId: listingSlot._id, userId: ownerId, quantityPerUser: 1 });
+
+    const publicRows = await service.list(undefined, 'Listing Test City');
+    const mine = await service.mine(ownerId.toString());
+    expect(publicRows).toEqual([]);
+    expect(mine.items).toEqual([]);
+    await expect(service.get(String(listingSlot._id))).rejects.toThrow('Slot not found');
   }, 30000);
 
   it('does not book a member who leaves, and rejects leave/join after the buying period', async () => {

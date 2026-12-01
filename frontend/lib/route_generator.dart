@@ -6,6 +6,11 @@ import 'Screens/admin/admin_dashboard_screen.dart';
 import 'Screens/admin/admin_categories_screen.dart';
 import 'Screens/admin/admin_users_screen.dart';
 import 'Screens/admin/admin_construction_orders_screen.dart';
+import 'Screens/admin/admin_properties_screen.dart';
+import 'Screens/admin/admin_slots_screen.dart';
+import 'Screens/admin/admin_slot_detail_screen.dart';
+import 'Screens/admin/admin_bookings_screen.dart';
+import 'Screens/admin/admin_activity_screen.dart';
 import 'Screens/admin/access_screen.dart';
 import 'Screens/bookings_screen.dart';
 import 'Screens/construction_materials_screen.dart';
@@ -39,15 +44,18 @@ class AppRouter {
       case '/home':
         return _page(settings, const HomeScreen());
       case '/slots':
-        final category =
-            args is Map ? Map<String, dynamic>.from(args) : <String, dynamic>{};
+        final category = args is Map
+            ? Map<String, dynamic>.from(args)
+            : <String, dynamic>{};
         return _page(
           settings,
           SlotsScreen(
-            categoryId: category['categoryId']?.toString() ??
+            categoryId:
+                category['categoryId']?.toString() ??
                 category['_id']?.toString() ??
                 '',
-            categoryName: category['categoryName']?.toString() ??
+            categoryName:
+                category['categoryName']?.toString() ??
                 category['name']?.toString() ??
                 'Slots',
             searchQuery: category['search']?.toString() ?? '',
@@ -96,8 +104,9 @@ class AppRouter {
       case '/slots/mine':
         return _page(settings, const MySlotsScreen());
       case '/slots/create':
-        final values =
-            args is Map ? Map<String, dynamic>.from(args) : <String, dynamic>{};
+        final values = args is Map
+            ? Map<String, dynamic>.from(args)
+            : <String, dynamic>{};
         return _page(
           settings,
           SlotCreateScreen(
@@ -159,6 +168,24 @@ class AppRouter {
         return _page(settings, const AdminUsersScreen());
       case '/admin/construction-orders':
         return _page(settings, const AdminConstructionOrdersScreen());
+      case '/admin/properties':
+        return _page(settings, const AdminPropertiesScreen());
+      case '/admin/slots':
+        return _page(settings, const AdminSlotsScreen());
+      case '/admin/slots/detail':
+        return _page(
+          settings,
+          AdminSlotDetailScreen(slotId: args?.toString() ?? ''),
+        );
+      case '/admin/bookings':
+        return _page(settings, const AdminBookingsScreen());
+      case '/admin/bookings/detail':
+        return _page(
+          settings,
+          AdminBookingDetailScreen(bookingId: args?.toString() ?? ''),
+        );
+      case '/admin/activity':
+        return _page(settings, const AdminActivityScreen());
       case '/access-denied':
         return _page(settings, const AccessDeniedScreen());
       case '/help':

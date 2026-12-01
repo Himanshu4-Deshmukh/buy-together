@@ -1,15 +1,16 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
+const { assertSafeDatabaseUri, OVERRIDE_FLAG } = require('./database-safety');
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date();
 const inDays = (days) => new Date(now.getTime() + days * DAY);
-const DEMO_PASSWORD = 'Demo@12345';
 const CATEGORIES = [
   ['Electronics & Gadgets', 'electronics-gadgets'], ['Automobile', 'automobile'],
   ['Machinery', 'machinery'], ['Construction Material', 'construction-material'],
   ['Home & Furniture', 'home-furniture'], ['Fashion', 'fashion'],
+  ['Flat and Plot', 'flat-and-plot'],
 ];
 const BASE_DISCOUNT_PERCENT = Number(process.env.BASE_DISCOUNT_PERCENT || 1.0);
 const FINAL_DISCOUNT_PERCENT = Number(process.env.FINAL_DISCOUNT_PERCENT || 1.5);
@@ -21,8 +22,12 @@ const discountAt = (createdAt, deadline, now) => {
 
 async function run() {
   if (!process.env.MONGODB_URI) throw new Error('Set MONGODB_URI in backend/.env');
+  assertSafeDatabaseUri(process.env.MONGODB_URI, process.argv.includes(OVERRIDE_FLAG));
+  if (!process.env.SEED_DEMO_PASSWORD || !process.env.SEED_ADMIN_PASSWORD) {
+    throw new Error('Set SEED_DEMO_PASSWORD and SEED_ADMIN_PASSWORD in backend/.env');
+  }
   const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@buytogether.com').toLowerCase().trim();
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'Admin@1234567890';
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
   if (adminPassword.length < 16) throw new Error('SEED_ADMIN_PASSWORD must be at least 16 characters');
   await mongoose.connect(process.env.MONGODB_URI);
   const db = mongoose.connection.db;
@@ -32,13 +37,13 @@ async function run() {
   }
   const categories = {};
   for (const [name, slug] of CATEGORIES) {
-    await db.collection('categories').updateOne({ slug }, { $set: { name, slug, isActive: true, updatedAt: now }, $setOnInsert: { createdAt: now } }, { upsert: true });
+    await db.collection('categories').updateOne({ slug }, { $set: { name, slug, isActive: true, kind: slug === 'flat-and-plot' ? 'LISTING' : 'SLOT', updatedAt: now }, $setOnInsert: { createdAt: now } }, { upsert: true });
     categories[slug] = (await db.collection('categories').findOne({ slug }))._id;
   }
   try { await db.dropCollection('discount_tiers'); }
   catch (error) { if (error.codeName !== 'NamespaceNotFound' && error.code !== 26) throw error; }
 
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+  const passwordHash = await bcrypt.hash(process.env.SEED_DEMO_PASSWORD, 12);
   const userDefs = [
     { key: 'admin', name: process.env.SEED_ADMIN_NAME || 'Super Admin', email: adminEmail, roles: ['CUSTOMER', 'ADMIN', 'SUPER_ADMIN'], passwordHash: await bcrypt.hash(adminPassword, 12) },
     { key: 'aarav', name: 'Aarav Sharma', email: 'aarav@example.com', roles: ['CUSTOMER'], passwordHash },
@@ -110,13 +115,29 @@ async function run() {
       }
     }
   }
+  const sampleProperties = [
+    {
+      type: 'FLAT', title: '2 BHK Flat', locality: 'Dharampeth, Nagpur', city: 'Nagpur',
+      priceInr: 4500000, areaSqFt: 1050, bedrooms: 2,
+      description: 'East-facing flat on the 3rd floor with covered parking, lift and 24x7 security. Close to schools and the market.',
+    },
+    {
+      type: 'PLOT', title: 'Corner plot', locality: 'Wardha Road, Nagpur', city: 'Nagpur',
+      priceInr: 1800000, areaSqFt: 1500,
+      description: 'Corner residential plot with a clear title, a 30 ft road and a water connection nearby. Ideal for building your own home.',
+    },
+  ];
+  for (const property of sampleProperties) {
+    await db.collection('properties').updateOne(
+      { isSample: true, title: property.title, locality: property.locality, city: property.city },
+      { $set: { ...property, images: [], isFeatured: true, isSample: true, status: 'PUBLISHED', createdBy: users.admin, updatedAt: now }, $setOnInsert: { createdAt: now } },
+      { upsert: true },
+    );
+  }
   console.log('Slot demo data ready.');
-  console.log(`Admin: ${adminEmail} / (SEED_ADMIN_PASSWORD)`);
-  console.log(`Customer: aarav@example.com / ${DEMO_PASSWORD}`);
-  console.log(`Customer: diya@example.com / ${DEMO_PASSWORD}`);
-  console.log(`Customer: kabir@example.com / ${DEMO_PASSWORD}`);
-  console.log(`Customer: nisha@example.com / ${DEMO_PASSWORD}`);
-  console.log(`Categories: ${Object.keys(categories).length}; slots: ${await db.collection('slots').countDocuments()}`);
+  console.log(`Admin account: ${adminEmail}`);
+  console.log('Demo customer accounts are ready. Credentials are configured in the environment.');
+  console.log(`Categories: ${Object.keys(categories).length}; slots: ${await db.collection('slots').countDocuments()}; properties: ${await db.collection('properties').countDocuments()}`);
 }
 
-run().catch((error) => { console.error(error); process.exitCode = 1; }).finally(() => mongoose.disconnect());
+run().catch((error) => { console.error(error?.code === 'UNSAFE_DATABASE' ? error.message : 'Demo seeding failed. Check the database and seed configuration.'); process.exitCode = 1; }).finally(() => mongoose.disconnect());

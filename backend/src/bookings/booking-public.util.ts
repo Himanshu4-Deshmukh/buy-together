@@ -1,5 +1,5 @@
 export function presentBooking(booking: any) {
-  const visible = booking.discountVisible !== false;
+  const visible = booking.discountVisible === true;
   if (visible) return { ...booking, discountStatus: 'READY', discountVisible: true };
   const { lockedDiscountPercent: _lockedDiscountPercent, finalPrice: _finalPrice, discountVisible: _discountVisible, ...publicBooking } = booking;
   return {

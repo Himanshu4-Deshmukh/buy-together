@@ -2,10 +2,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Base host only (no /api/v1 suffix). Override for a physical device or
-/// Android emulator with `--dart-define=API_BASE_URL=http://<host>:3000`
+/// Android emulator with `--dart-define=API_BASE_URL=http://<host>:3001`
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'http://localhost:3000',
+  defaultValue: 'http://localhost:3001',
 );
 
 class ApiClient {
@@ -13,58 +13,62 @@ class ApiClient {
   String? _refreshSourceToken;
 
   ApiClient._() {
-    dio = Dio(BaseOptions(
-      baseUrl: apiBaseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 20),
-      contentType: Headers.jsonContentType,
-    ));
-    dio.interceptors.add(InterceptorsWrapper(
-      onRequest: (options, handler) async {
-        final token = await _storage.read(key: 'accessToken');
-        if (token != null) options.headers['Authorization'] = 'Bearer $token';
-        handler.next(options);
-      },
-      onError: (error, handler) async {
-        final request = error.requestOptions;
-        if (request.path.contains('/auth/')) {
-          handler.next(error);
-          return;
-        }
-        if (error.response?.statusCode != 401 ||
-            request.extra['refreshAttempted'] == true) {
-          handler.next(error);
-          return;
-        }
-        final refreshToken = await _storage.read(key: 'refreshToken');
-        if (refreshToken == null) {
-          handler.next(error);
-          return;
-        }
-        late final Map<String, String> tokens;
-        if (_refreshFuture == null || _refreshSourceToken != refreshToken) {
-          _refreshSourceToken = refreshToken;
-          _refreshFuture = _rotateTokens(refreshToken);
-        }
-        final sharedRefresh = _refreshFuture!;
-        try {
-          tokens = await sharedRefresh;
-        } catch (_) {
-          await _storage.delete(key: 'accessToken');
-          await _storage.delete(key: 'refreshToken');
-          handler.next(error);
-          return;
-        }
-        try {
-          final access = tokens['accessToken']!;
-          request.headers['Authorization'] = 'Bearer $access';
-          request.extra['refreshAttempted'] = true;
-          handler.resolve(await dio.fetch(request));
-        } catch (_) {
-          handler.next(error);
-        }
-      },
-    ));
+    dio = Dio(
+      BaseOptions(
+        baseUrl: apiBaseUrl,
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 20),
+        contentType: Headers.jsonContentType,
+      ),
+    );
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          final token = await _storage.read(key: 'accessToken');
+          if (token != null) options.headers['Authorization'] = 'Bearer $token';
+          handler.next(options);
+        },
+        onError: (error, handler) async {
+          final request = error.requestOptions;
+          if (request.path.contains('/auth/')) {
+            handler.next(error);
+            return;
+          }
+          if (error.response?.statusCode != 401 ||
+              request.extra['refreshAttempted'] == true) {
+            handler.next(error);
+            return;
+          }
+          final refreshToken = await _storage.read(key: 'refreshToken');
+          if (refreshToken == null) {
+            handler.next(error);
+            return;
+          }
+          late final Map<String, String> tokens;
+          if (_refreshFuture == null || _refreshSourceToken != refreshToken) {
+            _refreshSourceToken = refreshToken;
+            _refreshFuture = _rotateTokens(refreshToken);
+          }
+          final sharedRefresh = _refreshFuture!;
+          try {
+            tokens = await sharedRefresh;
+          } catch (_) {
+            await _storage.delete(key: 'accessToken');
+            await _storage.delete(key: 'refreshToken');
+            handler.next(error);
+            return;
+          }
+          try {
+            final access = tokens['accessToken']!;
+            request.headers['Authorization'] = 'Bearer $access';
+            request.extra['refreshAttempted'] = true;
+            handler.resolve(await dio.fetch(request));
+          } catch (_) {
+            handler.next(error);
+          }
+        },
+      ),
+    );
   }
 
   static final ApiClient instance = ApiClient._();
@@ -73,8 +77,10 @@ class ApiClient {
 
   Future<Map<String, String>> _rotateTokens(String refreshToken) async {
     final refreshDio = Dio(BaseOptions(baseUrl: apiBaseUrl));
-    final response = await refreshDio
-        .post('/api/v1/auth/refresh', data: {'refreshToken': refreshToken});
+    final response = await refreshDio.post(
+      '/api/v1/auth/refresh',
+      data: {'refreshToken': refreshToken},
+    );
     final access = response.data['accessToken'] as String;
     final rotated = response.data['refreshToken'] as String;
     await _storage.write(key: 'accessToken', value: access);
@@ -94,7 +100,24 @@ class ApiClient {
   Future<Response<T>> patch<T>(String path, {Object? data}) =>
       dio.patch<T>(_path(path), data: data);
 
-  Future<Response<T>> delete<T>(String path) => dio.delete<T>(_path(path));
+  Future<Response<T>> delete<T>(String path, {Object? data}) =>
+      dio.delete<T>(_path(path), data: data);
+
+  Future<Response<T>> uploadFile<T>(
+    String path, {
+    required List<int> bytes,
+    required String filename,
+    String fieldName = 'file',
+  }) {
+    final body = FormData.fromMap({
+      fieldName: MultipartFile.fromBytes(bytes, filename: filename),
+    });
+    return dio.post<T>(
+      _path(path),
+      data: body,
+      options: Options(contentType: Headers.multipartFormDataContentType),
+    );
+  }
 
   Future<List<dynamic>> list(String path, {Map<String, dynamic>? query}) async {
     final response = await get<dynamic>(path, query: query);

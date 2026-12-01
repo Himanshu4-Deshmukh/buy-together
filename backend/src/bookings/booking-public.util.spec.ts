@@ -17,6 +17,13 @@ describe('booking response disclosure', () => {
     expect(result).not.toHaveProperty('finalPrice');
   });
 
+  it('hides locked discount fields for legacy records without a visibility flag', () => {
+    const result = presentBooking({ lockedDiscountPercent: 4, finalPrice: 96 });
+    expect(result.discountStatus).toBe('BEING_FINALISED');
+    expect(result).not.toHaveProperty('lockedDiscountPercent');
+    expect(result).not.toHaveProperty('finalPrice');
+  });
+
   it('returns locked values after reveal', () => {
     const result = presentBooking({ ...source, discountVisible: true });
     expect(result.discountStatus).toBe('READY');
