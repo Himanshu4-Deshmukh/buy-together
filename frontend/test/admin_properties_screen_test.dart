@@ -93,7 +93,7 @@ void main() {
     expect(find.text('No properties found.'), findsOneWidget);
   });
 
-  testWidgets('shows listing data, status, type, featured badge, and price', (
+  testWidgets('shows listing data without exposing its price', (
     tester,
   ) async {
     final repository = FakeAdminPropertiesRepository()
@@ -116,7 +116,7 @@ void main() {
     expect(find.text('Published'), findsOneWidget);
     expect(find.text('Flat'), findsOneWidget);
     expect(find.text('Featured'), findsOneWidget);
-    expect(find.text('₹45 L'), findsOneWidget);
+    expect(find.text('Price in rupees'), findsNothing);
   });
 
   testWidgets('validates required fields before saving', (tester) async {
@@ -133,7 +133,7 @@ void main() {
       find.text('Locality must be at least 2 characters.'),
       findsOneWidget,
     );
-    expect(find.text('Enter a whole-number price.'), findsOneWidget);
+    expect(find.text('Enter a whole-number area.'), findsOneWidget);
     expect(
       find.text('Description must be at least 10 characters.'),
       findsOneWidget,

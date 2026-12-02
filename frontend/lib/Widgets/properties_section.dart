@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../core/network/api_client.dart';
-import '../core/utils/price_format.dart';
 import '../models/property_ad.dart';
 import '../ui/design_system.dart';
 
@@ -133,11 +132,10 @@ class PropertiesSection extends StatelessWidget {
                 _locality(property),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  '${formatPriceInr(property.priceInr)} · ${_formatArea(property.areaSqFt)} sq ft',
+                  'Area: ${_formatArea(property.areaSqFt)} sq ft',
                   style: const TextStyle(
-                    color: AppColors.emerald,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                    color: AppColors.captionColor,
+                    fontSize: 14,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -218,7 +216,6 @@ class PropertiesSection extends StatelessWidget {
         : '$title ${city.isEmpty ? 'Property' : city}';
     final details = [
       property.locality,
-      'Price: ${formatPriceInr(property.priceInr)}',
       'Area: ${NumberFormat.decimalPattern('en_IN').format(property.areaSqFt)} sq ft',
       property.shortDescription,
     ].where((part) => part.trim().isNotEmpty).join('. ');
@@ -237,7 +234,6 @@ class PropertiesSection extends StatelessWidget {
         'propertySummary': {
           'title': property.title,
           'locality': property.locality,
-          'price': formatPriceInr(property.priceInr),
           'area': '${_formatArea(property.areaSqFt)} sq ft',
           'imageUrl': property.imageUrl,
         },
@@ -254,8 +250,7 @@ class _PropertyTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label =
-        '${property.title}, ${property.locality}, ${_spokenPrice(property.priceInr)}';
+    final label = '${property.title}, ${property.locality}';
 
     return Semantics(
       button: true,
@@ -310,39 +305,14 @@ class _PropertyTile extends StatelessWidget {
                           height: 1.2,
                         ),
                       ),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              formatPriceInr(property.priceInr),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.emerald,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const Text(
-                            ' · ',
-                            style: TextStyle(
-                              color: AppColors.captionColor,
-                              fontSize: 11,
-                            ),
-                          ),
-                          Flexible(
-                            child: Text(
-                              '${_formatArea(property.areaSqFt)} sq ft',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.captionColor,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ),
-                        ],
+                      Text(
+                        '${_formatArea(property.areaSqFt)} sq ft',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.captionColor,
+                          fontSize: 11,
+                        ),
                       ),
                     ],
                   ),
@@ -412,16 +382,3 @@ Widget _locality(PropertyAd property) => Row(
 
 String _formatArea(int area) =>
     NumberFormat.decimalPattern('en_IN').format(area);
-
-String _spokenPrice(int price) {
-  if (price >= 10000000) {
-    return '${_spokenAmount(price / 10000000)} crore rupees';
-  }
-  if (price >= 100000) {
-    return '${_spokenAmount(price / 100000)} lakh rupees';
-  }
-  return '$price rupees';
-}
-
-String _spokenAmount(double amount) =>
-    amount.toStringAsFixed(amount.truncateToDouble() == amount ? 0 : 1);

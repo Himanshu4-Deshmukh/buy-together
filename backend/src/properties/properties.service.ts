@@ -22,23 +22,12 @@ export class PropertiesService {
       const search = new RegExp(escapeRegex(query.q.trim()), 'i');
       filter.$or = [{ title: search }, { locality: search }];
     }
-    if (query.minPrice != null || query.maxPrice != null) {
-      filter.priceInr = {
-        ...(query.minPrice != null && { $gte: query.minPrice }),
-        ...(query.maxPrice != null && { $lte: query.maxPrice }),
-      };
-    }
     if (query.featured === true) filter.isFeatured = true;
-    const sort = query.sort === 'priceAsc'
-      ? { priceInr: 1, _id: 1 }
-      : query.sort === 'priceDesc'
-        ? { priceInr: -1, _id: -1 }
-        : { createdAt: -1, _id: -1 };
-    return this.paginate(filter, page, limit, sort);
+    return this.paginate(filter, page, limit, { createdAt: -1, _id: -1 });
   }
 
   async getPublic(id: string) {
-    const property = await this.properties.findOne({ _id: validId(id), status: PropertyStatus.PUBLISHED }).lean();
+    const property = await this.properties.findOne({ _id: validId(id), status: PropertyStatus.PUBLISHED }).select('-priceInr').lean();
     if (!property) throw new NotFoundException('Property not found');
     return property;
   }
@@ -73,12 +62,12 @@ export class PropertiesService {
       property._id,
       update,
       { new: true, runValidators: true },
-    ).lean();
+    ).select('-priceInr').lean();
     return updated;
   }
 
   async delete(id: string, adminId: string) {
-    const property = await this.properties.findByIdAndDelete(validId(id)).lean();
+    const property = await this.properties.findByIdAndDelete(validId(id)).select('-priceInr').lean();
     if (!property) throw new NotFoundException('Property not found');
     await this.audit.write(adminId, 'PROPERTY_DELETED', 'PROPERTY', String(property._id), property.title);
     return property;
@@ -93,7 +82,7 @@ export class PropertiesService {
       },
       { $push: { images: imageUrl } },
       { new: true, runValidators: true },
-    ).lean();
+    ).select('-priceInr').lean();
     if (updated) return updated;
     if (!(await this.properties.exists({ _id: propertyId }))) throw new NotFoundException('Property not found');
     throw new BadRequestException('A property can have at most 5 images');
@@ -104,7 +93,7 @@ export class PropertiesService {
       { _id: validId(id), images: imageUrl },
       { $pull: { images: imageUrl } },
       { new: true },
-    ).lean();
+    ).select('-priceInr').lean();
     if (updated) return updated;
     if (!(await this.properties.exists({ _id: validId(id) }))) throw new NotFoundException('Property not found');
     throw new NotFoundException('Property image not found');
@@ -113,7 +102,7 @@ export class PropertiesService {
   private async paginate(filter: FilterQuery<Property>, page: number, limit: number, sort: any) {
     const skip = (page - 1) * limit;
     const [items, total] = await Promise.all([
-      this.properties.find(filter).sort(sort).skip(skip).limit(limit).lean(),
+      this.properties.find(filter).select('-priceInr').sort(sort).skip(skip).limit(limit).lean(),
       this.properties.countDocuments(filter),
     ]);
     return { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } };

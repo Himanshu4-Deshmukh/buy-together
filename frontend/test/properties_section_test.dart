@@ -17,7 +17,6 @@ const _testProperties = <PropertyAd>[
     type: 'flat',
     title: '2 BHK Flat',
     locality: 'Dharampeth, Nagpur',
-    priceInr: 4500000,
     areaSqFt: 1050,
     shortDescription: 'East-facing, 3rd floor, parking and lift.',
     description:
@@ -29,7 +28,6 @@ const _testProperties = <PropertyAd>[
     type: 'plot',
     title: 'Corner plot',
     locality: 'Wardha Road, Nagpur',
-    priceInr: 1800000,
     areaSqFt: 1500,
     shortDescription: '30 ft road, clear title, water nearby.',
     description:
@@ -89,7 +87,6 @@ void main() {
       type: 'flat',
       title: 'Test flat',
       locality: 'Nagpur',
-      priceInr: 4500000,
       areaSqFt: 1050,
       shortDescription: 'A sample property.',
       description: 'A full sample description.',

@@ -14,7 +14,6 @@ export class CreatePropertyDto {
   @ApiProperty() @IsString() @Length(3, 80) title: string;
   @ApiProperty() @IsString() @Length(2, 80) locality: string;
   @ApiProperty() @IsString() @Length(2, 60) city: string;
-  @ApiProperty() @Type(() => Number) @IsInt() @Min(1) @Max(100000000000) priceInr: number;
   @ApiProperty() @Type(() => Number) @IsInt() @Min(1) @Max(10000000) areaSqFt: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(20) bedrooms?: number;
   @ApiProperty() @IsString() @Length(10, 1500) description: string;
@@ -32,10 +31,8 @@ export class PropertyListQueryDto {
   @ApiPropertyOptional({ enum: PropertyType }) @IsOptional() @IsEnum(PropertyType) type?: PropertyType;
   @ApiPropertyOptional() @IsOptional() @IsString() city?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() q?: string;
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) minPrice?: number;
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) maxPrice?: number;
   @ApiPropertyOptional() @IsOptional() @Transform(({ value }) => value === true || value === 'true') @IsBoolean() featured?: boolean;
-  @ApiPropertyOptional({ enum: ['newest', 'priceAsc', 'priceDesc'] }) @IsOptional() @IsEnum(['newest', 'priceAsc', 'priceDesc']) sort?: 'newest' | 'priceAsc' | 'priceDesc';
+  @ApiPropertyOptional({ enum: ['newest'] }) @IsOptional() @IsEnum(['newest']) sort?: 'newest';
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) limit?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
 }

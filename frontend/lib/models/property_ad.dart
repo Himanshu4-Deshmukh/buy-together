@@ -5,7 +5,6 @@ class PropertyAd {
     required this.title,
     required this.locality,
     this.city = '',
-    required this.priceInr,
     required this.areaSqFt,
     required this.shortDescription,
     required this.description,
@@ -19,7 +18,6 @@ class PropertyAd {
   final String title;
   final String locality;
   final String city;
-  final int priceInr;
   final int areaSqFt;
   final String shortDescription;
   final String description;
@@ -45,7 +43,6 @@ class PropertyAd {
       title: data['title']?.toString() ?? '',
       locality: location,
       city: city,
-      priceInr: _integer(data['priceInr']),
       areaSqFt: _integer(data['areaSqFt']),
       shortDescription: description,
       description: description,

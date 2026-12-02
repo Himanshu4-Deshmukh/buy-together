@@ -118,12 +118,12 @@ async function run() {
   const sampleProperties = [
     {
       type: 'FLAT', title: '2 BHK Flat', locality: 'Dharampeth, Nagpur', city: 'Nagpur',
-      priceInr: 4500000, areaSqFt: 1050, bedrooms: 2,
+      areaSqFt: 1050, bedrooms: 2,
       description: 'East-facing flat on the 3rd floor with covered parking, lift and 24x7 security. Close to schools and the market.',
     },
     {
       type: 'PLOT', title: 'Corner plot', locality: 'Wardha Road, Nagpur', city: 'Nagpur',
-      priceInr: 1800000, areaSqFt: 1500,
+      areaSqFt: 1500,
       description: 'Corner residential plot with a clear title, a 30 ft road and a water connection nearby. Ideal for building your own home.',
     },
   ];

@@ -56,7 +56,6 @@ export class Property {
   @Prop({ required: true, trim: true, minlength: 3, maxlength: 80 }) title: string;
   @Prop({ required: true, trim: true, minlength: 2, maxlength: 80 }) locality: string;
   @Prop({ required: true, trim: true, minlength: 2, maxlength: 60, index: true }) city: string;
-  @Prop({ required: true, min: 1, max: 100000000000 }) priceInr: number;
   @Prop({ required: true, min: 1, max: 10000000 }) areaSqFt: number;
   @Prop({ min: 1, max: 20 }) bedrooms?: number;
   @Prop({ required: true, trim: true, minlength: 10, maxlength: 1500 }) description: string;
@@ -70,7 +69,6 @@ export class Property {
 }
 export const PropertySchema = SchemaFactory.createForClass(Property);
 PropertySchema.index({ status: 1, isFeatured: 1, createdAt: -1 });
-PropertySchema.index({ type: 1, status: 1, priceInr: 1 });
 
 @Schema({ timestamps: true, collection: 'products' })
 export class Product {

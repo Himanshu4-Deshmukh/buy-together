@@ -9,6 +9,7 @@ import { PROPERTY_IMAGE_MAX_BYTES, validatePropertyImage } from './property-uplo
 describe('PropertiesService', () => {
   it('only queries published properties for the public list', async () => {
     const query = {
+      select: jest.fn().mockReturnThis(),
       sort: jest.fn().mockReturnThis(),
       skip: jest.fn().mockReturnThis(),
       limit: jest.fn().mockReturnThis(),
@@ -32,7 +33,7 @@ describe('PropertiesService', () => {
       .rejects.toThrow('Bedrooms can only be set for flat listings');
   });
 
-  it('validates price, area, image paths, and unknown fields', async () => {
+  it('rejects price fields and validates area, image paths, and unknown fields', async () => {
     const dto = plainToInstance(CreatePropertyDto, {
       type: 'FLAT', title: 'Demo flat', locality: 'Dharampeth', city: 'Nagpur',
       priceInr: 0, areaSqFt: 10000001, bedrooms: 2,

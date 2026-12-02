@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/utils/price_format.dart';
 import '../../core/utils/picked_property_image.dart';
 import '../../core/utils/property_image_picker.dart';
 import '../../ui/design_system.dart';
@@ -339,7 +338,6 @@ class _AdminPropertyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = property['status']?.toString() ?? 'DRAFT';
     final type = property['type']?.toString() ?? 'FLAT';
-    final price = int.tryParse(property['priceInr']?.toString() ?? '') ?? 0;
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Padding(
@@ -372,14 +370,6 @@ class _AdminPropertyCard extends StatelessWidget {
             Text(
               property['locality']?.toString() ?? '',
               style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              formatPriceInr(price),
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: AppColors.emerald,
-                    fontWeight: FontWeight.w700,
-                  ),
             ),
             Wrap(
               spacing: AppSpacing.xs,
@@ -455,12 +445,9 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
   late final _title = TextEditingController(text: _value('title'));
   late final _locality = TextEditingController(text: _value('locality'));
   late final _city = TextEditingController(text: _value('city', 'Nagpur'));
-  late final _price = TextEditingController(text: _value('priceInr'));
   late final _area = TextEditingController(text: _value('areaSqFt'));
   late final _bedrooms = TextEditingController(text: _value('bedrooms'));
   late final _description = TextEditingController(text: _value('description'));
-  late final _rera = TextEditingController(text: _value('reraNumber'));
-  late final _phone = TextEditingController(text: _value('contactPhone'));
   late PropertyType _type =
       _value('type', 'FLAT') == 'PLOT' ? PropertyType.plot : PropertyType.flat;
   late String _status = _value('status', 'DRAFT');
@@ -484,12 +471,9 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
       _title,
       _locality,
       _city,
-      _price,
       _area,
       _bedrooms,
       _description,
-      _rera,
-      _phone,
     ]) {
       controller.dispose();
     }
@@ -580,15 +564,12 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
         'title': _title.text.trim(),
         'locality': _locality.text.trim(),
         'city': _city.text.trim(),
-        'priceInr': int.parse(_price.text.trim()),
         'areaSqFt': int.parse(_area.text.trim()),
         'description': _description.text.trim(),
         'isFeatured': _featured,
         'status': _status,
         if (_type == PropertyType.flat && _bedrooms.text.trim().isNotEmpty)
           'bedrooms': int.parse(_bedrooms.text.trim()),
-        if (_rera.text.trim().isNotEmpty) 'reraNumber': _rera.text.trim(),
-        if (_phone.text.trim().isNotEmpty) 'contactPhone': _phone.text.trim(),
       };
       final property = await widget.repository.save(
         body,
@@ -671,25 +652,6 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
                     validator: (v) => _requiredLength(v, 'City', 2, 60),
                   ),
                   _textField(
-                    _price,
-                    'Price in rupees',
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
-                    validator: (v) => _integer(v, 'price', 1, 100000000000),
-                  ),
-                  if (int.tryParse(_price.text.trim()) case final int price
-                      when price > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                      child: Text(
-                        'Price preview: ${formatPriceInr(price)}',
-                        style: const TextStyle(
-                          color: AppColors.emerald,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  _textField(
                     _area,
                     'Area in sq ft',
                     keyboardType: TextInputType.number,
@@ -711,25 +673,6 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
                     maxLines: 4,
                     validator: (v) =>
                         _requiredLength(v, 'Description', 10, 1500),
-                  ),
-                  _textField(
-                    _rera,
-                    'RERA number (optional)',
-                    validator: (v) => (v?.length ?? 0) > 40
-                        ? 'RERA number must be 40 characters or fewer.'
-                        : null,
-                  ),
-                  _textField(
-                    _phone,
-                    'Contact phone (optional)',
-                    keyboardType: TextInputType.phone,
-                    validator: (value) {
-                      final phone = value?.trim() ?? '';
-                      return phone.isEmpty ||
-                              RegExp(r'^\+?\d{10,15}$').hasMatch(phone)
-                          ? null
-                          : 'Enter 10 to 15 digits, with an optional leading +.';
-                    },
                   ),
                   SwitchListTile(
                     title: const Text('Featured'),
