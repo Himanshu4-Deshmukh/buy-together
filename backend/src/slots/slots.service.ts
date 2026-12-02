@@ -318,6 +318,7 @@ export class SlotsService {
             return;
           }
           const product = await this.getProduct(due, activeSession);
+          const propertyWorkflow = await this.isPropertyWorkflow(due.categoryId, activeSession);
           const lockedDiscountPercent = this.effectiveFinal(product?.maxDiscountPercent, due.discountTargetPercent);
           slot = await this.slots.findOneAndUpdate(
             { _id: slotId, status: SlotStatus.OPEN, deadline: { $lte: now } },
@@ -356,6 +357,7 @@ export class SlotsService {
 
         members ??= await this.members.find({ slotId }).session(activeSession ?? null).lean();
         const count = members.length;
+        const propertyWorkflow = await this.isPropertyWorkflow(slot.categoryId, activeSession);
         const product = await this.getProduct(slot, activeSession);
         const lockedDiscountPercent = slot.lockedDiscountPercent ?? this.effectiveFinal(product?.maxDiscountPercent, slot.discountTargetPercent);
         const bookingFields = (member: any) => {
@@ -365,6 +367,7 @@ export class SlotsService {
             slotId: slot._id, userId: member.userId, categoryId: slot.categoryId, productName: slot.productName,
             quantityPerUser: member.quantityPerUser, lockedDiscountPercent, slotDeadline: slot.deadline,
             discountRevealAt: slot.discountRevealAt, discountVisible: false,
+            manualDiscountReveal: propertyWorkflow,
             ...(originalPrice != null && { productUnitPrice: originalPrice }),
             ...(finalPrice != null && { finalPrice }),
           };
@@ -473,7 +476,7 @@ export class SlotsService {
 
   async revealDueBookingDiscounts(now = new Date()) {
     await this.bookings.updateMany(
-      { discountVisible: false, discountRevealAt: { $lte: now } },
+      { discountVisible: false, manualDiscountReveal: { $ne: true }, discountRevealAt: { $lte: now } },
       { $set: { discountVisible: true } },
     );
     const pending = await this.bookings.find({
@@ -503,6 +506,14 @@ export class SlotsService {
 
   private discountRevealAt(closedAt: Date) {
     return new Date(closedAt.getTime() + this.discountRevealDelayDays * 24 * 60 * 60 * 1000);
+  }
+
+  private async isPropertyWorkflow(categoryId: any, session?: any) {
+    if (!categoryId) return false;
+    let query: any = this.categories.findById(categoryId).select('slug');
+    if (session) query = query.session(session);
+    const category = await query.lean();
+    return category?.slug === 'property-buying';
   }
 
   private configDays(config: ConfigService, key: string, fallback: number) {

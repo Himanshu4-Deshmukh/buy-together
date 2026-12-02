@@ -2,7 +2,7 @@ import { PartialType } from '@nestjs/mapped-types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsInt, IsOptional,
+  ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsInt, IsNumber, IsOptional,
   IsString, Length, Matches, Max, MaxLength, Min,
 } from 'class-validator';
 import { PropertyStatus, PropertyType } from '../../database/schemas/marketplace.schemas';

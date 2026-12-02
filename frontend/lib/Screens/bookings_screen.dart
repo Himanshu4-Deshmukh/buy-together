@@ -214,15 +214,23 @@ class _BookingsScreenState extends State<BookingsScreen> {
       booking['discountRevealAt']?.toString(),
     );
     final pendingOrder = booking['isPendingOrder'] == true;
+    final categorySlug = categoryData is Map ? categoryData['slug']?.toString() : null;
+    final isProperty = categorySlug == 'property-buying' || category.toLowerCase().contains('property') || category.toLowerCase().contains('flat') || category.toLowerCase().contains('plot');
+    final tokenPaid = booking['tokenPaidAt'] != null;
     final discountText = pendingOrder
         ? 'Order confirmed - waiting for slot to close'
+        : booking['manualDiscountReveal'] == true && !discountVisible
+            ? 'Waiting for the site visit and final discount'
         : discountVisible && discount != null
             ? 'Final discount: ${discount.toStringAsFixed(2)}%'
             : 'Final discount is being finalised (by $revealBy)';
 
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.md),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+        Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(
@@ -278,6 +286,139 @@ class _BookingsScreenState extends State<BookingsScreen> {
           ),
         ],
       ),
+      if (isProperty) ...[
+        const Divider(height: AppSpacing.lg),
+        Text('Site visit: ${slot is Map ? (slot['siteVisitStatus'] ?? 'Waiting for request') : 'Waiting for request'}'),
+        if (booking['siteVisitRequestedAt'] != null)
+          const Text('Your site visit request was sent to our team.'),
+        if (slot is Map && slot['siteVisitAt'] != null)
+          Text('Visit scheduled: ${formatIstInstantDate(slot['siteVisitAt']?.toString())}'),
+        if (booking['discountVisible'] == true) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text('Token amount: ₹${slot is Map ? slot['tokenAmount'] ?? 'Not set' : 'Not set'}'),
+          if (!tokenPaid && booking['demoPaymentEnabled'] == true && slot is Map && (slot['tokenAmount'] as num? ?? 0) > 0)
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Demo only: no money will be charged.'),
+              Align(alignment: Alignment.centerLeft, child: TextButton(
+                onPressed: () => _payDemoToken(booking),
+                child: const Text('Pay token (demo)'),
+              )),
+            ]),
+          if (tokenPaid) ...[
+            const Text('Token received. Seller details are now available.'),
+            if (booking['tokenPaymentMode'] == 'SIMULATED')
+              Card(
+                color: AppColors.surface,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Row(children: [Icon(Icons.receipt_long_outlined, color: AppColors.emeraldLight), SizedBox(width: AppSpacing.sm), Text('Demo payment receipt', style: TextStyle(fontWeight: FontWeight.w800))]),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text('Amount: ₹${slot is Map ? slot['tokenAmount'] ?? '—' : '—'}'),
+                    Text('Method: ${_paymentMethodLabel(booking['tokenPaymentMethod']?.toString())}'),
+                    Text('Receipt: ${booking['tokenReceiptNumber'] ?? booking['tokenPaymentReference'] ?? '—'}'),
+                    Text('Paid: ${formatIstInstantDate(booking['tokenPaidAt']?.toString())}'),
+                    const SizedBox(height: AppSpacing.xs),
+                    const Text('Demo receipt only. No money was charged.', style: TextStyle(color: AppColors.captionColor)),
+                  ]),
+                ),
+              ),
+            if (slot is Map && (slot['sellerName'] != null || slot['sellerPhone'] != null || slot['sellerPaymentDetails'] != null))
+              Text([
+                if (slot['sellerName'] != null) 'Seller: ${slot['sellerName']}',
+                if (slot['sellerPhone'] != null) 'Phone: ${slot['sellerPhone']}',
+                if (slot['sellerPaymentDetails'] != null) 'Payment: ${slot['sellerPaymentDetails']}',
+              ].join('\n')),
+            Align(alignment: Alignment.centerLeft, child: TextButton(
+              onPressed: () => _reportSellerPayment(booking, 'BOOKING'),
+              child: Text(booking['bookingPaymentReference'] == null ? 'Report booking payment to seller' : 'Update booking payment reference'),
+            )),
+            if (booking['bookingPaymentReference'] != null)
+              const Text('Booking payment reference sent. Our team will update your documents.'),
+            if (booking['sellerReceiptUrl'] != null)
+              SelectableText('Seller receipt: ${booking['sellerReceiptUrl']}'),
+            if (booking['agreementDocumentUrl'] != null)
+              SelectableText('Agreement: ${booking['agreementDocumentUrl']}'),
+            if (booking['agreementSigned'] == true) ...[
+              const Text('Agreement signed. You can pay the remaining balance directly to the seller.'),
+              Align(alignment: Alignment.centerLeft, child: TextButton(
+                onPressed: () => _reportSellerPayment(booking, 'FINAL'),
+                child: Text(booking['finalPaymentReference'] == null ? 'Report final payment to seller' : 'Update final payment reference'),
+              )),
+            ],
+            if (booking['dealClosed'] == true) const Text('Deal closed.'),
+          ],
+        ] else if (booking['siteVisitRequestedAt'] == null && slot is Map && slot['status'] == 'CLOSED')
+          Align(alignment: Alignment.centerLeft, child: TextButton(
+            onPressed: () => _bookingAction(booking, 'site-visit'),
+            child: const Text('Request site visit'),
+          )),
+      ],
+      ],
+      ),
     );
+  }
+
+  Future<void> _bookingAction(Map<String, dynamic> booking, String action) async {
+    try {
+      await ApiClient.instance.post('/bookings/${booking['_id']}/$action');
+      await _load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update booking: $error')));
+    }
+  }
+
+  Future<void> _payDemoToken(Map<String, dynamic> booking) async {
+    String method = 'UPI';
+    final tokenAmount = ((booking['slotId'] as Map?)?['tokenAmount'] as num?)?.toString() ?? '—';
+    final selectedMethod = await showDialog<String>(context: context, builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        title: const Text('Pay token (demo)'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Token amount: ₹$tokenAmount'),
+          const SizedBox(height: AppSpacing.xs),
+          const Text('Choose a demo payment method. This will not charge money.'),
+          const SizedBox(height: AppSpacing.sm),
+          for (final option in const [('UPI', 'UPI'), ('CARD', 'Card'), ('BANK_TRANSFER', 'Bank transfer')])
+            RadioListTile<String>(contentPadding: EdgeInsets.zero, title: Text(option.$2), value: option.$1, groupValue: method, onChanged: (value) => setDialogState(() => method = value ?? 'UPI')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, method), child: const Text('Complete demo payment')),
+        ],
+      ),
+    ));
+    if (selectedMethod == null) return;
+    try {
+      await ApiClient.instance.post('/bookings/${booking['_id']}/simulate-token-payment', data: {'paymentMethod': selectedMethod});
+      await _load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Demo payment could not be recorded: $error')));
+    }
+  }
+
+  String _paymentMethodLabel(String? method) => switch (method) {
+    'UPI' => 'UPI',
+    'CARD' => 'Card',
+    'BANK_TRANSFER' => 'Bank transfer',
+    _ => method ?? '—',
+  };
+
+  Future<void> _reportSellerPayment(Map<String, dynamic> booking, String paymentType) async {
+    final currentReference = paymentType == 'FINAL' ? booking['finalPaymentReference'] : booking['bookingPaymentReference'];
+    final controller = TextEditingController(text: currentReference?.toString());
+    final reference = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
+      title: Text(paymentType == 'FINAL' ? 'Report final payment' : 'Report booking payment'),
+      content: TextField(controller: controller, decoration: const InputDecoration(labelText: 'Payment reference')),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Save'))],
+    ));
+    controller.dispose();
+    if (reference == null || reference.length < 3) return;
+    try {
+      await ApiClient.instance.patch('/bookings/${booking['_id']}/seller-payment', data: {'paymentReference': reference, 'paymentType': paymentType});
+      await _load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save payment reference: $error')));
+    }
   }
 }

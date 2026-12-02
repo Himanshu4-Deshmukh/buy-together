@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsIn,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsNumber,
@@ -36,6 +37,10 @@ export class AdminBookingListDto extends AdminPaginationDto {
   @IsOptional() @IsString() @MaxLength(100) q?: string;
 }
 
+export class AdminTokenPaymentListDto extends AdminPaginationDto {
+  @IsOptional() @IsIn(['SIMULATED', 'MANUAL']) mode?: 'SIMULATED' | 'MANUAL';
+}
+
 export class CancelSlotDto {
   @IsString() @Length(5, 200) reason: string;
 }
@@ -44,12 +49,30 @@ export class FinalDiscountDto {
   @Type(() => Number) @IsNumber() @Min(0) @Max(100) percent: number;
 }
 
+export class UpdateAdminPropertySlotDto {
+  @IsOptional() @IsIn(['REQUESTED', 'SCHEDULED', 'COMPLETED']) siteVisitStatus?: 'REQUESTED' | 'SCHEDULED' | 'COMPLETED';
+  @IsOptional() @IsString() siteVisitAt?: string;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(1) tokenAmount?: number;
+  @IsOptional() @IsString() @MaxLength(100) sellerName?: string;
+  @IsOptional() @IsString() @MaxLength(30) sellerPhone?: string;
+  @IsOptional() @IsString() @MaxLength(500) sellerPaymentDetails?: string;
+}
+
 export class UpdateAdminBookingDto {
   @IsOptional() @IsIn(['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'])
   fulfillmentStatus?: 'PENDING' | 'CONFIRMED' | 'DELIVERED' | 'CANCELLED';
 
   @ValidateIf((_object, value) => value !== undefined)
   @IsString() @MaxLength(300) adminNote?: string;
+
+  @IsOptional() @IsIn(['CONFIRMED', 'DELIVERED']) propertyStatus?: 'CONFIRMED' | 'DELIVERED';
+  @IsOptional() @IsString() @MaxLength(120) tokenPaymentReference?: string;
+  @IsOptional() @IsString() @MaxLength(500) sellerReceiptUrl?: string;
+  @IsOptional() @IsString() @MaxLength(500) agreementDocumentUrl?: string;
+  @IsOptional() @IsBoolean() agreementSigned?: boolean;
+  @IsOptional() @IsString() @MaxLength(120) finalPaymentReference?: string;
+  @IsOptional() @IsBoolean() finalPaymentReceived?: boolean;
+  @IsOptional() @IsBoolean() dealClosed?: boolean;
 }
 
 export class AdminUserStatusDto {

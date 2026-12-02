@@ -11,6 +11,7 @@ import 'Screens/admin/admin_slots_screen.dart';
 import 'Screens/admin/admin_slot_detail_screen.dart';
 import 'Screens/admin/admin_bookings_screen.dart';
 import 'Screens/admin/admin_activity_screen.dart';
+import 'Screens/admin/admin_token_payments_screen.dart';
 import 'Screens/admin/access_screen.dart';
 import 'Screens/bookings_screen.dart';
 import 'Screens/construction_materials_screen.dart';
@@ -187,6 +188,8 @@ class AppRouter {
           settings,
           AdminBookingDetailScreen(bookingId: args?.toString() ?? ''),
         );
+      case '/admin/token-payments':
+        return _page(settings, const AdminTokenPaymentsScreen());
       case '/admin/activity':
         return _page(settings, const AdminActivityScreen());
       case '/access-denied':

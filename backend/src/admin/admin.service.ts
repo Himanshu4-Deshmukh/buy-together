@@ -19,9 +19,12 @@ import {
 import { AdminAuditService } from './admin-audit.service';
 import {
   AdminBookingListDto,
+  AdminTokenPaymentListDto,
   AdminPaginationDto,
   AdminSlotListDto,
   AdminUserListDto,
+  UpdateAdminBookingDto,
+  UpdateAdminPropertySlotDto,
 } from './admin.dto';
 import { presentSlot } from '../slots/slot-public.util';
 
@@ -46,6 +49,7 @@ export class AdminService {
       openSlots,
       closedSlotsAwaitingReveal,
       bookings,
+      tokenPayments,
       properties,
       pendingFulfillment,
       confirmedFulfillment,
@@ -57,6 +61,7 @@ export class AdminService {
       this.slots.countDocuments({ status: 'OPEN' }),
       this.slots.countDocuments({ status: 'CLOSED', discountRevealAt: { $gt: now } }),
       this.bookings.countDocuments(),
+      this.bookings.countDocuments({ tokenPaidAt: { $exists: true, $ne: null } }),
       this.properties.countDocuments(),
       this.bookings.countDocuments({ $or: [{ fulfillmentStatus: 'PENDING' }, { fulfillmentStatus: { $exists: false } }] }),
       this.bookings.countDocuments({ fulfillmentStatus: 'CONFIRMED' }),
@@ -65,7 +70,7 @@ export class AdminService {
     ]);
     return {
       users, slots, openSlots,
-      closedSlotsAwaitingReveal, bookings, properties,
+      closedSlotsAwaitingReveal, bookings, tokenPayments, properties,
       bookingsByFulfillmentStatus: {
         PENDING: pendingFulfillment,
         CONFIRMED: confirmedFulfillment,
@@ -203,6 +208,10 @@ export class AdminService {
     const slot: any = await this.slots.findById(slotId).lean();
     if (!slot) throw new NotFoundException('Slot not found');
     if (slot.status !== 'CLOSED') throw new ConflictException('Final discount can only be set for closed slots');
+    const category = await this.categories.findById(slot.categoryId).select('slug').lean();
+    if (category?.slug === 'property-buying' && slot.siteVisitStatus !== 'COMPLETED') {
+      throw new ConflictException('Complete the site visit before setting the final discount');
+    }
     const bookings = await this.bookings.find({ slotId }).lean();
     if (bookings.some((booking: any) => booking.discountVisible === true)) {
       throw new ConflictException('The final discount has already been revealed');
@@ -227,6 +236,10 @@ export class AdminService {
     const slot: any = await this.slots.findById(slotId).lean();
     if (!slot) throw new NotFoundException('Slot not found');
     if (slot.status !== 'CLOSED') throw new ConflictException('Discounts can only be revealed for closed slots');
+    const category = await this.categories.findById(slot.categoryId).select('slug').lean();
+    if (category?.slug === 'property-buying' && slot.siteVisitStatus !== 'COMPLETED') {
+      throw new ConflictException('Complete the site visit before revealing the final discount');
+    }
     const bookings = await this.bookings.find({ slotId }).lean();
     if (!bookings.length) throw new ConflictException('This slot has no bookings to reveal');
     const pending = bookings.filter((booking: any) => booking.discountVisible !== true);
@@ -238,6 +251,30 @@ export class AdminService {
     );
     await this.audit.write(adminId, 'SLOT_DISCOUNT_REVEALED_EARLY', 'SLOT', String(slotId), 'Admin requested early discount reveal');
     return { revealed: pending.length, alreadyRevealed: false };
+  }
+
+  async updatePropertySlot(id: string, patch: UpdateAdminPropertySlotDto, adminId: string) {
+    const slotId = objectId(id, 'Slot not found');
+    const slot: any = await this.slots.findById(slotId).lean();
+    if (!slot) throw new NotFoundException('Slot not found');
+    const category = await this.categories.findById(slot.categoryId).select('slug').lean();
+    if (category?.slug !== 'property-buying') throw new BadRequestException('This is not a property slot');
+    const update: any = {};
+    if (patch.siteVisitStatus !== undefined) update.siteVisitStatus = patch.siteVisitStatus;
+    if (patch.siteVisitAt !== undefined) {
+      const date = new Date(patch.siteVisitAt);
+      if (Number.isNaN(date.getTime())) throw new BadRequestException('Enter a valid site visit date');
+      update.siteVisitAt = date;
+      update.siteVisitStatus ??= 'SCHEDULED';
+    }
+    if (patch.tokenAmount !== undefined) update.tokenAmount = patch.tokenAmount;
+    if (patch.sellerName !== undefined) update.sellerName = patch.sellerName.trim();
+    if (patch.sellerPhone !== undefined) update.sellerPhone = patch.sellerPhone.trim();
+    if (patch.sellerPaymentDetails !== undefined) update.sellerPaymentDetails = patch.sellerPaymentDetails.trim();
+    if (!Object.keys(update).length) throw new BadRequestException('Provide property workflow details');
+    const updated = await this.slots.findByIdAndUpdate(slotId, { $set: update }, { new: true, runValidators: true }).lean();
+    await this.audit.write(adminId, 'PROPERTY_SLOT_UPDATED', 'SLOT', String(slotId), `Property slot workflow updated: ${Object.keys(update).join(', ')}`);
+    return updated;
   }
 
   async listBookings(query: AdminBookingListDto = new AdminBookingListDto()) {
@@ -265,16 +302,37 @@ export class AdminService {
     return this.pageResult(items.map((booking: any) => this.adminBooking(booking)), total, page);
   }
 
+  async listTokenPayments(query: AdminTokenPaymentListDto = new AdminTokenPaymentListDto()) {
+    const page = this.page(query);
+    const propertyCategory: any = await this.categories.findOne({ slug: 'property-buying' }).select('_id').lean();
+    if (!propertyCategory) return this.pageResult([], 0, page);
+    const filter: any = {
+      categoryId: propertyCategory._id,
+      tokenPaidAt: { $exists: true, $ne: null },
+      ...(query.mode && { tokenPaymentMode: query.mode }),
+    };
+    const [items, total] = await Promise.all([
+      this.bookings.find(filter)
+        .populate('userId', 'fullName email phone')
+        .populate('slotId', 'productName city status deadline tokenAmount')
+        .populate('categoryId', 'name slug')
+        .sort({ tokenPaidAt: -1 }).skip(page.skip).limit(page.size).lean(),
+      this.bookings.countDocuments(filter),
+    ]);
+    return this.pageResult(items, total, page);
+  }
+
   async getBooking(id: string) {
     const bookingId = objectId(id, 'Booking not found');
-    const booking = await this.bookings.findById(bookingId).populate('userId', 'fullName email phone').populate('slotId', 'productName city status deadline lockedDiscountPercent').populate('categoryId', 'name').lean();
+    const booking = await this.bookings.findById(bookingId).populate('userId', 'fullName email phone').populate('slotId', 'productName city status deadline lockedDiscountPercent tokenAmount sellerName sellerPhone sellerPaymentDetails siteVisitStatus siteVisitAt').populate('categoryId', 'name slug').lean();
     if (!booking) throw new NotFoundException('Booking not found');
     return this.adminBooking(booking);
   }
 
-  async updateBooking(id: string, patch: { fulfillmentStatus?: string; adminNote?: string }, adminId: string) {
+  async updateBooking(id: string, patch: UpdateAdminBookingDto, adminId: string) {
     const bookingId = objectId(id, 'Booking not found');
-    if (patch.fulfillmentStatus === undefined && patch.adminNote === undefined) throw new BadRequestException('Provide a fulfillment status or admin note');
+    const propertyPatch = ['propertyStatus', 'tokenPaymentReference', 'sellerReceiptUrl', 'agreementDocumentUrl', 'agreementSigned', 'finalPaymentReference', 'finalPaymentReceived', 'dealClosed'].some((key) => (patch as any)[key] !== undefined);
+    if (patch.fulfillmentStatus === undefined && patch.adminNote === undefined && !propertyPatch) throw new BadRequestException('Provide a booking update');
     const booking: any = await this.bookings.findById(bookingId).lean();
     if (!booking) throw new NotFoundException('Booking not found');
     if (patch.fulfillmentStatus === 'CANCELLED' && !patch.adminNote?.trim()) {
@@ -284,8 +342,30 @@ export class AdminService {
     const update: any = {};
     if (patch.fulfillmentStatus !== undefined) update.fulfillmentStatus = patch.fulfillmentStatus;
     if (patch.adminNote !== undefined) update.adminNote = patch.adminNote.trim();
+    const slot: any = await this.slots.findById(booking.slotId).select('categoryId productName city tokenAmount').lean();
+    const category = slot ? await this.categories.findById(slot.categoryId).select('slug name').lean() : null;
+    const tokenNewlyReceived = category?.slug === 'property-buying' && !booking.tokenPaidAt && !!patch.tokenPaymentReference?.trim();
+    if (category?.slug === 'property-buying') {
+      if (patch.propertyStatus !== undefined) update.fulfillmentStatus = patch.propertyStatus;
+      if (patch.tokenPaymentReference?.trim()) {
+        update.tokenPaymentReference = patch.tokenPaymentReference.trim();
+        update.tokenPaidAt = booking.tokenPaidAt ?? new Date();
+        update.tokenPaymentMode = booking.tokenPaymentMode ?? 'MANUAL';
+        update.tokenReceiptNumber = booking.tokenReceiptNumber ?? `TEAM-${String(bookingId).slice(-6).toUpperCase()}-${Date.now().toString().slice(-6)}`;
+      }
+      if (patch.sellerReceiptUrl !== undefined) update.sellerReceiptUrl = patch.sellerReceiptUrl.trim();
+      if (patch.agreementDocumentUrl !== undefined) update.agreementDocumentUrl = patch.agreementDocumentUrl.trim();
+      if (patch.agreementSigned !== undefined) update.agreementSigned = patch.agreementSigned;
+      if (patch.finalPaymentReference !== undefined) update.finalPaymentReference = patch.finalPaymentReference.trim();
+      if (patch.finalPaymentReceived !== undefined) update.finalPaymentReceivedAt = patch.finalPaymentReceived ? new Date() : null;
+      if (patch.dealClosed !== undefined) {
+        if (patch.dealClosed && (!booking.finalPaymentReceivedAt && patch.finalPaymentReceived !== true)) throw new ConflictException('Record final payment before closing this deal');
+        update.dealClosed = patch.dealClosed;
+      }
+    }
     const updated = await this.bookings.findByIdAndUpdate(bookingId, { $set: update }, { new: true, runValidators: true }).lean();
     if (!updated) throw new NotFoundException('Booking not found');
+    if (tokenNewlyReceived) await this.notifyAdminsTokenReceived(booking, slot, category?.name ?? 'Property', update.tokenPaymentMode ?? 'MANUAL', update.tokenPaymentMethod, update.tokenReceiptNumber ?? update.tokenPaymentReference, update.tokenPaidAt ?? new Date());
     if (statusChanged) {
       const status = patch.fulfillmentStatus!;
       const transitionId = new Date((updated as any).updatedAt ?? Date.now()).getTime();
@@ -321,6 +401,35 @@ export class AdminService {
       discountStatus: booking.discountVisible ? 'READY' : 'BEING_FINALISED',
       discountVisible: booking.discountVisible === true,
     };
+  }
+
+  private async notifyAdminsTokenReceived(booking: any, slot: any, categoryName: string, mode: string, paymentMethod: string | undefined, receipt: string, paidAt: Date) {
+    const [admins, customer] = await Promise.all([
+      this.users.find({ roles: { $in: ['ADMIN', 'SUPER_ADMIN'] }, status: 'ACTIVE' }).select('_id').lean(),
+      this.users.findById(booking.userId).select('fullName email phone').lean(),
+    ]);
+    if (!admins.length) return;
+    const amount = Number(slot?.tokenAmount ?? 0);
+    const customerName = customer?.fullName ?? 'Customer';
+    const slotName = slot?.productName ?? booking.productName;
+    const title = mode === 'SIMULATED' ? 'Demo token payment recorded' : 'Token payment received';
+    const receivedAt = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(paidAt);
+    const contact = [customer?.email, customer?.phone].filter(Boolean).join(' · ');
+    const message = `${title}: ₹${amount} from ${customerName}${contact ? ` (${contact})` : ''} for ${slotName} · ${categoryName}, ${slot?.city ?? 'location not set'}. Method: ${paymentMethod ?? 'Manual confirmation'}. Receipt: ${receipt}. Received: ${receivedAt}.`;
+    await this.notifications.bulkWrite(admins.map((admin: any) => ({ updateOne: {
+      filter: { dedupeKey: `token-payment-received:${booking._id}:${admin._id}` },
+      update: { $setOnInsert: {
+        userId: admin._id, title, message, type: 'TOKEN_PAYMENT_RECEIVED',
+        data: {
+          bookingId: String(booking._id), slotId: String(booking.slotId), customerId: String(booking.userId),
+          customerName, customerEmail: customer?.email ?? null, customerPhone: customer?.phone ?? null,
+          category: categoryName, slotName, city: slot?.city ?? null, amount,
+          paymentMethod: paymentMethod ?? 'MANUAL', paymentMode: mode,
+          receiptNumber: receipt, paymentAt: paidAt,
+        },
+        dedupeKey: `token-payment-received:${booking._id}:${admin._id}`,
+      } }, upsert: true,
+    } })), { ordered: false });
   }
 
   private page(query: AdminPaginationDto) {

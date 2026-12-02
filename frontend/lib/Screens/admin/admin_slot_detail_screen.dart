@@ -133,6 +133,53 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
     );
   }
 
+  bool get _isProperty => _slot['categoryName']?.toString() == 'Property';
+
+  Future<void> _setSiteVisit(String status) async {
+    DateTime? visitAt;
+    if (status == 'SCHEDULED') {
+      visitAt = await showDatePicker(
+        context: context,
+        firstDate: DateTime.now(),
+        lastDate: DateTime.now().add(const Duration(days: 365)),
+        initialDate: DateTime.now().add(const Duration(days: 1)),
+      );
+      if (visitAt == null) return;
+    }
+    await _performAction(
+      () => widget.api.patch('/admin/slots/${widget.slotId}/property-workflow', data: {
+        'siteVisitStatus': status,
+        if (visitAt != null) 'siteVisitAt': visitAt!.toUtc().toIso8601String(),
+      }),
+      status == 'COMPLETED' ? 'Site visit marked complete.' : 'Site visit scheduled.',
+    );
+  }
+
+  Future<void> _editPropertyDetails() async {
+    final token = TextEditingController(text: _slot['tokenAmount']?.toString() ?? '');
+    final name = TextEditingController(text: _slot['sellerName']?.toString() ?? '');
+    final phone = TextEditingController(text: _slot['sellerPhone']?.toString() ?? '');
+    final payment = TextEditingController(text: _slot['sellerPaymentDetails']?.toString() ?? '');
+    final details = await showDialog<Map<String, dynamic>>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Token and seller details'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: token, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Token amount (INR)')),
+        TextField(controller: name, decoration: const InputDecoration(labelText: 'Seller name')),
+        TextField(controller: phone, decoration: const InputDecoration(labelText: 'Seller phone')),
+        TextField(controller: payment, maxLines: 3, decoration: const InputDecoration(labelText: 'Seller payment details')),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, {
+        'tokenAmount': double.tryParse(token.text.trim()),
+        'sellerName': name.text.trim(), 'sellerPhone': phone.text.trim(), 'sellerPaymentDetails': payment.text.trim(),
+      }), child: const Text('Save'))],
+    ));
+    token.dispose(); name.dispose(); phone.dispose(); payment.dispose();
+    if (details == null) return;
+    final amount = details.remove('tokenAmount');
+    if (amount != null) details['tokenAmount'] = amount;
+    await _performAction(() => widget.api.patch('/admin/slots/${widget.slotId}/property-workflow', data: details), 'Property details saved.');
+  }
+
   Future<void> _performAction(
     Future<dynamic> Function() request,
     String success,
@@ -179,6 +226,18 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
                   '${_slot['categoryName'] ?? 'Category'} - ${_slot['city'] ?? ''}',
                 ),
                 Text('Status: ${_slot['status'] ?? 'Unknown'}'),
+                if (_isProperty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Card(child: Padding(padding: const EdgeInsets.all(AppSpacing.md), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Property workflow', style: Theme.of(context).textTheme.titleMedium),
+                    Text('Site visit: ${_slot['siteVisitStatus'] ?? 'NOT_REQUESTED'}${_slot['siteVisitAt'] == null ? '' : ' · ${_slot['siteVisitAt']}'}'),
+                    if (_slot['status'] == 'CLOSED' && _slot['siteVisitStatus'] != 'COMPLETED') ...[
+                      TextButton(onPressed: _busy ? null : () => _setSiteVisit('SCHEDULED'), child: const Text('Schedule site visit')),
+                      FilledButton.tonal(onPressed: _busy ? null : () => _setSiteVisit('COMPLETED'), child: const Text('Mark site visit completed')),
+                    ],
+                    TextButton.icon(onPressed: _busy ? null : _editPropertyDetails, icon: const Icon(Icons.edit_outlined), label: const Text('Token and seller details')),
+                  ]))),
+                ],
                 if (_slot['status'] == 'CLOSED')
                   Text(
                     'Locked discount: ${_slot['lockedDiscountPercent'] ?? 'Not set'}%',
@@ -191,7 +250,7 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
                     label: const Text('Cancel slot'),
                   ),
                 ],
-                if (_slot['status'] == 'CLOSED' && _hasUnrevealedBookings) ...[
+                if (_slot['status'] == 'CLOSED' && _hasUnrevealedBookings && (!_isProperty || _slot['siteVisitStatus'] == 'COMPLETED')) ...[
                   const SizedBox(height: AppSpacing.md),
                   OutlinedButton(
                     onPressed: _busy ? null : _setFinalDiscount,
@@ -202,6 +261,8 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
                     child: const Text('Reveal now'),
                   ),
                 ],
+                if (_isProperty && _slot['status'] == 'CLOSED' && _hasUnrevealedBookings && _slot['siteVisitStatus'] != 'COMPLETED')
+                  const Padding(padding: EdgeInsets.only(top: AppSpacing.sm), child: Text('Complete the site visit before setting and sharing the final discount.')),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   'Participants',

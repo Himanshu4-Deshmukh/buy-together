@@ -1,0 +1,227 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../ui/design_system.dart';
+import 'admin_api.dart';
+import 'admin_error.dart';
+import 'admin_guard.dart';
+import 'admin_navigation.dart';
+
+class AdminTokenPaymentsScreen extends StatelessWidget {
+  const AdminTokenPaymentsScreen({super.key, this.api});
+  final AdminApi? api;
+
+  @override
+  Widget build(BuildContext context) => AdminGuard(
+        child: _TokenPaymentsContent(api: api ?? defaultAdminApi),
+      );
+}
+
+class _TokenPaymentsContent extends StatefulWidget {
+  const _TokenPaymentsContent({required this.api});
+  final AdminApi api;
+
+  @override
+  State<_TokenPaymentsContent> createState() => _TokenPaymentsContentState();
+}
+
+class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
+  bool _loading = true;
+  String? _error;
+  String _mode = '';
+  List<Map<String, dynamic>> _payments = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final response = await widget.api.get('/admin/token-payments', query: {
+        'page': 1,
+        'limit': 50,
+        if (_mode.isNotEmpty) 'mode': _mode,
+      });
+      if (!mounted) return;
+      setState(() {
+        _payments = (response['items'] as List? ?? const [])
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = adminErrorMessage(error);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('Token Payments'),
+          actions: [
+            IconButton(
+              tooltip: 'Refresh payments',
+              onPressed: _load,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        bottomNavigationBar: const AdminNavigation(currentIndex: 5),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: DropdownButtonFormField<String>(
+                initialValue: _mode,
+                decoration: const InputDecoration(labelText: 'Payment type'),
+                items: const [
+                  DropdownMenuItem(value: '', child: Text('All payments')),
+                  DropdownMenuItem(
+                    value: 'SIMULATED',
+                    child: Text('Demo payments'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'MANUAL',
+                    child: Text('Manually confirmed'),
+                  ),
+                ],
+                onChanged: (value) {
+                  setState(() => _mode = value ?? '');
+                  _load();
+                },
+              ),
+            ),
+            Expanded(child: _body(context)),
+          ],
+        ),
+      );
+
+  Widget _body(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) {
+      return AdminLoadFailure(message: _error!, onRetry: _load);
+    }
+    if (_payments.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.lg),
+          child: Text('Token payments will appear here when received.'),
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        itemCount: _payments.length,
+        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+        itemBuilder: (context, index) => _paymentCard(context, _payments[index]),
+      ),
+    );
+  }
+
+  Widget _paymentCard(BuildContext context, Map<String, dynamic> payment) {
+    final customer = payment['userId'] is Map
+        ? Map<String, dynamic>.from(payment['userId'])
+        : const <String, dynamic>{};
+    final slot = payment['slotId'] is Map
+        ? Map<String, dynamic>.from(payment['slotId'])
+        : const <String, dynamic>{};
+    final category = payment['categoryId'] is Map
+        ? Map<String, dynamic>.from(payment['categoryId'])
+        : const <String, dynamic>{};
+    final demo = payment['tokenPaymentMode'] == 'SIMULATED';
+    final paidAt = DateTime.tryParse(payment['tokenPaidAt']?.toString() ?? '');
+    final amount = (slot['tokenAmount'] as num?)?.toStringAsFixed(2) ?? '—';
+    final bookingId = payment['_id']?.toString();
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    customer['fullName']?.toString() ?? 'Customer',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Chip(
+                  label: Text(demo ? 'Demo' : 'Received'),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+            if (customer['email'] != null)
+              Text(customer['email'].toString()),
+            if (customer['phone'] != null)
+              Text(customer['phone'].toString()),
+            const Divider(height: AppSpacing.lg),
+            Text(
+              slot['productName']?.toString() ?? payment['productName']?.toString() ?? 'Property slot',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            Text(
+              '${category['name'] ?? 'Property'} · ${slot['city'] ?? 'Location not set'}',
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text('Token amount: ₹$amount'),
+            Text('Payment method: ${_method(payment['tokenPaymentMethod']?.toString(), demo)}'),
+            Text('Receipt reference: ${payment['tokenReceiptNumber'] ?? payment['tokenPaymentReference'] ?? '—'}'),
+            Text('Received: ${paidAt == null ? 'Time unavailable' : DateFormat('dd MMM yyyy, hh:mm a').format(paidAt.toLocal())}'),
+            if (demo)
+              const Padding(
+                padding: EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(
+                  'Simulated payment · no money was charged',
+                  style: TextStyle(color: AppColors.captionColor),
+                ),
+              ),
+            if (bookingId != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.pushNamed(
+                    context,
+                    '/admin/bookings/detail',
+                    arguments: bookingId,
+                  ),
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Open booking'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _method(String? value, bool demo) => switch (value) {
+        'UPI' => 'UPI',
+        'CARD' => 'Card',
+        'BANK_TRANSFER' => 'Bank transfer',
+        _ => demo ? 'Demo' : 'Manual confirmation',
+      };
+}
