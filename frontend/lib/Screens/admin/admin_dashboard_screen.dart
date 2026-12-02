@@ -208,6 +208,13 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
                         '/admin/construction-orders',
                       ),
                     ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.local_offer_outlined),
+                      title: const Text('Discounts'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.pushNamed(context, '/admin/discounts'),
+                    ),
                     if (_count('properties') != null) ...[
                       const Divider(height: 1),
                       ListTile(

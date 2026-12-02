@@ -167,14 +167,18 @@ export class ConstructionOrder {
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: Category.name, required: true, index: true }) categoryId: Types.ObjectId;
   @Prop({ required: true, enum: ['cement', 'steel', 'sand', 'aggregate', 'bricks'], index: true }) materialKey: string;
   @Prop({ required: true, trim: true }) brand: string;
+  @Prop({ enum: [8, 10, 12, 16, 20, 25, 32] }) sizeMm?: number;
   @Prop({ required: true, trim: true, maxlength: 100 }) fullName: string;
   @Prop({ required: true, match: /^\d{10}$/ }) mobile: string;
-  @Prop({ required: true, min: 1 }) quantity: number;
+  @Prop({ required: true, min: 0.5 }) quantity: number;
+  @Prop({ min: 0 }) bookingTotal?: number;
+  @Prop({ min: 0 }) baseUnitPrice?: number;
+  @Prop({ type: MongooseSchema.Types.Mixed }) discountUsed?: Record<string, any>;
   @Prop({ required: true, trim: true }) unit: string;
   @Prop({ required: true, trim: true }) priceUnit: string;
   @Prop({ required: true, min: 1, default: 1 }) unitsPerOrder: number;
   @Prop({ trim: true, lowercase: true, required: true, index: true }) groupKey: string;
-  @Prop({ min: 0.01 }) unitPrice?: number;
+  @Prop({ min: 0 }) unitPrice?: number;
   @Prop({ min: 0.01, max: 100 }) finalDiscountPercent?: number;
   @Prop({ min: 0 }) finalUnitPrice?: number;
   @Prop({ min: 0 }) finalPrice?: number;
@@ -187,6 +191,57 @@ export class ConstructionOrder {
 export const ConstructionOrderSchema = SchemaFactory.createForClass(ConstructionOrder);
 ConstructionOrderSchema.index({ userId: 1, createdAt: -1 });
 ConstructionOrderSchema.index({ groupKey: 1, status: 1 });
+
+@Schema({ timestamps: true, collection: 'cement_brand_prices' })
+export class CementBrandPrice {
+  @Prop({ required: true, unique: true, enum: ['UltraTech', 'Ambuja', 'Shree', 'ACC', 'Dalmia'] }) brand: string;
+  @Prop({ min: 0.01 }) price_per_bag?: number;
+}
+export const CementBrandPriceSchema = SchemaFactory.createForClass(CementBrandPrice);
+
+@Schema({ _id: false })
+export class SteelSizePrice {
+  @Prop({ required: true, enum: [8, 10, 12, 16, 20, 25, 32] }) mm: number;
+  @Prop({ min: 0.01 }) price_per_ton?: number;
+}
+export const SteelSizePriceSchema = SchemaFactory.createForClass(SteelSizePrice);
+
+@Schema({ timestamps: true, collection: 'steel_brands' })
+export class SteelBrand {
+  @Prop({ required: true, unique: true, trim: true }) name: string;
+  @Prop({ required: true, min: 0.5, default: 1 }) min_order_ton: number;
+  @Prop({ type: [SteelSizePriceSchema], default: [] }) sizes: SteelSizePrice[];
+  @Prop({ default: true, index: true }) isActive: boolean;
+  @Prop({ default: 0 }) sortOrder: number;
+}
+export const SteelBrandSchema = SchemaFactory.createForClass(SteelBrand);
+
+@Schema({ timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }, collection: 'discounts' })
+export class ConstructionDiscount {
+  @Prop({ required: true, enum: ['daily', 'weekly', 'monthly'], index: true }) period: string;
+  @Prop({ required: true, enum: ['all', 'category', 'brand'], index: true }) scope: string;
+  @Prop({ index: true }) category_id?: string;
+  @Prop({ index: true }) brand_id?: string;
+  @Prop({ required: true, enum: ['percent', 'flat'] }) type: string;
+  @Prop({ required: true, min: 0.01 }) value: number;
+  @Prop({ required: true, index: true }) start_at: Date;
+  @Prop({ required: true, index: true }) end_at: Date;
+  @Prop({ default: true, index: true }) active: boolean;
+  @Prop({ required: true, index: true }) created_by: string;
+}
+export const ConstructionDiscountSchema = SchemaFactory.createForClass(ConstructionDiscount);
+ConstructionDiscountSchema.index({ active: 1, start_at: 1, end_at: 1, scope: 1 });
+
+@Schema({ collection: 'discount_history' })
+export class ConstructionDiscountHistory {
+  @Prop({ required: true, index: true }) discount_id: string;
+  @Prop({ required: true, enum: ['created', 'edited', 'switched_off', 'switched_on', 'deleted'] }) action: string;
+  @Prop({ required: true }) actor: string;
+  @Prop({ type: MongooseSchema.Types.Mixed }) before?: Record<string, any>;
+  @Prop({ type: MongooseSchema.Types.Mixed }) after?: Record<string, any>;
+  @Prop({ required: true, default: Date.now, index: true }) at: Date;
+}
+export const ConstructionDiscountHistorySchema = SchemaFactory.createForClass(ConstructionDiscountHistory);
 
 @Schema({ timestamps: true, collection: 'notifications' })
 export class Notification {
@@ -234,6 +289,10 @@ export const MARKETPLACE_SCHEMAS = [
   { name: Slot.name, schema: SlotSchema }, { name: SlotMember.name, schema: SlotMemberSchema },
   { name: Booking.name, schema: BookingSchema },
   { name: ConstructionOrder.name, schema: ConstructionOrderSchema },
+  { name: CementBrandPrice.name, schema: CementBrandPriceSchema },
+  { name: SteelBrand.name, schema: SteelBrandSchema },
+  { name: ConstructionDiscount.name, schema: ConstructionDiscountSchema },
+  { name: ConstructionDiscountHistory.name, schema: ConstructionDiscountHistorySchema },
   { name: Notification.name, schema: NotificationSchema }, { name: Address.name, schema: AddressSchema },
   { name: AdminAuditLog.name, schema: AdminAuditLogSchema },
 ];

@@ -28,6 +28,21 @@ export class ConstructionOrdersController {
     return this.orders.create(req.user.userId, dto);
   }
 
+  @Get('cement-brand-prices')
+  cementBrandPrices() {
+    return this.orders.cementBrandPrices();
+  }
+
+  @Get('steel-config')
+  steelConfig() {
+    return this.orders.steelConfig();
+  }
+
+  @Get(':materialKey/brands')
+  categoryBrands(@Param('materialKey') materialKey: string) {
+    return this.orders.categoryBrands(materialKey);
+  }
+
   @Get('me')
   mine(@Req() req: any) {
     return this.orders.mine(req.user.userId);
@@ -55,5 +70,18 @@ export class ConstructionOrdersController {
   @Patch(':id/confirm-received')
   confirmReceived(@Param('id') id: string, @Req() req: any) {
     return this.orders.confirmReceived(id, req.user.userId);
+  }
+}
+
+@ApiTags('Categories')
+@ApiBearerAuth()
+@UseGuards(AuthGuard('jwt'))
+@Controller('categories')
+export class CategoryPricingController {
+  constructor(private readonly orders: ConstructionOrdersService) {}
+
+  @Get(':materialKey/pricing')
+  pricing(@Param('materialKey') materialKey: string) {
+    return this.orders.categoryBrands(materialKey);
   }
 }

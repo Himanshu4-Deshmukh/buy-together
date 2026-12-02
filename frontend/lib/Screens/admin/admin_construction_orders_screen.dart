@@ -16,8 +16,13 @@ class AdminConstructionOrdersScreen extends StatefulWidget {
 
 class _AdminConstructionOrdersScreenState
     extends State<AdminConstructionOrdersScreen> {
+  static const _cementBrands = ['UltraTech', 'Ambuja', 'Shree', 'ACC', 'Dalmia'];
   final Map<String, TextEditingController> _discounts = {};
   final Map<String, TextEditingController> _unitPrices = {};
+  final Map<String, TextEditingController> _cementPrices = {};
+  final Map<String, TextEditingController> _steelMinimums = {};
+  final Map<String, Map<int, TextEditingController>> _steelSizePrices = {};
+  List<Map<String, dynamic>> _steelBrands = [];
   List<Map<String, dynamic>> _groups = [];
   bool _loading = true;
   bool _isAdmin = false;
@@ -43,6 +48,17 @@ class _AdminConstructionOrdersScreenState
     for (final controller in _unitPrices.values) {
       controller.dispose();
     }
+    for (final controller in _cementPrices.values) {
+      controller.dispose();
+    }
+    for (final controller in _steelMinimums.values) {
+      controller.dispose();
+    }
+    for (final fields in _steelSizePrices.values) {
+      for (final controller in fields.values) {
+        controller.dispose();
+      }
+    }
     super.dispose();
   }
 
@@ -53,6 +69,29 @@ class _AdminConstructionOrdersScreenState
     });
     try {
       final rows = await ApiClient.instance.list('/admin/construction-orders');
+      final cementPriceRows = await ApiClient.instance.list('/construction-orders/cement-brand-prices');
+      final steelResponse = await ApiClient.instance.get<Map<String, dynamic>>('/construction-orders/steel-config');
+      final steelRows = (steelResponse.data?['brands'] as List? ?? const []).whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+      final pricesByBrand = {
+        for (final row in cementPriceRows.whereType<Map>())
+          row['brand']?.toString() ?? '': row['pricePerBag']?.toString() ?? '',
+      };
+      for (final brand in _cementBrands) {
+        _cementPrices.putIfAbsent(brand, () => TextEditingController());
+        _cementPrices[brand]!.text = pricesByBrand[brand] ?? '';
+      }
+      for (final brand in steelRows) {
+        final name = brand['name']?.toString() ?? '';
+        _steelMinimums.putIfAbsent(name, () => TextEditingController());
+        _steelMinimums[name]!.text = brand['minOrderTon']?.toString() ?? '1';
+        final priceFields = _steelSizePrices.putIfAbsent(name, () => {});
+        for (final row in (brand['sizes'] as List? ?? const []).whereType<Map>()) {
+          final mm = (row['mm'] as num?)?.toInt();
+          if (mm == null) continue;
+          priceFields.putIfAbsent(mm, () => TextEditingController());
+          priceFields[mm]!.text = row['pricePerTon']?.toString() ?? '';
+        }
+      }
       final groups = rows
           .whereType<Map>()
           .map((row) => Map<String, dynamic>.from(row))
@@ -75,6 +114,7 @@ class _AdminConstructionOrdersScreenState
       if (!mounted) return;
       setState(() {
         _groups = groups;
+        _steelBrands = steelRows;
         _loading = false;
       });
     } catch (_) {
@@ -83,6 +123,60 @@ class _AdminConstructionOrdersScreenState
         _loading = false;
         _error = 'Could not load construction orders.';
       });
+    }
+  }
+
+  Future<void> _saveCementPrice(String brand) async {
+    final raw = _cementPrices[brand]?.text.trim() ?? '';
+    final price = raw.isEmpty ? null : double.tryParse(raw);
+    if (raw.isNotEmpty && (price == null || price <= 0 || !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(raw))) {
+      setState(() => _error = 'Enter a valid price per bag for $brand (up to 2 decimals).');
+      return;
+    }
+    final key = 'cement:$brand';
+    setState(() { _error = null; _busyGroups.add(key); });
+    try {
+      await ApiClient.instance.patch<Map<String, dynamic>>(
+        '/admin/construction-orders/cement-brands/${Uri.encodeComponent(brand)}/price',
+        data: {'brand': brand, if (price != null) 'pricePerBag': price},
+      );
+      await _load();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not save the $brand price.');
+    } finally {
+      if (mounted) setState(() => _busyGroups.remove(key));
+    }
+  }
+
+  Future<void> _saveSteelConfig(Map<String, dynamic> brand) async {
+    final name = brand['name']?.toString() ?? '';
+    final minimum = double.tryParse(_steelMinimums[name]?.text.trim() ?? '');
+    final rows = (brand['sizes'] as List? ?? const []).whereType<Map>();
+    if (minimum == null || minimum < 0.5) {
+      setState(() => _error = 'Minimum ton order must be at least 0.5 for $name.');
+      return;
+    }
+    final sizes = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final mm = (row['mm'] as num?)?.toInt();
+      if (mm == null) continue;
+      final raw = _steelSizePrices[name]?[mm]?.text.trim() ?? '';
+      final price = raw.isEmpty ? null : double.tryParse(raw);
+      if (raw.isNotEmpty && (price == null || price <= 0 || !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(raw))) {
+        setState(() => _error = 'Enter a valid price per ton for $name $mm mm.');
+        return;
+      }
+      sizes.add({'mm': mm, if (price != null) 'pricePerTon': price});
+    }
+    final key = 'steel:$name';
+    setState(() { _error = null; _busyGroups.add(key); });
+    try {
+      await ApiClient.instance.patch('/admin/construction-orders/steel-brands/${Uri.encodeComponent(name)}/config', data: {'minOrderTon': minimum, 'sizes': sizes});
+      await _load();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not save the $name steel configuration.');
+    } finally {
+      if (mounted) setState(() => _busyGroups.remove(key));
     }
   }
 
@@ -189,6 +283,79 @@ class _AdminConstructionOrdersScreenState
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     children: [
+                      AppCard(
+                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Cement prices', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                            const SizedBox(height: AppSpacing.sm),
+                            for (final brand in _cementBrands) ...[
+                              Row(children: [
+                                Expanded(child: Text(brand, style: const TextStyle(fontWeight: FontWeight.w700))),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(flex: 2, child: TextField(
+                                  controller: _cementPrices[brand],
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  decoration: _decoration('Price per bag (₹)'),
+                                )),
+                                IconButton(
+                                  tooltip: 'Save $brand price',
+                                  onPressed: _busyGroups.contains('cement:$brand') ? null : () => _saveCementPrice(brand),
+                                  icon: const Icon(Icons.save_outlined),
+                                ),
+                              ]),
+                              const SizedBox(height: AppSpacing.sm),
+                            ],
+                          ],
+                        ),
+                      ),
+                      AppCard(
+                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Steel prices', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text('Set a minimum order and price per ton for each size.', style: Theme.of(context).textTheme.bodySmall),
+                            const SizedBox(height: AppSpacing.md),
+                            for (final brand in _steelBrands) ...[
+                              Text(brand['name']?.toString() ?? 'Steel brand', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.emerald)),
+                              const SizedBox(height: AppSpacing.sm),
+                              TextField(
+                                controller: _steelMinimums[brand['name']?.toString()],
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: _decoration('Minimum order (ton)'),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              for (final size in (brand['sizes'] as List? ?? const []).whereType<Map>()) ...[
+                                Builder(builder: (context) {
+                                  final mm = (size['mm'] as num?)?.toInt();
+                                  if (mm == null) return const SizedBox.shrink();
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                                    child: TextField(
+                                      controller: _steelSizePrices[brand['name']?.toString()]?[mm],
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      decoration: _decoration('Price per ton · $mm mm'),
+                                    ),
+                                  );
+                                }),
+                              ],
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: _busyGroups.contains('steel:${brand['name']}') ? null : () => _saveSteelConfig(brand),
+                                  icon: const Icon(Icons.save_outlined),
+                                  label: Text('Save ${brand['name']} prices'),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              if (brand != _steelBrands.last) const Divider(),
+                            ],
+                          ],
+                        ),
+                      ),
                       if (_error != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: AppSpacing.md),
