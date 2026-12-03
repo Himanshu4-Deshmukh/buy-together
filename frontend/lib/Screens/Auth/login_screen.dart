@@ -49,7 +49,11 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     final slotId = widget.returnSlotId;
     if (!isAdmin && slotId != null && slotId.isNotEmpty) {
-      navigator.pushNamed('/slots/detail', arguments: slotId);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (navigator.mounted) {
+          navigator.pushNamed('/slots/detail', arguments: slotId);
+        }
+      });
     }
   }
 
