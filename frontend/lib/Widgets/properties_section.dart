@@ -167,6 +167,7 @@ class PropertiesSection extends StatelessWidget {
                   ),
                   child: const Text('Create slot for this property'),
                 ),
+                const SizedBox(height: AppSpacing.sm),
               ],
             ),
           ),
@@ -240,6 +241,7 @@ class PropertiesSection extends StatelessWidget {
       },
     );
   }
+
 }
 
 class _PropertyTile extends StatelessWidget {

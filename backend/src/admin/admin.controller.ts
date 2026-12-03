@@ -13,6 +13,8 @@ import {
   FinalDiscountDto,
   UpdateAdminBookingDto,
   AdminUserStatusDto,
+  UpdateAdminPropertySlotDto,
+  AdminTokenPaymentListDto,
 } from './admin.dto';
 
 @ApiTags('Admin')
@@ -30,6 +32,9 @@ export class AdminController {
   }
   @Get('slots') slots(@Query() query: AdminSlotListDto) { return this.admin.listSlots(query); }
   @Get('slots/:id') slot(@Param('id') id: string) { return this.admin.getSlot(id); }
+  @Patch('slots/:id/property-workflow') updatePropertySlot(@Param('id') id: string, @Body() dto: UpdateAdminPropertySlotDto, @Req() req: any) {
+    return this.admin.updatePropertySlot(id, dto, req.user.userId);
+  }
   @Post('slots/:id/cancel') cancelSlot(@Param('id') id: string, @Body() dto: CancelSlotDto, @Req() req: any) {
     return this.admin.cancelSlot(id, dto.reason, req.user.userId);
   }
@@ -40,6 +45,7 @@ export class AdminController {
     return this.admin.revealSlotDiscount(id, req.user.userId);
   }
   @Get('bookings') bookings(@Query() query: AdminBookingListDto) { return this.admin.listBookings(query); }
+  @Get('token-payments') tokenPayments(@Query() query: AdminTokenPaymentListDto) { return this.admin.listTokenPayments(query); }
   @Get('bookings/:id') booking(@Param('id') id: string) { return this.admin.getBooking(id); }
   @Patch('bookings/:id') updateBooking(@Param('id') id: string, @Body() dto: UpdateAdminBookingDto, @Req() req: any) {
     return this.admin.updateBooking(id, dto, req.user.userId);

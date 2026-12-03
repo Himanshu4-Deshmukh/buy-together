@@ -11,10 +11,7 @@ import { mkdir, unlink } from 'fs/promises';
 import { basename, extname, join, resolve, sep } from 'path';
 import { Roles } from '../common/roles.decorator';
 import { RolesGuard } from '../common/roles.guard';
-import {
-  AdminPropertyListQueryDto, CreatePropertyDto, PropertyListQueryDto,
-  RemovePropertyImageDto, UpdatePropertyDto,
-} from './dto/property.dto';
+import { AdminPropertyListQueryDto, CreatePropertyDto, PropertyListQueryDto, RemovePropertyImageDto, UpdatePropertyDto } from './dto/property.dto';
 import { PropertiesService } from './properties.service';
 import { PROPERTY_IMAGE_MAX_BYTES, PROPERTY_IMAGE_TYPES, validatePropertyImage } from './property-upload';
 

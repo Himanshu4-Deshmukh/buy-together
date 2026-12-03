@@ -11,6 +11,7 @@ class AdminNavigation extends StatelessWidget {
     '/admin/properties',
     '/admin/bookings',
     '/admin/discounts',
+    '/admin/token-payments',
   ];
   static const _items = [
     (Icons.dashboard_outlined, 'Dashboard'),
@@ -19,6 +20,7 @@ class AdminNavigation extends StatelessWidget {
     (Icons.apartment_outlined, 'Properties'),
     (Icons.receipt_long_outlined, 'Bookings'),
     (Icons.local_offer_outlined, 'Discounts'),
+    (Icons.payments_outlined, 'Token payments'),
   ];
 
   @override

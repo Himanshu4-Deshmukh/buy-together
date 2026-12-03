@@ -113,6 +113,12 @@ export class Slot {
   @Prop() bookingsCreatedAt?: Date;
   @Prop() closedAt?: Date;
   @Prop() discountRevealAt?: Date;
+  @Prop({ enum: ['NOT_REQUESTED', 'REQUESTED', 'SCHEDULED', 'COMPLETED'], default: 'NOT_REQUESTED' }) siteVisitStatus?: string;
+  @Prop() siteVisitAt?: Date;
+  @Prop({ min: 0 }) tokenAmount?: number;
+  @Prop({ trim: true, maxlength: 100 }) sellerName?: string;
+  @Prop({ trim: true, maxlength: 30 }) sellerPhone?: string;
+  @Prop({ trim: true, maxlength: 500 }) sellerPaymentDetails?: string;
   @Prop() cancelledAt?: Date;
   @Prop({ trim: true, maxlength: 500 }) cancelReason?: string;
   @Prop() cancellationNotifiedAt?: Date;
@@ -147,6 +153,22 @@ export class Booking {
   @Prop({ default: false }) discountRevealNotified: boolean;
   @Prop({ enum: ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'], default: 'PENDING', index: true }) fulfillmentStatus: string;
   @Prop({ maxlength: 300 }) adminNote?: string;
+  @Prop({ default: false }) manualDiscountReveal?: boolean;
+  @Prop() siteVisitRequestedAt?: Date;
+  @Prop() tokenPaidAt?: Date;
+  @Prop({ enum: ['SIMULATED', 'MANUAL'] }) tokenPaymentMode?: string;
+  @Prop({ enum: ['UPI', 'CARD', 'BANK_TRANSFER'] }) tokenPaymentMethod?: string;
+  @Prop() tokenPaymentReference?: string;
+  @Prop() tokenReceiptNumber?: string;
+  @Prop() bookingPaymentReference?: string;
+  @Prop() bookingPaymentReportedAt?: Date;
+  @Prop({ trim: true, maxlength: 500 }) sellerReceiptUrl?: string;
+  @Prop({ trim: true, maxlength: 500 }) agreementDocumentUrl?: string;
+  @Prop({ default: false }) agreementSigned?: boolean;
+  @Prop() finalPaymentReference?: string;
+  @Prop() finalPaymentReportedAt?: Date;
+  @Prop() finalPaymentReceivedAt?: Date;
+  @Prop({ default: false }) dealClosed?: boolean;
 }
 export const BookingSchema = SchemaFactory.createForClass(Booking);
 BookingSchema.index({ slotId: 1, userId: 1 }, { unique: true });

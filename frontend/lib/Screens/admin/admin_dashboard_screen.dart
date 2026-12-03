@@ -121,6 +121,12 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
       '/admin/bookings',
     );
     add(
+      'Token payments',
+      'tokenPayments',
+      Icons.payments_outlined,
+      '/admin/token-payments',
+    );
+    add(
       'Properties',
       'properties',
       Icons.apartment_outlined,
@@ -131,6 +137,11 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
+          IconButton(
+            tooltip: 'Notifications',
+            icon: const Icon(Icons.notifications_outlined),
+            onPressed: () => Navigator.pushNamed(context, '/notifications'),
+          ),
           IconButton(
             tooltip: 'Admin profile',
             icon: const Icon(Icons.account_circle_outlined),
@@ -190,6 +201,14 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () =>
                           Navigator.pushNamed(context, '/admin/bookings'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.payments_outlined),
+                      title: const Text('Token Payments'),
+                      subtitle: const Text('View received payments and receipts'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.pushNamed(context, '/admin/token-payments'),
                     ),
                     const Divider(height: 1),
                     ListTile(
