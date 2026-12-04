@@ -36,6 +36,14 @@ class _ConstructionOrderBookScreenState
       _material.orderMinimumQuantity ?? _material.minimumQuantity;
   String get _quantityUnit => _material.orderUnit ?? _material.unit;
 
+  double? get _bookingTotal {
+    final quantity = int.tryParse(_quantity.text.trim());
+    if (widget.unitPrice == null || quantity == null || quantity < _minimum) {
+      return null;
+    }
+    return widget.unitPrice! * quantity;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -170,6 +178,7 @@ class _ConstructionOrderBookScreenState
                     controller: _quantity,
                     keyboardType: TextInputType.number,
                     decoration: _decoration('Quantity ($_quantityUnit)'),
+                    onChanged: (_) => setState(() {}),
                     validator: (value) {
                       final quantity = int.tryParse(value?.trim() ?? '');
                       if (quantity == null || quantity < _minimum) {
@@ -178,6 +187,18 @@ class _ConstructionOrderBookScreenState
                       return null;
                     },
                   ),
+                  if (widget.unitPrice != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      _bookingTotal == null
+                          ? 'Booking total appears when quantity is at least $_minimum.'
+                          : 'Booking total: ₹${_bookingTotal!.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.emerald,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.md),

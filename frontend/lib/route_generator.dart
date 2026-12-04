@@ -6,6 +6,7 @@ import 'Screens/admin/admin_dashboard_screen.dart';
 import 'Screens/admin/admin_profile_screen.dart';
 import 'Screens/admin/admin_users_screen.dart';
 import 'Screens/admin/admin_construction_orders_screen.dart';
+import 'Screens/admin/admin_discounts_screen.dart';
 import 'Screens/admin/admin_properties_screen.dart';
 import 'Screens/admin/admin_slots_screen.dart';
 import 'Screens/admin/admin_slot_detail_screen.dart';
@@ -178,6 +179,8 @@ class AppRouter {
         return _page(settings, const AdminUsersScreen());
       case '/admin/construction-orders':
         return _page(settings, const AdminConstructionOrdersScreen());
+      case '/admin/discounts':
+        return _page(settings, const AdminDiscountsScreen());
       case '/admin/properties':
         return _page(settings, const AdminPropertiesScreen());
       case '/admin/slots':

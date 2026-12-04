@@ -270,6 +270,12 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
                       '/admin/properties',
                     ),
                     _QuickAction(
+                      'Discounts',
+                      'Manage construction material discounts',
+                      Icons.local_offer_outlined,
+                      '/admin/discounts',
+                    ),
+                    _QuickAction(
                       'Construction orders',
                       'Review delivery and fulfillment updates',
                       Icons.local_shipping_outlined,

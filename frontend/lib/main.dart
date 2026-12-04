@@ -92,7 +92,11 @@ class _MainAppState extends State<MainApp> {
         return;
       }
       navigator.pushNamedAndRemoveUntil('/home', (_) => false);
-      navigator.pushNamed('/slots/detail', arguments: slotId);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (navigator.mounted) {
+          navigator.pushNamed('/slots/detail', arguments: slotId);
+        }
+      });
     });
   }
 
