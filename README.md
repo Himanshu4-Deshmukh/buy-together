@@ -82,9 +82,9 @@ The API returns only the current discount while a buying period is open. It stor
 - `GET /api/v1/slots/:id`: get slot details and membership state when authenticated.
 - `GET /api/v1/bookings/me` and `/bookings/:id`: view a user's bookings.
 - `GET /api/v1/notifications`: view booking-confirmation notifications.
-- Property deals use the existing slot and booking records. After a property slot closes, members can request a site visit from their booking. Admin completes the visit, sets and reveals the final discount, then records token receipt and seller/document details on each booking. In non-production, customers can record a demo token payment. Customer booking APIs expose seller information only after token receipt.
+- Property deals use the existing slot and booking records. After a property slot closes, members can request a site visit from their booking. Admin completes the visit, sets and reveals the final discount, then records token receipt on each booking. In non-production, customers can record a demo token payment.
 
-Property bookings follow the slot workflow: site visit, final discount, token, seller booking payment, agreement, final payment, and deal closure. Seller details are hidden until token receipt. Demo token payments do not move money; they create a demo receipt reference. They are disabled in production unless `ENABLE_DEMO_TOKEN_PAYMENTS=true` is explicitly set. A real payment gateway and in-app document uploads are not implemented yet.
+Property bookings currently stop after token payment is received. Demo token payments do not move money; they create a demo receipt reference. They are disabled in production unless `ENABLE_DEMO_TOKEN_PAYMENTS=true` is explicitly set. A real payment gateway and in-app document uploads are not implemented yet.
 
 One scheduler checks every minute and closes due slots atomically, locks the final discount, creates a booking per remaining member, and sends a notice without a percentage. A second scheduler checks every five minutes, reveals due booking discounts, and sends one deduplicated ready notice. Create and join return and notify the member with the current discount.
 

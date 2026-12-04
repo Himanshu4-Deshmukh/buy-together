@@ -67,12 +67,6 @@ export class UpdateAdminBookingDto {
 
   @IsOptional() @IsIn(['CONFIRMED', 'DELIVERED']) propertyStatus?: 'CONFIRMED' | 'DELIVERED';
   @IsOptional() @IsString() @MaxLength(120) tokenPaymentReference?: string;
-  @IsOptional() @IsString() @MaxLength(500) sellerReceiptUrl?: string;
-  @IsOptional() @IsString() @MaxLength(500) agreementDocumentUrl?: string;
-  @IsOptional() @IsBoolean() agreementSigned?: boolean;
-  @IsOptional() @IsString() @MaxLength(120) finalPaymentReference?: string;
-  @IsOptional() @IsBoolean() finalPaymentReceived?: boolean;
-  @IsOptional() @IsBoolean() dealClosed?: boolean;
 }
 
 export class AdminUserStatusDto {

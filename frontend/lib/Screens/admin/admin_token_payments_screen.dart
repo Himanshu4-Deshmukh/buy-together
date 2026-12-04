@@ -166,7 +166,6 @@ class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
     final paidAmount =
         payment['tokenPaidAmount'] as num? ?? slot['tokenAmount'] as num?;
     final amount = paidAmount?.toStringAsFixed(2) ?? 'Not recorded';
-    final bookingId = payment['_id']?.toString();
 
     return Card(
       child: Padding(
@@ -217,21 +216,6 @@ class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
                   style: TextStyle(color: AppColors.captionColor),
                 ),
               ),
-            if (bookingId != null) ...[
-              const SizedBox(height: AppSpacing.xs),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => Navigator.pushNamed(
-                    context,
-                    '/admin/bookings/detail',
-                    arguments: bookingId,
-                  ),
-                  icon: const Icon(Icons.open_in_new),
-                  label: const Text('Open booking'),
-                ),
-              ),
-            ],
           ],
         ),
       ),

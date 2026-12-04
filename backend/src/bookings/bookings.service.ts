@@ -52,21 +52,6 @@ export class BookingsService {
     return this.get(id, userId);
   }
 
-  async reportSellerPayment(id: string, userId: string, reference: string, paymentType: 'BOOKING' | 'FINAL' = 'BOOKING') {
-    const booking: any = await this.ownedBooking(id, userId);
-    if (!booking.tokenPaidAt) throw new ConflictException('Seller details are available after the token is received');
-    const slot: any = await this.slots.findById(booking.slotId).lean();
-    if (!slot || !(await this.isPropertySlot(slot.categoryId))) throw new ConflictException('This booking is not in the Properties category');
-    const update = paymentType === 'FINAL'
-      ? { finalPaymentReference: reference.trim(), finalPaymentReportedAt: new Date() }
-      : { bookingPaymentReference: reference.trim(), bookingPaymentReportedAt: new Date() };
-    if (paymentType === 'FINAL' && !booking.agreementSigned) throw new ConflictException('Final payment can be reported after the agreement is signed');
-    if (paymentType === 'FINAL' && booking.finalPaymentReference) throw new ConflictException('Final payment reference has already been submitted');
-    if (paymentType !== 'FINAL' && booking.bookingPaymentReference) throw new ConflictException('Booking payment reference has already been submitted');
-    await this.bookings.updateOne({ _id: booking._id }, { $set: update });
-    return this.get(id, userId);
-  }
-
   private async ownedBooking(id: string, userId: string) {
     const booking: any = await this.bookings.findById(id).lean();
     if (!booking) throw new NotFoundException('Booking not found');

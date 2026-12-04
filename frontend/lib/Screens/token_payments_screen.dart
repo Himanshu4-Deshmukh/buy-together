@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/network/api_client.dart';
 import '../ui/design_system.dart';
@@ -17,23 +16,12 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
   bool _loading = true;
   String? _error;
   String? _payingBookingId;
-  String? _reportingPaymentType;
-  String? _editingPaymentType;
-  String? _editingBookingId;
-  final TextEditingController _paymentReferenceController =
-      TextEditingController();
   List<Map<String, dynamic>> _bookings = [];
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void dispose() {
-    _paymentReferenceController.dispose();
-    super.dispose();
   }
 
   Future<void> _load({bool showLoading = true}) async {
@@ -297,8 +285,6 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
             if (tokenPaid) ...[
               const SizedBox(height: AppSpacing.lg),
               _receiptCard(booking, amount),
-              const SizedBox(height: AppSpacing.md),
-              _postTokenWorkflow(booking),
             ],
           ],
         ),
@@ -362,140 +348,6 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
         ),
       );
 
-  Widget _postTokenWorkflow(Map<String, dynamic> booking) {
-    final bookingReference = booking['bookingPaymentReference']?.toString();
-    final finalReference = booking['finalPaymentReference']?.toString();
-    final agreementShared = booking['agreementDocumentUrl'] != null;
-    final agreementSigned = booking['agreementSigned'] == true;
-    final finalPaymentReceived = booking['finalPaymentReceivedAt'] != null;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionHeading(
-          title: 'What happens next',
-          subtitle:
-              'Our team will keep the booking and document status updated here.',
-        ),
-        const SizedBox(height: AppSpacing.md),
-        _ContactCard(onCall: _callSupport),
-        const SizedBox(height: AppSpacing.md),
-        _WorkflowStep(
-          number: '1',
-          title: 'Booking payment',
-          status: bookingReference == null ? 'NEXT' : 'SUBMITTED',
-          complete: bookingReference != null,
-          child: bookingReference == null
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Contact our team for payment guidance. After paying the seller, submit your payment reference here.',
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    TextButton.icon(
-                      onPressed: _editingPaymentType == null
-                          ? () => _startPaymentReport(booking, 'BOOKING')
-                          : null,
-                      icon: const Icon(Icons.receipt_long_outlined),
-                      label: const Text('Report booking payment'),
-                    ),
-                    if (_editingBookingId == booking['_id'] &&
-                        _editingPaymentType == 'BOOKING')
-                      _paymentReferenceForm(booking, 'BOOKING'),
-                  ],
-                )
-              : Text('Payment reference: $bookingReference'),
-        ),
-        if (booking['sellerReceiptUrl'] != null || agreementShared) ...[
-          const SizedBox(height: AppSpacing.sm),
-          _WorkflowStep(
-            number: '2',
-            title: 'Receipt and agreement',
-            status: agreementSigned ? 'SIGNED' : 'IN PROGRESS',
-            complete: agreementSigned,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (booking['sellerReceiptUrl'] != null)
-                  _documentLink('Booking receipt', booking['sellerReceiptUrl']),
-                if (agreementShared)
-                  _documentLink(
-                      'Agreement document', booking['agreementDocumentUrl']),
-                Text(
-                  agreementSigned
-                      ? 'Agreement signed'
-                      : agreementShared
-                          ? 'Agreement shared. Signature is pending.'
-                          : 'Our team is preparing the agreement.',
-                ),
-              ],
-            ),
-          ),
-        ] else ...[
-          const SizedBox(height: AppSpacing.sm),
-          const _WorkflowStep(
-            number: '2',
-            title: 'Receipt and agreement',
-            status: 'PENDING',
-            complete: false,
-            child: Text('Our team will add the receipt and agreement here.'),
-          ),
-        ],
-        if (agreementSigned ||
-            finalPaymentReceived ||
-            finalReference != null) ...[
-          const SizedBox(height: AppSpacing.sm),
-          _WorkflowStep(
-            number: '3',
-            title: 'Final payment and closure',
-            status: booking['dealClosed'] == true
-                ? 'CLOSED'
-                : finalPaymentReceived
-                    ? 'RECEIVED'
-                    : finalReference != null
-                        ? 'SUBMITTED'
-                        : 'NEXT',
-            complete: finalPaymentReceived,
-            child: booking['dealClosed'] == true
-                ? const Text(
-                    'The deal is closed. Thank you for booking with us.')
-                : finalPaymentReceived
-                    ? const Text('Final payment confirmed by our team.')
-                    : finalReference != null
-                        ? Text(
-                            'Payment reference: $finalReference. Awaiting confirmation.')
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'After signing the agreement, contact our team for payment guidance. Submit the reference after paying the seller.',
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              TextButton.icon(
-                                onPressed: _editingPaymentType == null
-                                    ? () =>
-                                        _startPaymentReport(booking, 'FINAL')
-                                    : null,
-                                icon: const Icon(Icons.receipt_long_outlined),
-                                label: const Text('Report final payment'),
-                              ),
-                              if (_editingBookingId == booking['_id'] &&
-                                  _editingPaymentType == 'FINAL')
-                                _paymentReferenceForm(booking, 'FINAL'),
-                            ],
-                          ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _documentLink(String label, dynamic value) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-        child: SelectableText('$label: $value'),
-      );
-
   Widget _receiptLine(String label, String value) => Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.xs),
         child: Row(
@@ -513,74 +365,6 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
         ),
       );
 
-  Widget _paymentReferenceForm(
-    Map<String, dynamic> booking,
-    String paymentType,
-  ) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _paymentReferenceController,
-              enabled: _reportingPaymentType == null,
-              decoration: const InputDecoration(
-                labelText: 'Payment reference',
-                hintText: 'Enter the seller payment reference',
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Wrap(
-              spacing: AppSpacing.sm,
-              children: [
-                TextButton(
-                  onPressed: _reportingPaymentType == null
-                      ? () => setState(() {
-                            _editingPaymentType = null;
-                            _editingBookingId = null;
-                            _paymentReferenceController.clear();
-                          })
-                      : null,
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: _reportingPaymentType == null
-                      ? () => _submitSellerPayment(booking, paymentType)
-                      : null,
-                  child: _reportingPaymentType == paymentType
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Submit reference'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-
-  void _startPaymentReport(
-    Map<String, dynamic> booking,
-    String paymentType,
-  ) {
-    setState(() {
-      _editingPaymentType = paymentType;
-      _editingBookingId = booking['_id']?.toString();
-      _paymentReferenceController.clear();
-    });
-  }
-
-  Future<void> _callSupport() async {
-    final launched = await launchUrl(Uri(scheme: 'tel', path: '8055223358'));
-    if (!launched && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open your phone app.')),
-      );
-    }
-  }
-
   String _methodLabel(String? method, String? mode) => switch (method) {
         'UPI' => 'UPI',
         'CARD' => 'Card',
@@ -593,45 +377,6 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
     return date == null
         ? 'Time unavailable'
         : DateFormat('dd MMM yyyy, hh:mm a').format(date.toLocal());
-  }
-
-  Future<void> _submitSellerPayment(
-    Map<String, dynamic> booking,
-    String paymentType,
-  ) async {
-    final reference = _paymentReferenceController.text.trim();
-    if (reference.length < 3) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid payment reference.')),
-      );
-      return;
-    }
-    setState(() => _reportingPaymentType = paymentType);
-    try {
-      await ApiClient.instance.patch(
-        '/bookings/${booking['_id']}/seller-payment',
-        data: {'paymentReference': reference, 'paymentType': paymentType},
-      );
-      await _load(showLoading: false);
-      if (mounted) {
-        setState(() {
-          _editingPaymentType = null;
-          _editingBookingId = null;
-        });
-        _paymentReferenceController.clear();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Payment reference submitted.')),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not submit payment reference: $error')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _reportingPaymentType = null);
-    }
   }
 
   Future<void> _payDemoToken(Map<String, dynamic> booking, num amount) async {
@@ -822,134 +567,4 @@ class _InfoBanner extends StatelessWidget {
           ],
         ),
       );
-}
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({required this.title, required this.subtitle});
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.xs),
-          Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-        ],
-      );
-}
-
-class _ContactCard extends StatelessWidget {
-  const _ContactCard({required this.onCall});
-  final VoidCallback onCall;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: AppColors.emerald,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const Icon(Icons.support_agent_rounded,
-                color: Colors.white, size: 25),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'For further details regarding this property, please contact us at:',
-                    style: TextStyle(color: Colors.white, height: 1.4),
-                  ),
-                  SizedBox(height: AppSpacing.xs),
-                  InkWell(
-                    onTap: onCall,
-                    child: const Text(
-                      '8055223358',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            IconButton.filledTonal(
-              tooltip: 'Call 8055223358',
-              onPressed: onCall,
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.emerald,
-              ),
-              icon: const Icon(Icons.call_rounded),
-            ),
-          ],
-        ),
-      );
-}
-
-class _WorkflowStep extends StatelessWidget {
-  const _WorkflowStep({
-    required this.number,
-    required this.title,
-    required this.status,
-    required this.complete,
-    required this.child,
-  });
-  final String number;
-  final String title;
-  final String status;
-  final bool complete;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = complete ? AppColors.success : AppColors.captionColor;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.stone),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 14,
-                backgroundColor:
-                    complete ? AppColors.successSoft : AppColors.ivory,
-                foregroundColor: color,
-                child: complete
-                    ? const Icon(Icons.check_rounded, size: 17)
-                    : Text(number, style: const TextStyle(fontSize: 12)),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child:
-                    Text(title, style: Theme.of(context).textTheme.titleSmall),
-              ),
-              _PaymentStatus(label: status, complete: complete),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Padding(
-            padding: const EdgeInsets.only(left: 38),
-            child: child,
-          ),
-        ],
-      ),
-    );
-  }
 }

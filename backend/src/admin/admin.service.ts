@@ -334,7 +334,7 @@ export class AdminService {
 
   async updateBooking(id: string, patch: UpdateAdminBookingDto, adminId: string) {
     const bookingId = objectId(id, 'Booking not found');
-    const propertyPatch = ['propertyStatus', 'tokenPaymentReference', 'sellerReceiptUrl', 'agreementDocumentUrl', 'agreementSigned', 'finalPaymentReference', 'finalPaymentReceived', 'dealClosed'].some((key) => (patch as any)[key] !== undefined);
+    const propertyPatch = ['propertyStatus', 'tokenPaymentReference'].some((key) => (patch as any)[key] !== undefined);
     if (patch.fulfillmentStatus === undefined && patch.adminNote === undefined && !propertyPatch) throw new BadRequestException('Provide a booking update');
     const booking: any = await this.bookings.findById(bookingId).lean();
     if (!booking) throw new NotFoundException('Booking not found');
@@ -358,15 +358,6 @@ export class AdminService {
         update.tokenPaidAt = booking.tokenPaidAt ?? new Date();
         update.tokenPaymentMode = booking.tokenPaymentMode ?? 'MANUAL';
         update.tokenReceiptNumber = booking.tokenReceiptNumber ?? `TEAM-${String(bookingId).slice(-6).toUpperCase()}-${Date.now().toString().slice(-6)}`;
-      }
-      if (patch.sellerReceiptUrl !== undefined) update.sellerReceiptUrl = patch.sellerReceiptUrl.trim();
-      if (patch.agreementDocumentUrl !== undefined) update.agreementDocumentUrl = patch.agreementDocumentUrl.trim();
-      if (patch.agreementSigned !== undefined) update.agreementSigned = patch.agreementSigned;
-      if (patch.finalPaymentReference !== undefined) update.finalPaymentReference = patch.finalPaymentReference.trim();
-      if (patch.finalPaymentReceived !== undefined) update.finalPaymentReceivedAt = patch.finalPaymentReceived ? new Date() : null;
-      if (patch.dealClosed !== undefined) {
-        if (patch.dealClosed && (!booking.finalPaymentReceivedAt && patch.finalPaymentReceived !== true)) throw new ConflictException('Record final payment before closing this deal');
-        update.dealClosed = patch.dealClosed;
       }
     }
     const updated = await this.bookings.findByIdAndUpdate(bookingId, { $set: update }, { new: true, runValidators: true }).lean();
