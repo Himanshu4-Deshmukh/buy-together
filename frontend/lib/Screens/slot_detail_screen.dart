@@ -540,65 +540,41 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
           ),
         ],
         if (minimum > 1) ...[
-          const SizedBox(height: 14),
-          Text(
-            'Minimum $minimum needed: ${count.clamp(0, minimum)}/$minimum',
-            style: const TextStyle(color: Color(0xff59635B)),
-          ),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
+          const SizedBox(height: AppSpacing.lg),
+          AppProgress(
             value: (count / minimum).clamp(0.0, 1.0).toDouble(),
-            minHeight: 7,
+            target: 1,
+            color: AppColors.emerald,
+            backgroundColor: AppColors.stone,
+            label:
+                'Minimum $minimum needed: ${count.clamp(0, minimum)}/$minimum',
+            trailing: '${((count / minimum).clamp(0.0, 1.0) * 100).round()}%',
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'If the minimum is not reached, this slot is cancelled and no booking is made.',
-            style: TextStyle(color: Color(0xff59635B)),
+          const SizedBox(height: AppSpacing.md),
+          _inlineNotice(
+            icon: AppIcons.info,
+            color: AppColors.bodyColor,
+            background: AppColors.ivory,
+            text:
+                'If the minimum is not reached, this slot is cancelled and no booking is made.',
           ),
-          if (stock != null && stock < count) ...[
-            const SizedBox(height: AppSpacing.md),
-            _inlineNotice(
-              icon: AppIcons.warning,
-              color: AppColors.warning,
-              background: AppColors.warningSoft,
-              text: 'Limited stock, first come first served',
-            ),
-          ],
-          if (minimum > 1) ...[
-            const SizedBox(height: AppSpacing.lg),
-            AppProgress(
-              value: (count / minimum).clamp(0.0, 1.0).toDouble(),
-              target: 1,
-              color: AppColors.emerald,
-              backgroundColor: AppColors.stone,
-              label:
-                  'Minimum $minimum needed: ${count.clamp(0, minimum)}/$minimum',
-              trailing: '${((count / minimum).clamp(0.0, 1.0) * 100).round()}%',
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _inlineNotice(
-              icon: AppIcons.info,
-              color: AppColors.bodyColor,
-              background: AppColors.ivory,
-              text:
-                  'If the minimum is not reached, this slot is cancelled and no booking is made.',
-            ),
-          ],
-          if (quantity > 1) ...[
-            const SizedBox(height: AppSpacing.md),
-            _inlineNotice(
-              icon: AppIcons.package,
-              color: AppColors.emeraldLight,
-              background: AppColors.goldSoft,
-              text: 'Quantity per user: $quantity',
-            ),
-          ],
+        ],
+        if (stock != null && stock < count) ...[
+          const SizedBox(height: AppSpacing.md),
+          _inlineNotice(
+            icon: AppIcons.warning,
+            color: AppColors.warning,
+            background: AppColors.warningSoft,
+            text: 'Limited stock, first come first served',
+          ),
         ],
         if (quantity > 1) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Quantity per user: $quantity',
-            style: const TextStyle(color: Color(0xff59635B)),
+          const SizedBox(height: AppSpacing.md),
+          _inlineNotice(
+            icon: AppIcons.package,
+            color: AppColors.emeraldLight,
+            background: AppColors.goldSoft,
+            text: 'Quantity per user: $quantity',
           ),
         ],
       ],

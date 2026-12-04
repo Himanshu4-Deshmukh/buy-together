@@ -74,7 +74,7 @@ void main() {
     await tester.pumpWidget(await _host(FakeAdminPropertiesRepository()));
     await tester.pumpAndSettle();
     expect(find.text('No properties found.'), findsOneWidget);
-    expect(find.text('Add property'), findsOneWidget);
+    expect(find.text('Add listing'), findsOneWidget);
   });
 
   testWidgets('shows an error and retries loading', (tester) async {
@@ -122,10 +122,10 @@ void main() {
   testWidgets('validates required fields before saving', (tester) async {
     await tester.pumpWidget(await _host(FakeAdminPropertiesRepository()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add property'));
+    await tester.tap(find.text('Add listing'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Save property'));
-    await tester.tap(find.text('Save property'));
+    await tester.ensureVisible(find.text('Save listing'));
+    await tester.tap(find.text('Save listing'));
     await tester.pumpAndSettle();
 
     expect(find.text('Title must be at least 3 characters.'), findsOneWidget);
@@ -143,7 +143,7 @@ void main() {
   testWidgets('hides bedrooms for Plot listings', (tester) async {
     await tester.pumpWidget(await _host(FakeAdminPropertiesRepository()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add property'));
+    await tester.tap(find.text('Add listing'));
     await tester.pumpAndSettle();
     expect(find.text('Bedrooms'), findsOneWidget);
 

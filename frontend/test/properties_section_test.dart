@@ -43,7 +43,7 @@ void main() {
       _host(const PropertiesSection(properties: _testProperties)),
     );
 
-    expect(find.text('Featured properties'), findsOneWidget);
+    expect(find.text('Featured Properties'), findsOneWidget);
     expect(find.text('Sponsored'), findsOneWidget);
     expect(find.text('2 BHK Flat'), findsOneWidget);
     expect(find.text('Corner plot'), findsOneWidget);
@@ -67,7 +67,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Sample listing'), findsOneWidget);
-    expect(find.text('Create slot for this property'), findsOneWidget);
+    expect(find.text('Create slot for this listing'), findsOneWidget);
   });
 
   testWidgets('hides the section when the property list is empty', (
@@ -75,7 +75,7 @@ void main() {
   ) async {
     await tester.pumpWidget(_host(const PropertiesSection(properties: [])));
 
-    expect(find.text('Featured properties'), findsNothing);
+    expect(find.text('Featured Properties'), findsNothing);
     expect(find.text('Sponsored'), findsNothing);
   });
 

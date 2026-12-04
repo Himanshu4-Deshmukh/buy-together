@@ -30,7 +30,7 @@ class PropertiesSection extends StatelessWidget {
               children: [
                 const Flexible(
                   child: Text(
-                    'Featured properties',
+                    'Featured Properties',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -165,7 +165,7 @@ class PropertiesSection extends StatelessWidget {
                     sheetContext,
                     property,
                   ),
-                  child: const Text('Create slot for this property'),
+                  child: const Text('Create slot for this listing'),
                 ),
                 const SizedBox(height: AppSpacing.sm),
               ],
@@ -202,7 +202,8 @@ class PropertiesSection extends StatelessWidget {
 
     if (categoryId == null || categoryId.isEmpty) {
       ScaffoldMessenger.of(pageContext).showSnackBar(
-        const SnackBar(content: Text('Property slots are not available yet.')),
+        const SnackBar(
+            content: Text('Properties are not available for group slots yet.')),
       );
       return;
     }
@@ -214,7 +215,7 @@ class PropertiesSection extends StatelessWidget {
     final title = property.title.trim();
     final productName = title.split(RegExp(r'\s+')).length > 1
         ? title
-        : '$title ${city.isEmpty ? 'Property' : city}';
+        : '$title ${city.isEmpty ? 'Properties' : city}';
     final details = [
       property.locality,
       'Area: ${NumberFormat.decimalPattern('en_IN').format(property.areaSqFt)} sq ft',
@@ -226,7 +227,7 @@ class PropertiesSection extends StatelessWidget {
       '/slots/create',
       arguments: {
         'categoryId': categoryId,
-        'categoryName': 'Property',
+        'categoryName': 'Properties',
         'productName': productName,
         'description':
             details.length > 300 ? details.substring(0, 300) : details,
@@ -241,7 +242,6 @@ class PropertiesSection extends StatelessWidget {
       },
     );
   }
-
 }
 
 class _PropertyTile extends StatelessWidget {

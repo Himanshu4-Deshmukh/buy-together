@@ -28,7 +28,7 @@ export class PropertiesService {
 
   async getPublic(id: string) {
     const property = await this.properties.findOne({ _id: validId(id), status: PropertyStatus.PUBLISHED }).select('-priceInr').lean();
-    if (!property) throw new NotFoundException('Property not found');
+    if (!property) throw new NotFoundException('Properties listing not found');
     return property;
   }
 
@@ -53,7 +53,7 @@ export class PropertiesService {
 
   async update(id: string, dto: UpdatePropertyDto) {
     const property = await this.properties.findById(validId(id));
-    if (!property) throw new NotFoundException('Property not found');
+    if (!property) throw new NotFoundException('Properties listing not found');
     const type = dto.type ?? property.type;
     this.validateBedrooms(type, dto.bedrooms);
     const update: any = { $set: { ...dto } };
@@ -68,7 +68,7 @@ export class PropertiesService {
 
   async delete(id: string, adminId: string) {
     const property = await this.properties.findByIdAndDelete(validId(id)).select('-priceInr').lean();
-    if (!property) throw new NotFoundException('Property not found');
+    if (!property) throw new NotFoundException('Properties listing not found');
     await this.audit.write(adminId, 'PROPERTY_DELETED', 'PROPERTY', String(property._id), property.title);
     return property;
   }
@@ -84,7 +84,7 @@ export class PropertiesService {
       { new: true, runValidators: true },
     ).select('-priceInr').lean();
     if (updated) return updated;
-    if (!(await this.properties.exists({ _id: propertyId }))) throw new NotFoundException('Property not found');
+    if (!(await this.properties.exists({ _id: propertyId }))) throw new NotFoundException('Properties listing not found');
     throw new BadRequestException('A property can have at most 5 images');
   }
 
@@ -95,8 +95,8 @@ export class PropertiesService {
       { new: true },
     ).select('-priceInr').lean();
     if (updated) return updated;
-    if (!(await this.properties.exists({ _id: validId(id) }))) throw new NotFoundException('Property not found');
-    throw new NotFoundException('Property image not found');
+    if (!(await this.properties.exists({ _id: validId(id) }))) throw new NotFoundException('Properties listing not found');
+    throw new NotFoundException('Properties listing image not found');
   }
 
   private async paginate(filter: FilterQuery<Property>, page: number, limit: number, sort: any) {
@@ -116,7 +116,7 @@ export class PropertiesService {
 }
 
 function validId(id: string) {
-  if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Property not found');
+  if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Properties listing not found');
   return new Types.ObjectId(id);
 }
 

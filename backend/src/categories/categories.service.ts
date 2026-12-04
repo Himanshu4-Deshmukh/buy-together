@@ -41,6 +41,6 @@ export class CategoriesService {
 
 function presentCategory(category: any) {
   return category?.slug === 'property-buying'
-    ? { ...category, name: 'Property' }
+    ? { ...category, name: 'Properties' }
     : category;
 }

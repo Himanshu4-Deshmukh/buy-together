@@ -102,7 +102,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _selectedTab = 0;
-  String _city = 'New Delhi';
+  String _city = 'Nagpur';
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   List<Map<String, dynamic>> _categories = [];
@@ -706,7 +706,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           final item = shopCategories[index];
           final slug = (item['slug'] ?? '').toString().trim().toLowerCase();
           final name = {
-                'property-buying': 'Property',
+                'property-buying': 'Properties',
                 'electronics-gadgets': 'Electronics',
               }[slug] ??
               item['name']?.toString() ??

@@ -10,7 +10,12 @@ const lean = (value: any) => ({ lean: jest.fn().mockResolvedValue(value) });
 function setup(overrides: Record<string, any> = {}) {
   const models = {
     users: {}, slots: {}, bookings: {}, properties: {},
-    categories: {}, members: {}, notifications: {}, audit: { write: jest.fn().mockResolvedValue({}) },
+    categories: {
+      findById: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue(lean({ slug: 'test-category' })),
+      }),
+    },
+    members: {}, notifications: {}, audit: { write: jest.fn().mockResolvedValue({}) },
     ...overrides,
   };
   const service = new AdminService(

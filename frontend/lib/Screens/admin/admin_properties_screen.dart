@@ -151,10 +151,10 @@ class _AdminPropertiesScreenState extends State<_AdminPropertiesContent> {
       await _repository.save({'status': status}, id: id);
       _message(
         status == 'PUBLISHED'
-            ? 'Property published.'
+            ? 'Listing published.'
             : status == 'DRAFT'
-                ? 'Property unpublished.'
-                : 'Property marked as sold.',
+                ? 'Listing unpublished.'
+                : 'Listing marked as sold.',
       );
       await _load();
     } catch (error) {
@@ -169,7 +169,7 @@ class _AdminPropertiesScreenState extends State<_AdminPropertiesContent> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete property?'),
+        title: const Text('Delete listing?'),
         content: const Text(
           'This will permanently delete the listing and its photos.',
         ),
@@ -191,7 +191,7 @@ class _AdminPropertiesScreenState extends State<_AdminPropertiesContent> {
     setState(() {});
     try {
       await _repository.delete(id);
-      _message('Property deleted.');
+      _message('Listing deleted.');
       await _load();
     } catch (error) {
       _message(adminErrorMessage(error));
@@ -283,7 +283,7 @@ class _AdminPropertiesScreenState extends State<_AdminPropertiesContent> {
                               FilledButton.icon(
                                 onPressed: () => _openForm(),
                                 icon: const Icon(Icons.add),
-                                label: const Text('Add property'),
+                                label: const Text('Add listing'),
                               ),
                             ],
                           ),
@@ -461,9 +461,11 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
 
   String _value(String key, [String fallback = '']) =>
       widget.property?[key]?.toString() ?? fallback;
-  String get _id =>
-      (_savedPropertyId ?? widget.property?['_id'] ?? widget.property?['id'] ?? '')
-          .toString();
+  String get _id => (_savedPropertyId ??
+          widget.property?['_id'] ??
+          widget.property?['id'] ??
+          '')
+      .toString();
 
   @override
   void dispose() {
@@ -510,9 +512,10 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
       var skipped = 0;
       for (final image in selected) {
         final extension = image.filename.split('.').last.toLowerCase();
-        final validType = const {'jpg', 'jpeg', 'png', 'webp'}.contains(extension) &&
-            const {'image/jpeg', 'image/png', 'image/webp'}
-                .contains(image.mimeType.toLowerCase());
+        final validType =
+            const {'jpg', 'jpeg', 'png', 'webp'}.contains(extension) &&
+                const {'image/jpeg', 'image/png', 'image/webp'}
+                    .contains(image.mimeType.toLowerCase());
         if (!validType || image.bytes.lengthInBytes > 5 * 1024 * 1024) {
           skipped++;
           continue;
@@ -533,7 +536,8 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
         );
       }
     } on UnsupportedError catch (error) {
-      _showMessage(error.message?.toString() ?? 'Photo uploads are unavailable.');
+      _showMessage(
+          error.message?.toString() ?? 'Photo uploads are unavailable.');
     } catch (error) {
       _showMessage(adminErrorMessage(error));
     }
@@ -606,7 +610,7 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.property == null ? 'Add property' : 'Edit property'),
+        title: Text(widget.property == null ? 'Add listing' : 'Edit listing'),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -705,7 +709,7 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
                   if (_newPhotos.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      'Save property to upload the selected photos.',
+                      'Save the listing to upload the selected photos.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -741,7 +745,7 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
                             width: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Save property'),
+                        : const Text('Save listing'),
                   ),
                 ],
               ),

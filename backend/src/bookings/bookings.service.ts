@@ -29,7 +29,7 @@ export class BookingsService {
     const booking: any = await this.ownedBooking(id, userId);
     const slot: any = await this.slots.findById(booking.slotId).lean();
     if (!slot || slot.status !== 'CLOSED') throw new ConflictException('Site visits can be requested after the buying period ends');
-    if (!(await this.isPropertySlot(slot.categoryId))) throw new ConflictException('Site visits are only available for property bookings');
+    if (!(await this.isPropertySlot(slot.categoryId))) throw new ConflictException('Site visits are only available for the Properties category');
     if (booking.siteVisitRequestedAt) return this.get(id, userId);
     const now = new Date();
     await this.bookings.updateOne({ _id: booking._id, userId }, { $set: { siteVisitRequestedAt: now } });
@@ -41,7 +41,7 @@ export class BookingsService {
     if (!demoTokenPaymentsEnabled()) throw new ForbiddenException('Demo payments are disabled');
     const booking: any = await this.ownedBooking(id, userId);
     const slot: any = await this.slots.findById(booking.slotId).lean();
-    if (!slot || !(await this.isPropertySlot(slot.categoryId))) throw new ConflictException('This is not a property booking');
+    if (!slot || !(await this.isPropertySlot(slot.categoryId))) throw new ConflictException('This booking is not in the Properties category');
     if (!booking.discountVisible) throw new ConflictException('The final discount must be revealed before paying the token');
     if (!slot.tokenAmount || slot.tokenAmount <= 0) throw new ConflictException('The team has not set the token amount yet');
     if (booking.tokenPaidAt) return this.get(id, userId);
@@ -56,11 +56,13 @@ export class BookingsService {
     const booking: any = await this.ownedBooking(id, userId);
     if (!booking.tokenPaidAt) throw new ConflictException('Seller details are available after the token is received');
     const slot: any = await this.slots.findById(booking.slotId).lean();
-    if (!slot || !(await this.isPropertySlot(slot.categoryId))) throw new ConflictException('This is not a property booking');
+    if (!slot || !(await this.isPropertySlot(slot.categoryId))) throw new ConflictException('This booking is not in the Properties category');
     const update = paymentType === 'FINAL'
       ? { finalPaymentReference: reference.trim(), finalPaymentReportedAt: new Date() }
       : { bookingPaymentReference: reference.trim(), bookingPaymentReportedAt: new Date() };
     if (paymentType === 'FINAL' && !booking.agreementSigned) throw new ConflictException('Final payment can be reported after the agreement is signed');
+    if (paymentType === 'FINAL' && booking.finalPaymentReference) throw new ConflictException('Final payment reference has already been submitted');
+    if (paymentType !== 'FINAL' && booking.bookingPaymentReference) throw new ConflictException('Booking payment reference has already been submitted');
     await this.bookings.updateOne({ _id: booking._id }, { $set: update });
     return this.get(id, userId);
   }
@@ -89,7 +91,8 @@ export class BookingsService {
     const slotName = slot.productName ?? booking.productName;
     const receivedAt = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(paidAt);
     const contact = [customer?.email, customer?.phone].filter(Boolean).join(' · ');
-    const message = `${mode === 'SIMULATED' ? 'Demo token payment recorded' : 'Token payment received'}: ₹${amount} from ${customerName}${contact ? ` (${contact})` : ''} for ${slotName} · ${category?.name ?? 'Property'}, ${slot.city ?? 'location not set'}. Method: ${paymentMethod}. Receipt: ${receipt}. Received: ${receivedAt}.`;
+    const categoryName = category?.slug === 'property-buying' ? 'Properties' : category?.name ?? 'Category';
+    const message = `${mode === 'SIMULATED' ? 'Demo token payment recorded' : 'Token payment received'}: ₹${amount} from ${customerName}${contact ? ` (${contact})` : ''} for ${slotName} · ${categoryName}, ${slot.city ?? 'location not set'}. Method: ${paymentMethod}. Receipt: ${receipt}. Received: ${receivedAt}.`;
     const dedupeKey = `token-payment-received:${booking._id}`;
     await this.notifications.bulkWrite(admins.map((admin: any) => ({ updateOne: {
       filter: { dedupeKey: `${dedupeKey}:${admin._id}` },
@@ -101,7 +104,7 @@ export class BookingsService {
         data: {
           bookingId: String(booking._id), slotId: String(slot._id), customerId: String(booking.userId),
           customerName, customerEmail: customer?.email ?? null, customerPhone: customer?.phone ?? null,
-          category: category?.name ?? 'Property', slotName, city: slot.city ?? null,
+          category: categoryName, slotName, city: slot.city ?? null,
           amount, paymentMethod, paymentMode: mode, receiptNumber: receipt, paymentAt: paidAt,
         },
         dedupeKey: `${dedupeKey}:${admin._id}`,

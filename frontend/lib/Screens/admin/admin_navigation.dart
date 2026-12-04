@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../ui/design_system.dart';
+
 class AdminNavigation extends StatelessWidget {
   const AdminNavigation({super.key, required this.currentIndex});
   final int currentIndex;
@@ -23,53 +25,88 @@ class AdminNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return SafeArea(
       top: false,
-      child: SizedBox(
-        height: 64,
-        child: Material(
-          color: scheme.surface,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          border: const Border(top: BorderSide(color: AppColors.stone)),
+          boxShadow: AppElevation.soft,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 720) {
+              return Row(
+                children: [
+                  for (var index = 0; index < _items.length; index++)
+                    Expanded(child: _destination(context, index)),
+                ],
+              );
+            }
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var index = 0; index < _items.length; index++)
+                    SizedBox(width: 94, child: _destination(context, index)),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _destination(BuildContext context, int index) {
+    final selected = index == currentIndex;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: _items[index].$2,
+      child: Tooltip(
+        message: _items[index].$2,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: selected
+              ? null
+              : () => Navigator.pushReplacementNamed(context, _routes[index]),
+          child: AnimatedContainer(
+            duration: AppMotion.fast,
+            curve: AppMotion.curve,
+            height: 54,
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.emeraldSoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var index = 0; index < _items.length; index++)
-                  SizedBox(
-                    width: 96,
-                    child: InkWell(
-                      onTap: index == currentIndex
-                          ? null
-                          : () => Navigator.pushReplacementNamed(
-                                context,
-                                _routes[index],
-                              ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            _items[index].$1,
-                            color: index == currentIndex
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            _items[index].$2,
-                            maxLines: 1,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(
-                                  color: index == currentIndex
-                                      ? scheme.primary
-                                      : scheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ],
+                Icon(
+                  _items[index].$1,
+                  size: 20,
+                  color: selected ? AppColors.emerald : AppColors.captionColor,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  _items[index].$2,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontSize: 10,
+                        letterSpacing: 0,
+                        fontWeight:
+                            selected ? FontWeight.w800 : FontWeight.w600,
+                        color:
+                            selected ? AppColors.emerald : AppColors.bodyColor,
                       ),
-                    ),
-                  ),
+                ),
               ],
             ),
           ),

@@ -20,6 +20,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   dio: ^5.3.0
   intl: ^0.20.2
+  url_launcher: ^6.3.2
   cupertino_icons: ^1.0.8
   lucide_icons_flutter: ^4.0.3
   google_fonts: ^9.0.0

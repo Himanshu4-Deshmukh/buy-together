@@ -62,13 +62,13 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
 }
 
 DioException _httpError(int status, String message) => DioException(
-  requestOptions: RequestOptions(path: '/admin/test'),
-  response: Response(
-    requestOptions: RequestOptions(path: '/admin/test'),
-    statusCode: status,
-    data: {'message': message},
-  ),
-);
+      requestOptions: RequestOptions(path: '/admin/test'),
+      response: Response(
+        requestOptions: RequestOptions(path: '/admin/test'),
+        statusCode: status,
+        data: {'message': message},
+      ),
+    );
 
 void main() {
   testWidgets('slot detail shows participants and locked discount', (
@@ -294,7 +294,8 @@ void main() {
       await tester.tap(find.text('Add category'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Listing categories hold property listings, not group slots'),
+        find.text(
+            'Listing categories are for real estate listings, not group slots'),
         findsOneWidget,
       );
       await tester.tap(find.text('Create'));

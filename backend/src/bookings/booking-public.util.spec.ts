@@ -30,4 +30,31 @@ describe('booking response disclosure', () => {
     expect(result.lockedDiscountPercent).toBe(1.5);
     expect(result.finalPrice).toBe(98.5);
   });
+
+  it('hides seller contact and payment details even after token receipt', () => {
+    const result = presentBooking({
+      tokenPaidAt: new Date(),
+      sellerName: 'Private Seller',
+      sellerPhone: '8000000000',
+      sellerEmail: 'seller@example.com',
+      sellerAddress: 'Private address',
+      sellerPaymentDetails: 'Bank account details',
+      categoryId: { slug: 'property-buying', name: 'Property' },
+      slotId: {
+        sellerName: 'Private Seller',
+        sellerPhone: '8000000000',
+        sellerPaymentDetails: 'Bank account details',
+      },
+    });
+
+    expect(result.categoryId.name).toBe('Properties');
+    expect(result).not.toHaveProperty('sellerName');
+    expect(result).not.toHaveProperty('sellerPhone');
+    expect(result).not.toHaveProperty('sellerEmail');
+    expect(result).not.toHaveProperty('sellerAddress');
+    expect(result).not.toHaveProperty('sellerPaymentDetails');
+    expect(result.slotId).not.toHaveProperty('sellerName');
+    expect(result.slotId).not.toHaveProperty('sellerPhone');
+    expect(result.slotId).not.toHaveProperty('sellerPaymentDetails');
+  });
 });

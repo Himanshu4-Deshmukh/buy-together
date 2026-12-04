@@ -262,7 +262,7 @@ integration('slot booking integration', () => {
     const raw = await bookings.findOne({ slotId: created.slot._id }).lean();
     expect(raw.discountVisible).toBe(false);
     expect(raw.lockedDiscountPercent).toBe(1.5);
-    const api = new BookingsService(bookings, slots, categories, connection.model(User.name), notifications);
+    const api = new BookingsService(bookings, slots, categories, connection.model(User.name) as any, notifications);
     const beforeList: any[] = await api.mine(owner);
     const before = beforeList[0];
     expect(before.discountStatus).toBe('BEING_FINALISED');

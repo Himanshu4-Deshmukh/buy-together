@@ -295,10 +295,12 @@ class _BookingDetailState extends State<_BookingDetail> {
         _booking = booking;
         _status = booking['fulfillmentStatus']?.toString() ?? 'PENDING';
         _note.text = booking['adminNote']?.toString() ?? '';
-        _tokenReference.text = booking['tokenPaymentReference']?.toString() ?? '';
+        _tokenReference.text =
+            booking['tokenPaymentReference']?.toString() ?? '';
         _sellerReceipt.text = booking['sellerReceiptUrl']?.toString() ?? '';
         _agreementLink.text = booking['agreementDocumentUrl']?.toString() ?? '';
-        _finalPaymentReference.text = booking['finalPaymentReference']?.toString() ?? '';
+        _finalPaymentReference.text =
+            booking['finalPaymentReference']?.toString() ?? '';
         _agreementSigned = booking['agreementSigned'] == true;
         _finalPaymentReceived = booking['finalPaymentReceivedAt'] != null;
         _dealClosed = booking['dealClosed'] == true;
@@ -333,7 +335,8 @@ class _BookingDetailState extends State<_BookingDetail> {
           if (_isProperty) 'sellerReceiptUrl': _sellerReceipt.text.trim(),
           if (_isProperty) 'agreementDocumentUrl': _agreementLink.text.trim(),
           if (_isProperty) 'agreementSigned': _agreementSigned,
-          if (_isProperty) 'finalPaymentReference': _finalPaymentReference.text.trim(),
+          if (_isProperty)
+            'finalPaymentReference': _finalPaymentReference.text.trim(),
           if (_isProperty) 'finalPaymentReceived': _finalPaymentReceived,
           if (_isProperty) 'dealClosed': _dealClosed,
         },
@@ -357,8 +360,11 @@ class _BookingDetailState extends State<_BookingDetail> {
 
   bool get _isProperty {
     final category = _booking['categoryId'];
-    final name = category is Map ? category['name']?.toString().toLowerCase() : '';
-    return name == 'property' || (name?.contains('flat') ?? false) || (name?.contains('plot') ?? false);
+    final name =
+        category is Map ? category['name']?.toString().toLowerCase() : '';
+    return (name?.contains('propert') ?? false) ||
+        (name?.contains('flat') ?? false) ||
+        (name?.contains('plot') ?? false);
   }
 
   @override
@@ -399,19 +405,61 @@ class _BookingDetailState extends State<_BookingDetail> {
                       ),
                     if (_isProperty) ...[
                       const SizedBox(height: AppSpacing.md),
-                      Text('Property payment and documents', style: Theme.of(context).textTheme.titleMedium),
-                      Text('Token: ${_booking['tokenPaidAt'] == null ? 'Not confirmed' : 'Received'}'),
+                      Text('Properties payment and documents',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      Text(
+                          'Token: ${_booking['tokenPaidAt'] == null ? 'Not confirmed' : 'Received'}'),
                       if (_booking['bookingPaymentReference'] != null)
-                        Text('Customer booking payment reference: ${_booking['bookingPaymentReference']}'),
+                        Text(
+                            'Customer booking payment reference: ${_booking['bookingPaymentReference']}'),
                       if (_booking['finalPaymentReference'] != null)
-                        Text('Customer final payment reference: ${_booking['finalPaymentReference']}'),
-                      TextField(controller: _tokenReference, enabled: !_saving, decoration: const InputDecoration(labelText: 'Token reference (enter after receipt)')),
-                      TextField(controller: _sellerReceipt, enabled: !_saving, decoration: const InputDecoration(labelText: 'Seller booking receipt link')),
-                      TextField(controller: _agreementLink, enabled: !_saving, decoration: const InputDecoration(labelText: 'Agreement document link')),
-                      CheckboxListTile(contentPadding: EdgeInsets.zero, title: const Text('Agreement signed'), value: _agreementSigned, onChanged: _saving ? null : (v) => setState(() => _agreementSigned = v ?? false)),
-                      TextField(controller: _finalPaymentReference, enabled: !_saving, decoration: const InputDecoration(labelText: 'Final payment reference')),
-                      CheckboxListTile(contentPadding: EdgeInsets.zero, title: const Text('Final payment received'), value: _finalPaymentReceived, onChanged: _saving ? null : (v) => setState(() => _finalPaymentReceived = v ?? false)),
-                      CheckboxListTile(contentPadding: EdgeInsets.zero, title: const Text('Close deal'), value: _dealClosed, onChanged: _saving || !_finalPaymentReceived ? null : (v) => setState(() => _dealClosed = v ?? false)),
+                        Text(
+                            'Customer final payment reference: ${_booking['finalPaymentReference']}'),
+                      TextField(
+                          controller: _tokenReference,
+                          enabled: !_saving,
+                          decoration: const InputDecoration(
+                              labelText:
+                                  'Token reference (enter after receipt)')),
+                      TextField(
+                          controller: _sellerReceipt,
+                          enabled: !_saving,
+                          decoration: const InputDecoration(
+                              labelText: 'Seller booking receipt link')),
+                      TextField(
+                          controller: _agreementLink,
+                          enabled: !_saving,
+                          decoration: const InputDecoration(
+                              labelText: 'Agreement document link')),
+                      CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Agreement signed'),
+                          value: _agreementSigned,
+                          onChanged: _saving
+                              ? null
+                              : (v) => setState(
+                                  () => _agreementSigned = v ?? false)),
+                      TextField(
+                          controller: _finalPaymentReference,
+                          enabled: !_saving,
+                          decoration: const InputDecoration(
+                              labelText: 'Final payment reference')),
+                      CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Final payment received'),
+                          value: _finalPaymentReceived,
+                          onChanged: _saving
+                              ? null
+                              : (v) => setState(
+                                  () => _finalPaymentReceived = v ?? false)),
+                      CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Close deal'),
+                          value: _dealClosed,
+                          onChanged: _saving || !_finalPaymentReceived
+                              ? null
+                              : (v) =>
+                                  setState(() => _dealClosed = v ?? false)),
                     ],
                     const SizedBox(height: AppSpacing.lg),
                     DropdownButtonFormField<String>(

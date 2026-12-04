@@ -17,4 +17,31 @@ describe('public slot serialization', () => {
       productId: { name: 'Sample product' },
     });
   });
+
+  it('hides seller contact details in public slot responses', () => {
+    const publicSlot = presentSlot({
+      categoryName: 'Property',
+      sellerName: 'Private Seller',
+      sellerPhone: '8000000000',
+      sellerEmail: 'seller@example.com',
+      sellerAddress: 'Private address',
+      sellerPaymentDetails: 'Private payment details',
+    });
+
+    expect(publicSlot.categoryName).toBe('Properties');
+    expect(publicSlot).not.toHaveProperty('sellerName');
+    expect(publicSlot).not.toHaveProperty('sellerPhone');
+    expect(publicSlot).not.toHaveProperty('sellerEmail');
+    expect(publicSlot).not.toHaveProperty('sellerAddress');
+    expect(publicSlot).not.toHaveProperty('sellerPaymentDetails');
+  });
+
+  it('retains seller workflow details in admin slot responses', () => {
+    const adminSlot = presentSlot(
+      { sellerName: 'Private Seller', sellerPhone: '8000000000' },
+      true,
+    );
+    expect(adminSlot.sellerName).toBe('Private Seller');
+    expect(adminSlot.sellerPhone).toBe('8000000000');
+  });
 });

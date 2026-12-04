@@ -32,7 +32,7 @@ class SlotsScreen extends StatefulWidget {
 }
 
 class _SlotsScreenState extends State<SlotsScreen> {
-  final _city = TextEditingController();
+  final _city = TextEditingController(text: 'Nagpur');
   List<Map<String, dynamic>> _slots = [];
   bool _loading = true;
   String? _error;

@@ -1,17 +1,35 @@
 export function presentBooking(booking: any) {
   const presented = { ...booking };
-  const slot = presented.slotId && typeof presented.slotId === 'object' ? { ...presented.slotId } : null;
-  if (!booking.tokenPaidAt) {
-    for (const key of ['sellerName', 'sellerPhone', 'sellerPaymentDetails', 'sellerReceiptUrl', 'agreementDocumentUrl']) delete presented[key];
-    if (slot) {
-      delete slot.sellerName;
-      delete slot.sellerPhone;
-      delete slot.sellerPaymentDetails;
-      presented.slotId = slot;
+  if (
+    presented.categoryId &&
+    typeof presented.categoryId === 'object' &&
+    ('slug' in presented.categoryId || 'name' in presented.categoryId)
+  ) {
+    presented.categoryId = { ...presented.categoryId };
+    if (presented.categoryId.slug === 'property-buying') {
+      presented.categoryId.name = 'Properties';
     }
   }
+  const slot = presented.slotId && typeof presented.slotId === 'object' ? { ...presented.slotId } : null;
+  const privateSellerFields = [
+    'sellerName',
+    'sellerPhone',
+    'sellerEmail',
+    'sellerAddress',
+    'sellerPaymentDetails',
+    'sellerDetails',
+  ];
+  for (const key of privateSellerFields) delete presented[key];
+  if (slot) {
+    for (const key of privateSellerFields) delete slot[key];
+    presented.slotId = slot;
+  }
+  if (!booking.tokenPaidAt) {
+    delete presented.tokenPaidAmount;
+    delete presented.sellerReceiptUrl;
+    delete presented.agreementDocumentUrl;
+  }
   presented.demoPaymentEnabled = process.env.NODE_ENV !== 'production' || process.env.ENABLE_DEMO_TOKEN_PAYMENTS === 'true';
-  if (slot && booking.tokenPaidAt) presented.slotId = slot;
   const visible = booking.discountVisible === true;
   if (visible) return { ...presented, discountStatus: 'READY', discountVisible: true };
   const { lockedDiscountPercent: _lockedDiscountPercent, finalPrice: _finalPrice, discountVisible: _discountVisible, ...publicBooking } = presented;

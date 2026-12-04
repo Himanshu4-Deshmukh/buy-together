@@ -5,8 +5,8 @@ import '../app_colors.dart';
 export '../app_colors.dart';
 
 class AppFonts {
-  static const String body = 'Sans-serif';
-  static const String display = 'Sans-serif';
+  static const String body = 'Catamaran';
+  static const String display = 'Catamaran';
 }
 
 /// 8px spacing grid. Use these instead of ad-hoc pixel values.
@@ -1429,7 +1429,8 @@ class AppBottomNavigationBar extends StatelessWidget {
           BottomNavigationBarItem(icon: Icon(AppIcons.home), label: 'Home'),
           BottomNavigationBarItem(
               icon: Icon(AppIcons.explore), label: 'Explore'),
-          BottomNavigationBarItem(icon: Icon(AppIcons.bookings), label: 'Bookings'),
+          BottomNavigationBarItem(
+              icon: Icon(AppIcons.bookings), label: 'Bookings'),
           BottomNavigationBarItem(
             icon: Icon(AppIcons.notifications),
             label: 'Updates',

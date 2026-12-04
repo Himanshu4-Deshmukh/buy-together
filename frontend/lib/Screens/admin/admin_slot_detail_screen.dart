@@ -13,8 +13,9 @@ class AdminSlotDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AdminGuard(
-    child: _AdminSlotDetailContent(slotId: slotId, api: api ?? defaultAdminApi),
-  );
+        child: _AdminSlotDetailContent(
+            slotId: slotId, api: api ?? defaultAdminApi),
+      );
 }
 
 class _AdminSlotDetailContent extends StatefulWidget {
@@ -133,7 +134,9 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
     );
   }
 
-  bool get _isProperty => _slot['categoryName']?.toString() == 'Property';
+  bool get _isProperty =>
+      _slot['categoryName']?.toString().toLowerCase().startsWith('propert') ==
+      true;
 
   Future<void> _setSiteVisit(String status) async {
     DateTime? visitAt;
@@ -147,37 +150,77 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
       if (visitAt == null) return;
     }
     await _performAction(
-      () => widget.api.patch('/admin/slots/${widget.slotId}/property-workflow', data: {
+      () => widget.api
+          .patch('/admin/slots/${widget.slotId}/property-workflow', data: {
         'siteVisitStatus': status,
-        if (visitAt != null) 'siteVisitAt': visitAt!.toUtc().toIso8601String(),
+        if (visitAt != null) 'siteVisitAt': visitAt.toUtc().toIso8601String(),
       }),
-      status == 'COMPLETED' ? 'Site visit marked complete.' : 'Site visit scheduled.',
+      status == 'COMPLETED'
+          ? 'Site visit marked complete.'
+          : 'Site visit scheduled.',
     );
   }
 
   Future<void> _editPropertyDetails() async {
-    final token = TextEditingController(text: _slot['tokenAmount']?.toString() ?? '');
-    final name = TextEditingController(text: _slot['sellerName']?.toString() ?? '');
-    final phone = TextEditingController(text: _slot['sellerPhone']?.toString() ?? '');
-    final payment = TextEditingController(text: _slot['sellerPaymentDetails']?.toString() ?? '');
-    final details = await showDialog<Map<String, dynamic>>(context: context, builder: (dialogContext) => AlertDialog(
-      title: const Text('Token and seller details'),
-      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: token, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Token amount (INR)')),
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Seller name')),
-        TextField(controller: phone, decoration: const InputDecoration(labelText: 'Seller phone')),
-        TextField(controller: payment, maxLines: 3, decoration: const InputDecoration(labelText: 'Seller payment details')),
-      ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, {
-        'tokenAmount': double.tryParse(token.text.trim()),
-        'sellerName': name.text.trim(), 'sellerPhone': phone.text.trim(), 'sellerPaymentDetails': payment.text.trim(),
-      }), child: const Text('Save'))],
-    ));
-    token.dispose(); name.dispose(); phone.dispose(); payment.dispose();
+    final token =
+        TextEditingController(text: _slot['tokenAmount']?.toString() ?? '');
+    final name =
+        TextEditingController(text: _slot['sellerName']?.toString() ?? '');
+    final phone =
+        TextEditingController(text: _slot['sellerPhone']?.toString() ?? '');
+    final payment = TextEditingController(
+        text: _slot['sellerPaymentDetails']?.toString() ?? '');
+    final details = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+              title: const Text('Token and seller details'),
+              content: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(
+                    controller: token,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'Token amount (INR)')),
+                TextField(
+                    controller: name,
+                    decoration:
+                        const InputDecoration(labelText: 'Seller name')),
+                TextField(
+                    controller: phone,
+                    decoration:
+                        const InputDecoration(labelText: 'Seller phone')),
+                TextField(
+                    controller: payment,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                        labelText: 'Seller payment details')),
+              ])),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Cancel')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, {
+                          'tokenAmount': double.tryParse(token.text.trim()),
+                          'sellerName': name.text.trim(),
+                          'sellerPhone': phone.text.trim(),
+                          'sellerPaymentDetails': payment.text.trim(),
+                        }),
+                    child: const Text('Save'))
+              ],
+            ));
+    token.dispose();
+    name.dispose();
+    phone.dispose();
+    payment.dispose();
     if (details == null) return;
     final amount = details.remove('tokenAmount');
     if (amount != null) details['tokenAmount'] = amount;
-    await _performAction(() => widget.api.patch('/admin/slots/${widget.slotId}/property-workflow', data: details), 'Property details saved.');
+    await _performAction(
+        () => widget.api.patch(
+            '/admin/slots/${widget.slotId}/property-workflow',
+            data: details),
+        'Properties workflow details saved.');
   }
 
   Future<void> _performAction(
@@ -206,124 +249,165 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Slot details')),
-    bottomNavigationBar: const AdminNavigation(currentIndex: 1),
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-        ? AdminLoadFailure(message: _error!, onRetry: _load)
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              children: [
-                Text(
-                  _slot['productName']?.toString() ?? 'Slot',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                Text(
-                  '${_slot['categoryName'] ?? 'Category'} - ${_slot['city'] ?? ''}',
-                ),
-                Text('Status: ${_slot['status'] ?? 'Unknown'}'),
-                if (_isProperty) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  Card(child: Padding(padding: const EdgeInsets.all(AppSpacing.md), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Property workflow', style: Theme.of(context).textTheme.titleMedium),
-                    Text('Site visit: ${_slot['siteVisitStatus'] ?? 'NOT_REQUESTED'}${_slot['siteVisitAt'] == null ? '' : ' · ${_slot['siteVisitAt']}'}'),
-                    if (_slot['status'] == 'CLOSED' && _slot['siteVisitStatus'] != 'COMPLETED') ...[
-                      TextButton(onPressed: _busy ? null : () => _setSiteVisit('SCHEDULED'), child: const Text('Schedule site visit')),
-                      FilledButton.tonal(onPressed: _busy ? null : () => _setSiteVisit('COMPLETED'), child: const Text('Mark site visit completed')),
-                    ],
-                    TextButton.icon(onPressed: _busy ? null : _editPropertyDetails, icon: const Icon(Icons.edit_outlined), label: const Text('Token and seller details')),
-                  ]))),
-                ],
-                if (_slot['status'] == 'CLOSED')
-                  Text(
-                    'Locked discount: ${_slot['lockedDiscountPercent'] ?? 'Not set'}%',
-                  ),
-                if (_slot['status'] == 'OPEN') ...[
-                  const SizedBox(height: AppSpacing.md),
-                  FilledButton.tonalIcon(
-                    onPressed: _busy ? null : _cancelSlot,
-                    icon: const Icon(Icons.cancel_outlined),
-                    label: const Text('Cancel slot'),
-                  ),
-                ],
-                if (_slot['status'] == 'CLOSED' && _hasUnrevealedBookings && (!_isProperty || _slot['siteVisitStatus'] == 'COMPLETED')) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  OutlinedButton(
-                    onPressed: _busy ? null : _setFinalDiscount,
-                    child: const Text('Set final discount'),
-                  ),
-                  FilledButton(
-                    onPressed: _busy ? null : _revealNow,
-                    child: const Text('Reveal now'),
-                  ),
-                ],
-                if (_isProperty && _slot['status'] == 'CLOSED' && _hasUnrevealedBookings && _slot['siteVisitStatus'] != 'COMPLETED')
-                  const Padding(padding: EdgeInsets.only(top: AppSpacing.sm), child: Text('Complete the site visit before setting and sharing the final discount.')),
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  'Participants',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                if (_participants.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(AppSpacing.md),
-                    child: Text('No participants found.'),
-                  ),
-                for (final participant in _participants)
-                  Card(
-                    child: ListTile(
-                      title: Text(
-                        participant['name']?.toString() ?? 'Unknown user',
-                      ),
-                      subtitle: Text(
-                        [
-                          participant['email']?.toString() ?? '',
-                          if (participant['phone'] != null)
-                            participant['phone'].toString(),
-                          'Joined: ${participant['joinedAt'] ?? 'Unknown'}',
-                          'Status: ${participant['status'] ?? 'JOINED'}',
-                        ].where((value) => value.isNotEmpty).join('\n'),
-                      ),
-                      isThreeLine: true,
-                      trailing: participant['bookingId'] == null
-                          ? null
-                          : const Icon(Icons.receipt_long_outlined),
+        appBar: AppBar(title: const Text('Slot details')),
+        bottomNavigationBar: const AdminNavigation(currentIndex: 1),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+                ? AdminLoadFailure(message: _error!, onRetry: _load)
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      children: [
+                        Text(
+                          _slot['productName']?.toString() ?? 'Slot',
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                        Text(
+                          '${_slot['categoryName'] ?? 'Category'} - ${_slot['city'] ?? ''}',
+                        ),
+                        Text('Status: ${_slot['status'] ?? 'Unknown'}'),
+                        if (_isProperty) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Card(
+                              child: Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.md),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Properties workflow',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium),
+                                        Text(
+                                            'Site visit: ${_slot['siteVisitStatus'] ?? 'NOT_REQUESTED'}${_slot['siteVisitAt'] == null ? '' : ' · ${_slot['siteVisitAt']}'}'),
+                                        if (_slot['status'] == 'CLOSED' &&
+                                            _slot['siteVisitStatus'] !=
+                                                'COMPLETED') ...[
+                                          TextButton(
+                                              onPressed: _busy
+                                                  ? null
+                                                  : () => _setSiteVisit(
+                                                      'SCHEDULED'),
+                                              child: const Text(
+                                                  'Schedule site visit')),
+                                          FilledButton.tonal(
+                                              onPressed: _busy
+                                                  ? null
+                                                  : () => _setSiteVisit(
+                                                      'COMPLETED'),
+                                              child: const Text(
+                                                  'Mark site visit completed')),
+                                        ],
+                                        TextButton.icon(
+                                            onPressed: _busy
+                                                ? null
+                                                : _editPropertyDetails,
+                                            icon:
+                                                const Icon(Icons.edit_outlined),
+                                            label: const Text(
+                                                'Token and seller details')),
+                                      ]))),
+                        ],
+                        if (_slot['status'] == 'CLOSED')
+                          Text(
+                            'Locked discount: ${_slot['lockedDiscountPercent'] ?? 'Not set'}%',
+                          ),
+                        if (_slot['status'] == 'OPEN') ...[
+                          const SizedBox(height: AppSpacing.md),
+                          FilledButton.tonalIcon(
+                            onPressed: _busy ? null : _cancelSlot,
+                            icon: const Icon(Icons.cancel_outlined),
+                            label: const Text('Cancel slot'),
+                          ),
+                        ],
+                        if (_slot['status'] == 'CLOSED' &&
+                            _hasUnrevealedBookings &&
+                            (!_isProperty ||
+                                _slot['siteVisitStatus'] == 'COMPLETED')) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          OutlinedButton(
+                            onPressed: _busy ? null : _setFinalDiscount,
+                            child: const Text('Set final discount'),
+                          ),
+                          FilledButton(
+                            onPressed: _busy ? null : _revealNow,
+                            child: const Text('Reveal now'),
+                          ),
+                        ],
+                        if (_isProperty &&
+                            _slot['status'] == 'CLOSED' &&
+                            _hasUnrevealedBookings &&
+                            _slot['siteVisitStatus'] != 'COMPLETED')
+                          const Padding(
+                              padding: EdgeInsets.only(top: AppSpacing.sm),
+                              child: Text(
+                                  'Complete the site visit before setting and sharing the final discount.')),
+                        const SizedBox(height: AppSpacing.lg),
+                        Text(
+                          'Participants',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        if (_participants.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(AppSpacing.md),
+                            child: Text('No participants found.'),
+                          ),
+                        for (final participant in _participants)
+                          Card(
+                            child: ListTile(
+                              title: Text(
+                                participant['name']?.toString() ??
+                                    'Unknown user',
+                              ),
+                              subtitle: Text(
+                                [
+                                  participant['email']?.toString() ?? '',
+                                  if (participant['phone'] != null)
+                                    participant['phone'].toString(),
+                                  'Joined: ${participant['joinedAt'] ?? 'Unknown'}',
+                                  'Status: ${participant['status'] ?? 'JOINED'}',
+                                ].where((value) => value.isNotEmpty).join('\n'),
+                              ),
+                              isThreeLine: true,
+                              trailing: participant['bookingId'] == null
+                                  ? null
+                                  : const Icon(Icons.receipt_long_outlined),
+                            ),
+                          ),
+                        if (_slot['status'] == 'CLOSED') ...[
+                          const SizedBox(height: AppSpacing.lg),
+                          Text(
+                            'Bookings',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          if (_bookings.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.all(AppSpacing.md),
+                              child: Text('No booking summaries found.'),
+                            ),
+                          for (final booking in _bookings)
+                            Card(
+                              child: ListTile(
+                                title: Text(
+                                  booking['name']?.toString() ?? 'Unknown user',
+                                ),
+                                subtitle: Text(
+                                  'Fulfillment: ${booking['fulfillmentStatus']} · Discount: ${booking['discountStatus']}',
+                                ),
+                                trailing: Text(
+                                  '${booking['lockedDiscountPercent'] ?? '—'}%',
+                                ),
+                              ),
+                            ),
+                        ],
+                      ],
                     ),
                   ),
-                if (_slot['status'] == 'CLOSED') ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  Text(
-                    'Bookings',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  if (_bookings.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(AppSpacing.md),
-                      child: Text('No booking summaries found.'),
-                    ),
-                  for (final booking in _bookings)
-                    Card(
-                      child: ListTile(
-                        title: Text(
-                          booking['name']?.toString() ?? 'Unknown user',
-                        ),
-                        subtitle: Text(
-                          'Fulfillment: ${booking['fulfillmentStatus']} · Discount: ${booking['discountStatus']}',
-                        ),
-                        trailing: Text(
-                          '${booking['lockedDiscountPercent'] ?? '—'}%',
-                        ),
-                      ),
-                    ),
-                ],
-              ],
-            ),
-          ),
-  );
+      );
 }
 
 class _CancelSlotDialog extends StatefulWidget {
@@ -345,35 +429,35 @@ class _CancelSlotDialogState extends State<_CancelSlotDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Cancel slot?'),
-    content: Form(
-      key: _formKey,
-      child: TextFormField(
-        controller: _controller,
-        minLines: 2,
-        maxLines: 4,
-        maxLength: 200,
-        decoration: const InputDecoration(labelText: 'Reason'),
-        validator: (value) => (value?.trim().length ?? 0) < 5
-            ? 'Enter at least 5 characters.'
-            : null,
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Keep slot'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (_formKey.currentState!.validate()) {
-            Navigator.pop(context, _controller.text.trim());
-          }
-        },
-        child: const Text('Cancel slot'),
-      ),
-    ],
-  );
+        title: const Text('Cancel slot?'),
+        content: Form(
+          key: _formKey,
+          child: TextFormField(
+            controller: _controller,
+            minLines: 2,
+            maxLines: 4,
+            maxLength: 200,
+            decoration: const InputDecoration(labelText: 'Reason'),
+            validator: (value) => (value?.trim().length ?? 0) < 5
+                ? 'Enter at least 5 characters.'
+                : null,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep slot'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (_formKey.currentState!.validate()) {
+                Navigator.pop(context, _controller.text.trim());
+              }
+            },
+            child: const Text('Cancel slot'),
+          ),
+        ],
+      );
 }
 
 class _FinalDiscountDialog extends StatefulWidget {
@@ -395,35 +479,35 @@ class _FinalDiscountDialogState extends State<_FinalDiscountDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Set final discount'),
-    content: Form(
-      key: _formKey,
-      child: TextFormField(
-        controller: _controller,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(labelText: 'Discount percent'),
-        validator: (value) {
-          final parsed = double.tryParse(value?.trim() ?? '');
-          if (parsed == null || parsed < 0 || parsed > 100) {
-            return 'Enter a number from 0 to 100.';
-          }
-          return null;
-        },
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (_formKey.currentState!.validate()) {
-            Navigator.pop(context, double.parse(_controller.text.trim()));
-          }
-        },
-        child: const Text('Set discount'),
-      ),
-    ],
-  );
+        title: const Text('Set final discount'),
+        content: Form(
+          key: _formKey,
+          child: TextFormField(
+            controller: _controller,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Discount percent'),
+            validator: (value) {
+              final parsed = double.tryParse(value?.trim() ?? '');
+              if (parsed == null || parsed < 0 || parsed > 100) {
+                return 'Enter a number from 0 to 100.';
+              }
+              return null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (_formKey.currentState!.validate()) {
+                Navigator.pop(context, double.parse(_controller.text.trim()));
+              }
+            },
+            child: const Text('Set discount'),
+          ),
+        ],
+      );
 }

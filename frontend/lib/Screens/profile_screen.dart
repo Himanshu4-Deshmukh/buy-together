@@ -290,6 +290,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: () => Navigator.pushNamed(context, '/bookings'),
             ),
             _buildNavTile(
+              icon: AppIcons.wallet,
+              title: 'My Token Payments',
+              subtitle: 'Pay token amounts and view receipts',
+              onTap: () => Navigator.pushNamed(context, '/token-payments'),
+            ),
+            _buildNavTile(
               icon: AppIcons.mapPin,
               title: 'Manage your delivery addresses',
               subtitle: 'Manage where your group orders arrive',

@@ -84,6 +84,13 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
       widget.categoryName?.toLowerCase().contains('construction material') ==
       true;
 
+  bool get _isPropertiesCategory {
+    final category = widget.categoryName?.trim().toLowerCase();
+    return category == 'property' ||
+        category == 'properties' ||
+        category == 'property buying';
+  }
+
   bool get _validConstructionFields {
     final quantity = int.tryParse(_quantity.text.trim());
     final price = double.tryParse(_unitPrice.text.trim());
@@ -104,7 +111,7 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
     super.initState();
     _name.text = widget.initialProductName ?? '';
     _description.text = widget.initialDescription ?? '';
-    _city.text = widget.initialCity ?? '';
+    _city.text = widget.initialCity ?? 'Nagpur';
     _material = ConstructionMaterial.byKey(widget.materialKey);
     if (_material != null) _quantity.text = '${_material!.minimumQuantity}';
     if (_material?.brandOptions.isNotEmpty == true) {
@@ -146,6 +153,7 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
     switch (widget.categoryName?.trim().toLowerCase()) {
       case 'property':
       case 'property buying':
+      case 'properties':
         return 'e.g. Sai Regency Apartment';
       case 'electronics':
         return 'e.g. Samsung Galaxy S24 128GB';
@@ -274,8 +282,7 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                if (widget.propertySummary != null &&
-                    widget.categoryName?.trim().toLowerCase() == 'property')
+                if (widget.propertySummary != null && _isPropertiesCategory)
                   _PropertySummaryCard(summary: widget.propertySummary!)
                 else
                   Text(
@@ -292,13 +299,11 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                     maxLength: 80,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      labelText:
-                          widget.categoryName?.trim().toLowerCase() == 'property'
-                              ? 'Property name'
-                              : 'Product name (brand + model)',
-                      helperText: widget.categoryName?.trim().toLowerCase() ==
-                              'property'
-                          ? 'Use the property name and location so others can join it'
+                      labelText: _isPropertiesCategory
+                          ? 'Listing name'
+                          : 'Product name (brand + model)',
+                      helperText: _isPropertiesCategory
+                          ? 'Use the listing name and location so others can join it'
                           : 'Write brand and model together so others can join the same product',
                       hintText: _placeholder(),
                       filled: true,
@@ -314,9 +319,8 @@ class _SlotCreateScreenState extends State<SlotCreateScreen> {
                       if (text.length < 3 ||
                           text.length > 80 ||
                           words.length < 2) {
-                        return widget.categoryName?.trim().toLowerCase() ==
-                                'property'
-                            ? 'Enter the property name and location.'
+                        return _isPropertiesCategory
+                            ? 'Enter the listing name and location.'
                             : 'Please write brand and model, e.g. Asus TUF F15';
                       }
                       return null;
@@ -564,7 +568,7 @@ class _PropertySummaryCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  summary['title']?.toString() ?? 'Property',
+                  summary['title']?.toString() ?? 'Properties',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w700),

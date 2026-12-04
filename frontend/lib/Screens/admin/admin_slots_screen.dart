@@ -10,7 +10,7 @@ const _slotCategoryOrder = <String>[
   'Automobile',
   'Electronics & Gadgets',
   'Construction Material',
-  'Property',
+  'Properties',
 ];
 
 String? _slotCategoryName(Map<String, dynamic> category) {
@@ -25,8 +25,9 @@ String? _slotCategoryName(Map<String, dynamic> category) {
   }
   if (slug == 'property-buying' ||
       name == 'property' ||
+      name == 'properties' ||
       name == 'property buying') {
-    return 'Property';
+    return 'Properties';
   }
   return null;
 }

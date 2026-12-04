@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
+import '../../ui/design_system.dart';
 import 'admin_error.dart';
 import 'admin_navigation.dart';
 import 'admin_guard.dart';
@@ -121,12 +122,6 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
       '/admin/bookings',
     );
     add(
-      'Token payments',
-      'tokenPayments',
-      Icons.payments_outlined,
-      '/admin/token-payments',
-    );
-    add(
       'Properties',
       'properties',
       Icons.apartment_outlined,
@@ -175,79 +170,130 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
       onRefresh: _loadStats,
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
+          constraints: const BoxConstraints(maxWidth: 1120),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
             children: [
-              if (cards.isEmpty)
-                const Text('No dashboard data yet.')
-              else
-                Wrap(spacing: 12, runSpacing: 12, children: cards),
-              const SizedBox(height: 20),
-              Card(
-                child: Column(
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                decoration: BoxDecoration(
+                  color: AppColors.emerald,
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  gradient: const LinearGradient(
+                    colors: [AppColors.emerald, AppColors.emeraldLight],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ListTile(
-                      leading: const Icon(Icons.groups_outlined),
-                      title: const Text('Manage slots'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.pushNamed(context, '/admin/slots'),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.receipt_long_outlined),
-                      title: const Text('Manage bookings'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () =>
-                          Navigator.pushNamed(context, '/admin/bookings'),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.payments_outlined),
-                      title: const Text('Token Payments'),
-                      subtitle: const Text('View received payments and receipts'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.pushNamed(context, '/admin/token-payments'),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.people_outline),
-                      title: const Text('Manage users'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.pushNamed(context, '/admin/users'),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.local_shipping_outlined),
-                      title: const Text('Construction orders'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.pushNamed(
-                        context,
-                        '/admin/construction-orders',
+                    Text(
+                      'Operations overview',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    if (_count('properties') != null) ...[
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(Icons.apartment_outlined),
-                        title: const Text('Manage properties'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () =>
-                            Navigator.pushNamed(context, '/admin/properties'),
-                      ),
-                    ],
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.history),
-                      subtitle: const Text('Review recent admin changes'),
-                      title: const Text('Activity'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () =>
-                          Navigator.pushNamed(context, '/admin/activity'),
+                    SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Monitor members, group slots, bookings and Properties from one place.',
+                      style: TextStyle(color: Colors.white70, height: 1.45),
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              Text('At a glance',
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: AppSpacing.md),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 900
+                      ? 4
+                      : constraints.maxWidth >= 560
+                          ? 2
+                          : 1;
+                  final width =
+                      (constraints.maxWidth - (columns - 1) * AppSpacing.md) /
+                          columns;
+                  return Wrap(
+                    spacing: AppSpacing.md,
+                    runSpacing: AppSpacing.md,
+                    children: cards
+                        .map((card) => SizedBox(width: width, child: card))
+                        .toList(),
+                  );
+                },
+              ),
+              if (cards.isEmpty) const Text('No dashboard data yet.'),
+              const SizedBox(height: AppSpacing.xl),
+              Text('Quick access',
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: AppSpacing.md),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 720 ? 2 : 1;
+                  final width =
+                      (constraints.maxWidth - (columns - 1) * AppSpacing.md) /
+                          columns;
+                  final actions = <_QuickAction>[
+                    _QuickAction(
+                      'Manage slots',
+                      'Review active and closed group slots',
+                      Icons.groups_outlined,
+                      '/admin/slots',
+                    ),
+                    _QuickAction(
+                      'Manage bookings',
+                      'Review customers and booking progress',
+                      Icons.receipt_long_outlined,
+                      '/admin/bookings',
+                    ),
+                    _QuickAction(
+                      'Manage users',
+                      'Search members and account status',
+                      Icons.people_outline,
+                      '/admin/users',
+                    ),
+                    _QuickAction(
+                      'Manage Properties',
+                      'Create and update listing information',
+                      Icons.apartment_outlined,
+                      '/admin/properties',
+                    ),
+                    _QuickAction(
+                      'Construction orders',
+                      'Review delivery and fulfillment updates',
+                      Icons.local_shipping_outlined,
+                      '/admin/construction-orders',
+                    ),
+                    _QuickAction(
+                      'Admin activity',
+                      'Review recent administrative changes',
+                      Icons.history,
+                      '/admin/activity',
+                    ),
+                  ];
+                  return Wrap(
+                    spacing: AppSpacing.md,
+                    runSpacing: AppSpacing.md,
+                    children: [
+                      for (final action in actions)
+                        SizedBox(
+                          width: width,
+                          child: _QuickActionCard(action: action),
+                        ),
+                    ],
+                  );
+                },
               ),
             ],
           ),
@@ -275,54 +321,101 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 180,
-      child: Card(
-        elevation: 0,
-        color: scheme.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: scheme.outlineVariant),
-        ),
-        child: Semantics(
-          button: true,
-          label: '$label: $value${subtitle == null ? '' : ', $subtitle'}',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => Navigator.pushNamed(context, route),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(icon, color: scheme.primary),
-                  const SizedBox(height: 12),
-                  Text(
-                    value,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Semantics(
+        button: true,
+        label: '$label: $value${subtitle == null ? '' : ', $subtitle'}',
+        child: InkWell(
+          onTap: () => Navigator.pushNamed(context, route),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: AppColors.emeraldSoft,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
-                  const SizedBox(height: 4),
-                  Text(label, style: Theme.of(context).textTheme.bodyMedium),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
-                ],
-              ),
+                  child: Icon(icon, color: scheme.primary),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: Theme.of(context).textTheme.bodySmall),
+                      Text(
+                        value,
+                        style:
+                            Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                  color: AppColors.headingColor,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.arrow_outward_rounded,
+                    size: 18, color: scheme.onSurfaceVariant),
+              ],
             ),
           ),
         ),
       ),
     );
   }
+}
+
+class _QuickAction {
+  const _QuickAction(this.title, this.subtitle, this.icon, this.route);
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final String route;
+}
+
+class _QuickActionCard extends StatelessWidget {
+  const _QuickActionCard({required this.action});
+  final _QuickAction action;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.pushNamed(context, action.route),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                Icon(action.icon, color: AppColors.emerald),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(action.title,
+                          style: Theme.of(context).textTheme.titleSmall),
+                      const SizedBox(height: 2),
+                      Text(action.subtitle,
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded,
+                    color: AppColors.captionColor),
+              ],
+            ),
+          ),
+        ),
+      );
 }

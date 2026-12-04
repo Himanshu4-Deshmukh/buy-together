@@ -82,29 +82,37 @@ class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
                 AppSpacing.sm,
               ),
-              child: DropdownButtonFormField<String>(
-                initialValue: _mode,
-                decoration: const InputDecoration(labelText: 'Payment type'),
-                items: const [
-                  DropdownMenuItem(value: '', child: Text('All payments')),
-                  DropdownMenuItem(
-                    value: 'SIMULATED',
-                    child: Text('Demo payments'),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 920),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _mode,
+                    decoration: const InputDecoration(
+                      labelText: 'Payment type',
+                      prefixIcon: Icon(Icons.filter_alt_outlined),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('All payments')),
+                      DropdownMenuItem(
+                        value: 'SIMULATED',
+                        child: Text('Demo payments'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'MANUAL',
+                        child: Text('Manually confirmed'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      setState(() => _mode = value ?? '');
+                      _load();
+                    },
                   ),
-                  DropdownMenuItem(
-                    value: 'MANUAL',
-                    child: Text('Manually confirmed'),
-                  ),
-                ],
-                onChanged: (value) {
-                  setState(() => _mode = value ?? '');
-                  _load();
-                },
+                ),
               ),
             ),
             Expanded(child: _body(context)),
@@ -127,11 +135,18 @@ class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
     }
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        itemCount: _payments.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-        itemBuilder: (context, index) => _paymentCard(context, _payments[index]),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 920),
+          child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            itemCount: _payments.length,
+            separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+            itemBuilder: (context, index) =>
+                _paymentCard(context, _payments[index]),
+          ),
+        ),
       ),
     );
   }
@@ -148,7 +163,9 @@ class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
         : const <String, dynamic>{};
     final demo = payment['tokenPaymentMode'] == 'SIMULATED';
     final paidAt = DateTime.tryParse(payment['tokenPaidAt']?.toString() ?? '');
-    final amount = (slot['tokenAmount'] as num?)?.toStringAsFixed(2) ?? '—';
+    final paidAmount =
+        payment['tokenPaidAmount'] as num? ?? slot['tokenAmount'] as num?;
+    final amount = paidAmount?.toStringAsFixed(2) ?? 'Not recorded';
     final bookingId = payment['_id']?.toString();
 
     return Card(
@@ -172,23 +189,26 @@ class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
                 ),
               ],
             ),
-            if (customer['email'] != null)
-              Text(customer['email'].toString()),
-            if (customer['phone'] != null)
-              Text(customer['phone'].toString()),
+            if (customer['email'] != null) Text(customer['email'].toString()),
+            if (customer['phone'] != null) Text(customer['phone'].toString()),
             const Divider(height: AppSpacing.lg),
             Text(
-              slot['productName']?.toString() ?? payment['productName']?.toString() ?? 'Property slot',
+              slot['productName']?.toString() ??
+                  payment['productName']?.toString() ??
+                  'Properties booking',
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             Text(
-              '${category['name'] ?? 'Property'} · ${slot['city'] ?? 'Location not set'}',
+              '${category['name'] ?? 'Properties'} · ${slot['city'] ?? 'Location not set'}',
             ),
             const SizedBox(height: AppSpacing.sm),
             Text('Token amount: ₹$amount'),
-            Text('Payment method: ${_method(payment['tokenPaymentMethod']?.toString(), demo)}'),
-            Text('Receipt reference: ${payment['tokenReceiptNumber'] ?? payment['tokenPaymentReference'] ?? '—'}'),
-            Text('Received: ${paidAt == null ? 'Time unavailable' : DateFormat('dd MMM yyyy, hh:mm a').format(paidAt.toLocal())}'),
+            Text(
+                'Payment method: ${_method(payment['tokenPaymentMethod']?.toString(), demo)}'),
+            Text(
+                'Receipt reference: ${payment['tokenReceiptNumber'] ?? payment['tokenPaymentReference'] ?? '—'}'),
+            Text(
+                'Received: ${paidAt == null ? 'Time unavailable' : DateFormat('dd MMM yyyy, hh:mm a').format(paidAt.toLocal())}'),
             if (demo)
               const Padding(
                 padding: EdgeInsets.only(top: AppSpacing.xs),

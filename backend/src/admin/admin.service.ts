@@ -49,7 +49,6 @@ export class AdminService {
       openSlots,
       closedSlotsAwaitingReveal,
       bookings,
-      tokenPayments,
       properties,
       pendingFulfillment,
       confirmedFulfillment,
@@ -61,7 +60,6 @@ export class AdminService {
       this.slots.countDocuments({ status: 'OPEN' }),
       this.slots.countDocuments({ status: 'CLOSED', discountRevealAt: { $gt: now } }),
       this.bookings.countDocuments(),
-      this.bookings.countDocuments({ tokenPaidAt: { $exists: true, $ne: null } }),
       this.properties.countDocuments(),
       this.bookings.countDocuments({ $or: [{ fulfillmentStatus: 'PENDING' }, { fulfillmentStatus: { $exists: false } }] }),
       this.bookings.countDocuments({ fulfillmentStatus: 'CONFIRMED' }),
@@ -70,7 +68,7 @@ export class AdminService {
     ]);
     return {
       users, slots, openSlots,
-      closedSlotsAwaitingReveal, bookings, tokenPayments, properties,
+      closedSlotsAwaitingReveal, bookings, properties,
       bookingsByFulfillmentStatus: {
         PENDING: pendingFulfillment,
         CONFIRMED: confirmedFulfillment,
@@ -123,7 +121,7 @@ export class AdminService {
       this.slots.find(filter).populate('categoryId', 'name').populate('creatorId', 'fullName email').sort({ createdAt: -1 }).skip(page.skip).limit(page.size).lean(),
       this.slots.countDocuments(filter),
     ]);
-    return this.pageResult(items.map(presentSlot), total, page);
+    return this.pageResult(items.map((slot: any) => presentSlot(slot, true)), total, page);
   }
 
   async getSlot(id: string) {
@@ -161,7 +159,7 @@ export class AdminService {
       quantityPerUser: booking.quantityPerUser,
     })) : [];
     const categoryName = slot.categoryId?.slug === 'property-buying'
-      ? 'Property'
+      ? 'Properties'
       : slot.categoryId?.name;
     return { slot: { ...slot, categoryName }, participants, bookings: bookingSummaries };
   }
@@ -319,7 +317,12 @@ export class AdminService {
         .sort({ tokenPaidAt: -1 }).skip(page.skip).limit(page.size).lean(),
       this.bookings.countDocuments(filter),
     ]);
-    return this.pageResult(items, total, page);
+    return this.pageResult(items.map((booking: any) => ({
+      ...booking,
+      categoryId: booking.categoryId?.slug === 'property-buying'
+        ? { ...booking.categoryId, name: 'Properties' }
+        : booking.categoryId,
+    })), total, page);
   }
 
   async getBooking(id: string) {
@@ -348,6 +351,9 @@ export class AdminService {
     if (category?.slug === 'property-buying') {
       if (patch.propertyStatus !== undefined) update.fulfillmentStatus = patch.propertyStatus;
       if (patch.tokenPaymentReference?.trim()) {
+        if (!slot?.tokenAmount || Number(slot.tokenAmount) <= 0) {
+          throw new ConflictException('Set the token amount before confirming receipt');
+        }
         update.tokenPaymentReference = patch.tokenPaymentReference.trim();
         update.tokenPaidAt = booking.tokenPaidAt ?? new Date();
         update.tokenPaymentMode = booking.tokenPaymentMode ?? 'MANUAL';
@@ -365,7 +371,7 @@ export class AdminService {
     }
     const updated = await this.bookings.findByIdAndUpdate(bookingId, { $set: update }, { new: true, runValidators: true }).lean();
     if (!updated) throw new NotFoundException('Booking not found');
-    if (tokenNewlyReceived) await this.notifyAdminsTokenReceived(booking, slot, category?.name ?? 'Property', update.tokenPaymentMode ?? 'MANUAL', update.tokenPaymentMethod, update.tokenReceiptNumber ?? update.tokenPaymentReference, update.tokenPaidAt ?? new Date());
+    if (tokenNewlyReceived) await this.notifyAdminsTokenReceived(booking, slot, category?.slug === 'property-buying' ? 'Properties' : category?.name ?? 'Category', update.tokenPaymentMode ?? 'MANUAL', update.tokenPaymentMethod, update.tokenReceiptNumber ?? update.tokenPaymentReference, update.tokenPaidAt ?? new Date());
     if (statusChanged) {
       const status = patch.fulfillmentStatus!;
       const transitionId = new Date((updated as any).updatedAt ?? Date.now()).getTime();
@@ -395,8 +401,15 @@ export class AdminService {
   }
 
   private adminBooking(booking: any) {
+    const categoryId = booking.categoryId && typeof booking.categoryId === 'object'
+      ? { ...booking.categoryId }
+      : booking.categoryId;
+    if (categoryId?.slug === 'property-buying' || categoryId?.name?.toLowerCase() === 'property') {
+      categoryId.name = 'Properties';
+    }
     return {
       ...booking,
+      ...(categoryId ? { categoryId } : {}),
       fulfillmentStatus: booking.fulfillmentStatus ?? 'PENDING',
       discountStatus: booking.discountVisible ? 'READY' : 'BEING_FINALISED',
       discountVisible: booking.discountVisible === true,

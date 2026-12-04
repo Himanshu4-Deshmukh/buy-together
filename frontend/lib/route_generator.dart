@@ -14,6 +14,7 @@ import 'Screens/admin/admin_activity_screen.dart';
 import 'Screens/admin/admin_token_payments_screen.dart';
 import 'Screens/admin/access_screen.dart';
 import 'Screens/bookings_screen.dart';
+import 'Screens/token_payments_screen.dart';
 import 'Screens/construction_materials_screen.dart';
 import 'Screens/construction_order_book_screen.dart';
 import 'Screens/construction_order_status_screen.dart';
@@ -125,6 +126,11 @@ class AppRouter {
         return _page(
           settings,
           BookingsScreen(initialBookingId: args?.toString()),
+        );
+      case '/token-payments':
+        return _page(
+          settings,
+          TokenPaymentsScreen(initialBookingId: args?.toString()),
         );
       case '/bookings/automobile':
         return _page(

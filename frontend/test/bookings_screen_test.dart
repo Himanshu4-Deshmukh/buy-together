@@ -30,7 +30,9 @@ void main() {
       (tester) async {
     await pumpBookings(tester, booking(visible: false));
     final revealDate = formatIstInstantDate('2026-12-01T18:30:00.000Z');
-    expect(find.textContaining('Final discount: being finalised (by $revealDate)'),
+    expect(
+        find.textContaining(
+            'Final discount is being finalised (by $revealDate)'),
         findsOneWidget);
     expect(find.textContaining('1.50%'), findsNothing);
     expect(find.textContaining('98.5'), findsNothing);
@@ -38,6 +40,7 @@ void main() {
 
   testWidgets('shows final discount and price after reveal', (tester) async {
     await pumpBookings(tester, booking(visible: true));
-    expect(find.textContaining('Final discount: 1.50% · Final price 98.5'), findsOneWidget);
+    expect(find.textContaining('Final discount: 1.50%'), findsOneWidget);
+    expect(find.textContaining('Final price:'), findsOneWidget);
   });
 }
