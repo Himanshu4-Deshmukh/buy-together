@@ -121,8 +121,15 @@ class _ConstructionOrderBookScreenState
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: AppColors.ivory,
         appBar: AppBar(
-          title: Text('Book ${_material.name}'),
-          backgroundColor: AppColors.surface,
+          title: Text(
+            'Book ${_material.name}',
+            style: const TextStyle(
+              color: AppColors.emerald,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          backgroundColor: AppColors.ivory,
+          foregroundColor: AppColors.emerald,
         ),
         body: Center(
           child: ConstrainedBox(
@@ -134,7 +141,7 @@ class _ConstructionOrderBookScreenState
                 children: [
                   AppCard(
                     color: AppColors.goldSoft,
-                    borderColor: AppColors.goldHairline,
+                    borderColor: AppColors.stone,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -203,9 +210,9 @@ class _ConstructionOrderBookScreenState
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.md),
                     decoration: BoxDecoration(
-                      color: AppColors.goldSoft,
+                      color: AppColors.sand,
                       borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(color: AppColors.goldHairline),
+                      border: Border.all(color: AppColors.stone),
                     ),
                     child: Text(
                       'After you confirm, you join the ${_material.name} group. The final discount comes in a few days.',
