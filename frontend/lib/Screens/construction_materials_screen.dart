@@ -512,13 +512,24 @@ class _ConstructionMaterialsScreenState
             SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: () => showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (_) => SteelBookingSheet(
-                      brand: Map<String, dynamic>.from(brand)),
-                ),
+                onPressed: () async {
+                  final orderId = await showModalBottomSheet<String>(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => SteelBookingSheet(
+                      brand: Map<String, dynamic>.from(brand),
+                    ),
+                  );
+                  if (!mounted || orderId == null || orderId.isEmpty) {
+                    return;
+                  }
+                  await Navigator.pushNamed(
+                    context,
+                    '/construction/order-status',
+                    arguments: orderId,
+                  );
+                },
                 style: FilledButton.styleFrom(
                     backgroundColor: AppColors.emerald,
                     foregroundColor: AppColors.surface),
