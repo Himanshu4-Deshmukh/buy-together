@@ -84,11 +84,9 @@ export class BookingsService {
 
   async createTokenPaymentLink(id: string, userId: string) {
     const booking: any = await this.ownedBooking(id, userId);
-    if (!(await this.isPropertySlot(booking.categoryId))) {
-      throw new ConflictException('Token payments are only available for Properties bookings');
-    }
+    const isProperty = await this.isPropertySlot(booking.categoryId);
     if (!booking.discountVisible) throw new ConflictException('The final offer is not available yet');
-    if (booking.offerResponse !== 'ACCEPTED') {
+    if (isProperty && booking.offerResponse !== 'ACCEPTED') {
       throw new ConflictException('Accept the final offer before paying the token');
     }
     if (booking.tokenPaidAt) return { alreadyPaid: true, booking: await this.get(id, userId) };
@@ -122,7 +120,7 @@ export class BookingsService {
       _id: booking._id,
       userId,
       discountVisible: true,
-      offerResponse: 'ACCEPTED',
+      ...(isProperty && { offerResponse: 'ACCEPTED' }),
       tokenPaidAt: { $exists: false },
       tokenPaymentReference: existingReference
         ? existingReference
@@ -140,7 +138,7 @@ export class BookingsService {
         currency: 'INR',
         accept_partial: false,
         reference_id: referenceId,
-        description: `Property token: ${slot?.productName ?? booking.productName}`,
+        description: `Order token: ${slot?.productName ?? booking.productName}`,
         expire_by: Math.floor(Date.now() / 1000) + 24 * 60 * 60,
         notify: { sms: false, email: false },
         reminder_enable: false,
@@ -195,7 +193,7 @@ export class BookingsService {
         tokenPaidAt: paidAt,
         tokenReceiptNumber: payment.id,
         tokenPaymentMode: 'RAZORPAY',
-        tokenPaymentMethod: this.paymentMethod(payment.method),
+        tokenPaymentMethod: this.paymentMethod(payment.method), fulfillmentStatus: 'CONFIRMED',
       } },
     );
     if (!update.modifiedCount) return { received: true, duplicate: true };
@@ -221,14 +219,15 @@ export class BookingsService {
     if (!demoTokenPaymentsEnabled()) throw new ForbiddenException('Demo payments are disabled');
     const booking: any = await this.ownedBooking(id, userId);
     const slot: any = await this.slots.findById(booking.slotId).lean();
-    if (!slot || !(await this.isPropertySlot(slot.categoryId))) throw new ConflictException('This booking is not in the Properties category');
+    if (!slot) throw new ConflictException('The booking group is unavailable');
+    const isProperty = await this.isPropertySlot(slot.categoryId);
     if (!booking.discountVisible) throw new ConflictException('The final discount must be revealed before paying the token');
-    if (booking.offerResponse !== 'ACCEPTED') throw new ConflictException('Accept the final offer before paying the token');
+    if (isProperty && booking.offerResponse !== 'ACCEPTED') throw new ConflictException('Accept the final offer before paying the token');
     if (!slot.tokenAmount || slot.tokenAmount <= 0) throw new ConflictException('The team has not set the token amount yet');
     if (booking.tokenPaidAt) return this.get(id, userId);
     const paidAt = new Date();
     const receipt = `DEMO-${String(booking._id).slice(-6).toUpperCase()}-${paidAt.getTime().toString().slice(-6)}`;
-    const result = await this.bookings.updateOne({ _id: booking._id, offerResponse: 'ACCEPTED', tokenPaidAt: { $exists: false }, tokenPaymentReference: { $in: [null, undefined] } }, { $set: { tokenPaidAt: paidAt, tokenPaymentReference: receipt, tokenReceiptNumber: receipt, tokenPaymentMode: 'SIMULATED', tokenPaymentMethod: paymentMethod } });
+    const result = await this.bookings.updateOne({ _id: booking._id, ...(isProperty && { offerResponse: 'ACCEPTED' }), tokenPaidAt: { $exists: false }, tokenPaymentReference: { $in: [null, undefined] } }, { $set: { tokenPaidAt: paidAt, tokenPaymentReference: receipt, tokenReceiptNumber: receipt, tokenPaymentMode: 'SIMULATED', tokenPaymentMethod: paymentMethod, fulfillmentStatus: 'CONFIRMED' } });
     if (result.modifiedCount) await this.notifyAdminsTokenReceived(booking, slot, paymentMethod, receipt, paidAt, 'SIMULATED');
     return this.get(id, userId);
   }
@@ -352,5 +351,6 @@ export class BookingsService {
 }
 
 function demoTokenPaymentsEnabled() {
-  return process.env.NODE_ENV !== 'production' || process.env.ENABLE_DEMO_TOKEN_PAYMENTS === 'true';
+  // Token collection is intentionally simulated until a real payment rollout.
+  return true;
 }

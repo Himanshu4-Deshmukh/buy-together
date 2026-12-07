@@ -67,7 +67,6 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
       final rows = response
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
-          .where(_isPropertiesBooking)
           .toList();
       final selectedId = widget.initialBookingId;
       if (selectedId != null) {
@@ -88,17 +87,6 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
         _loading = false;
       });
     }
-  }
-
-  bool _isPropertiesBooking(Map<String, dynamic> booking) {
-    final category = booking['categoryId'];
-    if (category is! Map) return false;
-    final slug = category['slug']?.toString().toLowerCase();
-    final name = category['name']?.toString().toLowerCase() ?? '';
-    return slug == 'property-buying' ||
-        name.contains('propert') ||
-        name.contains('flat') ||
-        name.contains('plot');
   }
 
   @override
@@ -129,9 +117,9 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
                 : _bookings.isEmpty
                     ? const AppStateView(
                         icon: AppIcons.inbox,
-                        title: 'No Properties token payments',
+                        title: 'No token payments',
                         description:
-                            'Token amounts for your Properties bookings will appear here.',
+                            'Token amounts for your confirmed group bookings will appear here.',
                       )
                     : RefreshIndicator(
                         color: AppColors.emeraldLight,
@@ -159,26 +147,37 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
         : const <String, dynamic>{};
     final tokenPaid = booking['tokenPaidAt'] != null;
     final discountReady = booking['discountVisible'] == true;
+    final category = booking['categoryId'];
+    final categoryName = category is Map
+        ? category['name']?.toString() ?? 'Group booking'
+        : 'Group booking';
+    final isProperty = categoryName.toLowerCase().contains('propert') ||
+        categoryName.toLowerCase().contains('flat') ||
+        categoryName.toLowerCase().contains('plot');
     final offerAccepted = booking['offerResponse'] == 'ACCEPTED';
     final offerDeclined = booking['offerResponse'] == 'REJECTED';
     final slotAmount = slot['tokenAmount'] as num?;
     final amount = slotAmount;
+    final canPay = discountReady &&
+        !tokenPaid &&
+        amount != null &&
+        (!isProperty || offerAccepted);
     final demoEnabled = booking['demoPaymentEnabled'] == true;
     final paymentGatewayEnabled = booking['paymentGatewayEnabled'] == true;
     final bookingId = booking['_id']?.toString();
     final paying = bookingId != null && _payingBookingId == bookingId;
     final title = booking['productName']?.toString() ??
         slot['productName']?.toString() ??
-        'Properties booking';
+        'Group booking';
     final status = tokenPaid
         ? 'Token Received'
-        : discountReady && offerAccepted
+        : canPay
             ? 'Payment due'
-            : discountReady && offerDeclined
+            : isProperty && discountReady && offerDeclined
                 ? 'Offer declined'
-                : discountReady
+                : isProperty && discountReady
                     ? 'Offer response needed'
-                    : 'Waiting for final offer';
+                    : 'Waiting for final discount';
 
     return AnimatedSize(
       duration: AppMotion.normal,
@@ -200,7 +199,7 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
                     borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: const Icon(
-                    Icons.apartment_rounded,
+                    Icons.shopping_bag_outlined,
                     color: AppColors.emerald,
                   ),
                 ),
@@ -223,7 +222,8 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            _PaymentProgress(paid: tokenPaid, offerAccepted: offerAccepted),
+            _PaymentProgress(
+                paid: tokenPaid, offerAccepted: !isProperty || offerAccepted),
             const SizedBox(height: AppSpacing.lg),
             if (amount != null)
               Container(
@@ -267,7 +267,10 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
                     'Our team is setting the token amount. It will appear here.',
               ),
             ],
-            if (discountReady && !offerAccepted && !offerDeclined) ...[
+            if (isProperty &&
+                discountReady &&
+                !offerAccepted &&
+                !offerDeclined) ...[
               const SizedBox(height: AppSpacing.md),
               const _InfoBanner(
                 icon: Icons.fact_check_outlined,
@@ -275,7 +278,7 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
                     'Review and accept the final offer in My Bookings before paying the token.',
               ),
             ],
-            if (discountReady && offerDeclined) ...[
+            if (isProperty && discountReady && offerDeclined) ...[
               const SizedBox(height: AppSpacing.md),
               const _InfoBanner(
                 icon: Icons.info_outline_rounded,
@@ -283,11 +286,7 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
                     'You declined this offer. Token payment is unavailable.',
               ),
             ],
-            if (discountReady &&
-                offerAccepted &&
-                !tokenPaid &&
-                amount != null &&
-                paymentGatewayEnabled) ...[
+            if (canPay && paymentGatewayEnabled) ...[
               const SizedBox(height: AppSpacing.md),
               SizedBox(
                 width: double.infinity,
@@ -306,11 +305,7 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
                 ),
               ),
             ],
-            if (discountReady &&
-                offerAccepted &&
-                !tokenPaid &&
-                amount != null &&
-                demoEnabled) ...[
+            if (canPay && demoEnabled) ...[
               const SizedBox(height: AppSpacing.md),
               Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -350,11 +345,7 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
                 ),
               ),
             ],
-            if (discountReady &&
-                offerAccepted &&
-                !tokenPaid &&
-                !demoEnabled &&
-                !paymentGatewayEnabled) ...[
+            if (canPay && !demoEnabled && !paymentGatewayEnabled) ...[
               const SizedBox(height: AppSpacing.md),
               const _InfoBanner(
                 icon: Icons.support_agent_rounded,
@@ -366,7 +357,7 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
               const SizedBox(height: AppSpacing.lg),
               _receiptCard(booking, amount),
               const SizedBox(height: AppSpacing.md),
-              _supportContact(),
+              _supportContact(isProperty: isProperty),
             ],
           ],
         ),
@@ -436,7 +427,7 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
         ),
       );
 
-  Widget _supportContact() => Container(
+  Widget _supportContact({required bool isProperty}) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
@@ -447,8 +438,8 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'For further details regarding this property, please contact us at:',
+            Text(
+              'For further details regarding this ${isProperty ? 'property' : 'product'}, please contact us at:',
               style: TextStyle(color: AppColors.bodyColor),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -545,6 +536,7 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
 
   Future<void> _payDemoToken(Map<String, dynamic> booking, num amount) async {
     var method = 'UPI';
+    var acceptedTerms = false;
     final selectedMethod = await showDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -576,6 +568,13 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
                 onChanged: (value) =>
                     setDialogState(() => method = value ?? 'UPI'),
               ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: acceptedTerms,
+                title: const Text('I agree to the token and refund terms'),
+                onChanged: (value) =>
+                    setDialogState(() => acceptedTerms = value ?? false),
+              ),
             ],
           ),
           actions: [
@@ -584,8 +583,10 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, method),
-              child: const Text('Complete demo payment'),
+              onPressed: acceptedTerms
+                  ? () => Navigator.pop(dialogContext, method)
+                  : null,
+              child: const Text('Pay token'),
             ),
           ],
         ),
@@ -602,8 +603,30 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
       );
       await _load(showLoading: false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Demo token payment recorded.')),
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            icon: const Icon(Icons.check_circle_rounded,
+                color: AppColors.success, size: 56),
+            title: const Text('Your order is confirmed'),
+            content: Text(
+              'Token paid: ₹${amount.toStringAsFixed(0)}\nYour order ID: $bookingId',
+            ),
+            actions: [
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  Navigator.pushNamed(
+                    context,
+                    '/bookings/track-order',
+                    arguments: bookingId,
+                  );
+                },
+                icon: const Icon(Icons.local_shipping_outlined),
+                label: const Text('Track your order'),
+              ),
+            ],
+          ),
         );
       }
     } catch (error) {

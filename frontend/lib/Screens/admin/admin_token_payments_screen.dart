@@ -95,7 +95,7 @@ class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
             ),
           ],
         ),
-        bottomNavigationBar: const AdminNavigation(currentIndex: 5),
+        bottomNavigationBar: const AdminNavigation(currentIndex: 6),
         body: Column(
           children: [
             Padding(

@@ -43,4 +43,26 @@ void main() {
     expect(find.textContaining('Final discount: 1.50%'), findsOneWidget);
     expect(find.textContaining('Final price:'), findsOneWidget);
   });
+
+  testWidgets('opens booking details with final discount and joining details',
+      (tester) async {
+    final row = booking(visible: true)
+      ..addAll({
+        '_id': 'booking-1',
+        'createdAt': '2026-11-20T18:30:00.000Z',
+        'slotDeadline': '2026-12-01T18:30:00.000Z',
+        'slotId': {'participantCount': 12},
+      });
+    await pumpBookings(tester, row);
+
+    await tester.tap(find.text('Sample product'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Booking details'), findsOneWidget);
+    expect(find.text('Final discount'), findsOneWidget);
+    expect(find.text('1.50% confirmed'), findsOneWidget);
+    expect(find.text('Joining details'), findsOneWidget);
+    expect(find.text('Group members'), findsOneWidget);
+    expect(find.text('Token payment'), findsOneWidget);
+  });
 }
