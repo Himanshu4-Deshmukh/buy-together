@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'package:ecom/app_colors.dart';
@@ -13,6 +14,7 @@ import 'package:ecom/core/deep_links/slot_deep_link.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('en_IN', null);
 
   final appLinks = AppLinks();
   final initialLink = await appLinks.getInitialLink();

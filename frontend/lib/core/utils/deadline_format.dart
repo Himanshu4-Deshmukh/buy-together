@@ -24,7 +24,8 @@ String formatBuyingPeriodEndDate({String? lastJoinDate, String? endTimestamp}) {
   if (date == null) return 'Unavailable';
   final nowIst = DateTime.now().toUtc().add(_istOffset);
   final includeYear = date.year != nowIst.year;
-  return DateFormat(includeYear ? 'd MMM yyyy' : 'd MMM').format(date);
+  return DateFormat(includeYear ? 'd MMM yyyy' : 'd MMM', 'en_IN')
+      .format(date);
 }
 
 String formatIstInstantDate(String? timestamp) {
@@ -33,7 +34,8 @@ String formatIstInstantDate(String? timestamp) {
   final ist = instant.toUtc().add(_istOffset);
   final date = DateTime.utc(ist.year, ist.month, ist.day);
   final nowIst = DateTime.now().toUtc().add(_istOffset);
-  return DateFormat(date.year == nowIst.year ? 'd MMM' : 'd MMM yyyy')
+  return DateFormat(
+          date.year == nowIst.year ? 'd MMM' : 'd MMM yyyy', 'en_IN')
       .format(date);
 }
 

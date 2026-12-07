@@ -485,7 +485,7 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
     final date = DateTime.tryParse(value ?? '');
     return date == null
         ? 'Time unavailable'
-        : DateFormat('dd MMM yyyy, hh:mm a').format(date.toLocal());
+        : DateFormat('dd MMM yyyy, hh:mm a', 'en_IN').format(date.toLocal());
   }
 
   Future<void> _payOnlineToken(

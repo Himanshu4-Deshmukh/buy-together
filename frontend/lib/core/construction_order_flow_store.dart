@@ -12,6 +12,14 @@ class ConstructionOrderFlowStore extends ChangeNotifier {
   void initializeOrder(String id, Map<String, dynamic> initial) {
     final flow = _orders.putIfAbsent(id, () => _OrderFlow());
     flow.order = {...?flow.order, ...initial};
+    final details = initial['deliveryDetails'];
+    if (details is Map) {
+      flow.address = Map<String, String>.fromEntries(
+        details.entries
+            .where((entry) => entry.value != null)
+            .map((entry) => MapEntry(entry.key.toString(), entry.value.toString())),
+      );
+    }
     flow.quantity =
         flow.quantity ?? (int.tryParse('${initial['quantity'] ?? ''}') ?? 100);
     flow.orderDate ??=
@@ -19,9 +27,40 @@ class ConstructionOrderFlowStore extends ChangeNotifier {
   }
 
   int quantity(String id) => _orders[id]?.quantity ?? 100;
-  double subtotal(String id) => quantity(id) * 220.0;
-  double discount(String id) => subtotal(id) * .03;
-  double total(String id) => subtotal(id) - discount(id);
+  double? unitPrice(String id) {
+    final order = _orders[id]?.order;
+    final price = order?['unitPrice'] ?? order?['baseUnitPrice'];
+    return price is num ? price.toDouble() : null;
+  }
+
+  double? subtotal(String id) {
+    final price = unitPrice(id);
+    final order = _orders[id]?.order;
+    if (price == null) return null;
+    final quantity = this.quantity(id);
+    final unitsPerOrder = order?['unitsPerOrder'];
+    return price * quantity * (unitsPerOrder is num ? unitsPerOrder : 1);
+  }
+
+  double? discount(String id) {
+    final order = _orders[id]?.order;
+    final percent = order?['finalDiscountPercent'];
+    final basePrice = order?['baseUnitPrice'] ?? order?['unitPrice'];
+    final quantity = this.quantity(id);
+    final units = order?['unitsPerOrder'];
+    if (percent is! num || basePrice is! num) return null;
+    final baseTotal = basePrice * quantity * (units is num ? units : 1);
+    return baseTotal * percent / 100;
+  }
+
+  double? total(String id) {
+    final order = _orders[id]?.order;
+    final finalPrice = order?['finalPrice'];
+    if (finalPrice is num) return finalPrice.toDouble();
+    final base = subtotal(id);
+    final savedDiscount = discount(id);
+    return base == null ? null : base - (savedDiscount ?? 0);
+  }
   Map<String, dynamic>? order(String id) => _orders[id]?.order;
   String? contactName(String id) => _orders[id]?.order?['fullName']?.toString();
   String? contactMobile(String id) => _orders[id]?.order?['mobile']?.toString();

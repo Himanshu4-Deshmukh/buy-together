@@ -31,6 +31,11 @@ class _AdminConstructionOrdersScreenState
   final Set<String> _busyOrders = {};
   bool _started = false;
 
+  String _pricePerKgText(double pricePerTon) =>
+      (pricePerTon / 1000)
+          .toStringAsFixed(5)
+          .replaceFirst(RegExp(r'\.?0+$'), '');
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -89,7 +94,9 @@ class _AdminConstructionOrdersScreenState
           final mm = (row['mm'] as num?)?.toInt();
           if (mm == null) continue;
           priceFields.putIfAbsent(mm, () => TextEditingController());
-          priceFields[mm]!.text = row['pricePerTon']?.toString() ?? '';
+          final pricePerTon = (row['pricePerTon'] as num?)?.toDouble();
+          priceFields[mm]!.text =
+              pricePerTon == null ? '' : _pricePerKgText(pricePerTon);
         }
       }
       final groups = rows
@@ -162,11 +169,11 @@ class _AdminConstructionOrdersScreenState
       if (mm == null) continue;
       final raw = _steelSizePrices[name]?[mm]?.text.trim() ?? '';
       final price = raw.isEmpty ? null : double.tryParse(raw);
-      if (raw.isNotEmpty && (price == null || price <= 0 || !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(raw))) {
-        setState(() => _error = 'Enter a valid price per ton for $name $mm mm.');
+      if (raw.isNotEmpty && (price == null || price <= 0 || !RegExp(r'^\d+(\.\d{1,5})?$').hasMatch(raw))) {
+        setState(() => _error = 'Enter a valid price per kg for $name $mm mm (up to 5 decimals).');
         return;
       }
-      sizes.add({'mm': mm, if (price != null) 'pricePerTon': price});
+      sizes.add({'mm': mm, if (price != null) 'pricePerTon': price * 1000});
     }
     final key = 'steel:$name';
     setState(() { _error = null; _busyGroups.add(key); });
@@ -317,7 +324,7 @@ class _AdminConstructionOrdersScreenState
                           children: [
                             Text('Steel prices', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                             const SizedBox(height: AppSpacing.xs),
-                            Text('Set a minimum order and price per ton for each size.', style: Theme.of(context).textTheme.bodySmall),
+                            Text('Set a minimum order and enter the price per kg for each size. The per-ton price is calculated automatically.', style: Theme.of(context).textTheme.bodySmall),
                             const SizedBox(height: AppSpacing.md),
                             for (final brand in _steelBrands) ...[
                               Text(brand['name']?.toString() ?? 'Steel brand', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.emerald)),
@@ -332,12 +339,35 @@ class _AdminConstructionOrdersScreenState
                                 Builder(builder: (context) {
                                   final mm = (size['mm'] as num?)?.toInt();
                                   if (mm == null) return const SizedBox.shrink();
+                                  final brandName = brand['name']?.toString() ?? '';
+                                  final controller = _steelSizePrices[brandName]?[mm];
+                                  final pricePerKg =
+                                      double.tryParse(controller?.text.trim() ?? '');
+                                  final pricePerTon = pricePerKg == null
+                                      ? null
+                                      : pricePerKg * 1000;
                                   return Padding(
                                     padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                                    child: TextField(
-                                      controller: _steelSizePrices[brand['name']?.toString()]?[mm],
-                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                      decoration: _decoration('Price per ton · $mm mm'),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        TextField(
+                                          controller: controller,
+                                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                          onChanged: (_) => setState(() {}),
+                                          decoration: _decoration('1 Kg Price (₹/kg) · $mm mm'),
+                                        ),
+                                        const SizedBox(height: AppSpacing.xs),
+                                        Text(
+                                          pricePerTon == null
+                                              ? '1 Ton Price (₹/ton): Enter a kg price'
+                                              : '1 Ton Price (₹/ton): ₹${pricePerTon.toStringAsFixed(2)}',
+                                          style: const TextStyle(
+                                            color: AppColors.emerald,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   );
                                 }),
