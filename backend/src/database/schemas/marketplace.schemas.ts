@@ -151,7 +151,7 @@ export class Booking {
   @Prop({ required: true }) discountRevealAt: Date;
   @Prop({ default: false, index: true }) discountVisible: boolean;
   @Prop({ default: false }) discountRevealNotified: boolean;
-  @Prop({ enum: ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'], default: 'PENDING', index: true }) fulfillmentStatus: string;
+  @Prop({ enum: ['PENDING', 'CONFIRMED', 'PAID_TO_SELLER', 'DISPATCHED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'], default: 'PENDING', index: true }) fulfillmentStatus: string;
   @Prop({ maxlength: 300 }) adminNote?: string;
   @Prop({ default: false }) manualDiscountReveal?: boolean;
   @Prop({ enum: ['PENDING', 'ACCEPTED', 'REJECTED'], default: 'PENDING', index: true }) offerResponse?: string;

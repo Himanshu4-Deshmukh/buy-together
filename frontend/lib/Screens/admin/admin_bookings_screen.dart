@@ -157,6 +157,18 @@ class _BookingListState extends State<_BookingList> {
                               child: Text('Confirmed'),
                             ),
                             DropdownMenuItem(
+                              value: 'PAID_TO_SELLER',
+                              child: Text('Paid to seller'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'DISPATCHED',
+                              child: Text('Dispatched'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'OUT_FOR_DELIVERY',
+                              child: Text('Out for delivery'),
+                            ),
+                            DropdownMenuItem(
                               value: 'DELIVERED',
                               child: Text('Delivered'),
                             ),
@@ -432,6 +444,18 @@ class _BookingDetailState extends State<_BookingDetail> {
                         DropdownMenuItem(
                           value: 'CONFIRMED',
                           child: Text('Confirmed'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'PAID_TO_SELLER',
+                          child: Text('Paid to seller'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'DISPATCHED',
+                          child: Text('Dispatched'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'OUT_FOR_DELIVERY',
+                          child: Text('Out for delivery'),
                         ),
                         DropdownMenuItem(
                           value: 'DELIVERED',

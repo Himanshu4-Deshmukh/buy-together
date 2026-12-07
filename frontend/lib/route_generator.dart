@@ -26,6 +26,7 @@ import 'Screens/groups_screen.dart';
 import 'Screens/help_support_screen.dart';
 import 'Screens/home_screen.dart';
 import 'Screens/notifications_screen.dart';
+import 'Screens/order_tracking_screen.dart';
 import 'Screens/slot_create_screen.dart';
 import 'Screens/slot_detail_screen.dart';
 import 'Screens/slots_screen.dart';
@@ -132,6 +133,11 @@ class AppRouter {
         return _page(
           settings,
           TokenPaymentsScreen(initialBookingId: args?.toString()),
+        );
+      case '/bookings/track-order':
+        return _page(
+          settings,
+          OrderTrackingScreen(bookingId: args?.toString() ?? ''),
         );
       case '/bookings/automobile':
         return _page(

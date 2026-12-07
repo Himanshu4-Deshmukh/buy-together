@@ -282,7 +282,10 @@ export class AdminService {
     const slot: any = await this.slots.findById(slotId).lean();
     if (!slot) throw new NotFoundException('Slot not found');
     const category = await this.categories.findById(slot.categoryId).select('slug').lean();
-    if (category?.slug !== 'property-buying') throw new BadRequestException('This is not a property slot');
+    const isProperty = category?.slug === 'property-buying';
+    const hasPropertyFields = patch.siteVisitStatus !== undefined || patch.siteVisitAt !== undefined ||
+      patch.sellerName !== undefined || patch.sellerPhone !== undefined || patch.sellerPaymentDetails !== undefined;
+    if (!isProperty && hasPropertyFields) throw new BadRequestException('Site visits and seller details are only available for property slots');
     const update: any = {};
     if (patch.siteVisitStatus !== undefined) update.siteVisitStatus = patch.siteVisitStatus;
     if (patch.siteVisitAt !== undefined) {
@@ -297,7 +300,7 @@ export class AdminService {
     if (patch.sellerPaymentDetails !== undefined) update.sellerPaymentDetails = patch.sellerPaymentDetails.trim();
     if (!Object.keys(update).length) throw new BadRequestException('Provide property workflow details');
     const updated = await this.slots.findByIdAndUpdate(slotId, { $set: update }, { new: true, runValidators: true }).lean();
-    await this.audit.write(adminId, 'PROPERTY_SLOT_UPDATED', 'SLOT', String(slotId), `Property slot workflow updated: ${Object.keys(update).join(', ')}`);
+    await this.audit.write(adminId, 'SLOT_PAYMENT_DETAILS_UPDATED', 'SLOT', String(slotId), `Slot workflow updated: ${Object.keys(update).join(', ')}`);
     return updated;
   }
 

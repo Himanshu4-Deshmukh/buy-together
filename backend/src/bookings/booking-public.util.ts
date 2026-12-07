@@ -29,8 +29,9 @@ export function presentBooking(booking: any) {
     delete presented.sellerReceiptUrl;
     delete presented.agreementDocumentUrl;
   }
-  presented.demoPaymentEnabled = process.env.NODE_ENV !== 'production' || process.env.ENABLE_DEMO_TOKEN_PAYMENTS === 'true';
-  presented.paymentGatewayEnabled = Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET && process.env.RAZORPAY_WEBHOOK_SECRET);
+  // Token collection is intentionally simulated until a real payment rollout.
+  presented.demoPaymentEnabled = true;
+  presented.paymentGatewayEnabled = false;
   presented.offerResponse ??= booking.tokenPaidAt ? 'ACCEPTED' : 'PENDING';
   const visible = booking.discountVisible === true;
   if (visible) return { ...presented, discountStatus: 'READY', discountVisible: true };

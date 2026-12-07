@@ -5,6 +5,7 @@ import '../../core/network/api_client.dart';
 import 'add_discount_dialog.dart';
 import 'admin_error.dart';
 import 'admin_guard.dart';
+import 'admin_navigation.dart';
 
 class AdminDiscountsScreen extends StatelessWidget {
   const AdminDiscountsScreen({super.key});
@@ -346,6 +347,17 @@ class _DiscountsContentState extends State<_DiscountsContent>
         Scaffold(
           appBar: AppBar(
             title: const Text('Discounts'),
+            leading: IconButton(
+              tooltip: 'Back',
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                } else {
+                  Navigator.of(context).pushReplacementNamed('/admin');
+                }
+              },
+            ),
             bottom: TabBar(controller: _tabs, tabs: const [
               Tab(text: 'Daily'),
               Tab(text: 'Weekly'),
@@ -362,6 +374,7 @@ class _DiscountsContentState extends State<_DiscountsContent>
               onPressed: () => setState(() => _showAddDiscount = true),
               icon: const Icon(Icons.add),
               label: const Text('Add discount')),
+          bottomNavigationBar: const AdminNavigation(currentIndex: 5),
           body: _loading
               ? const Center(child: CircularProgressIndicator())
               : RefreshIndicator(
@@ -474,9 +487,8 @@ class _DiscountsContentState extends State<_DiscountsContent>
     if (snapshot is! Map) return '$action discount';
     final discountType = snapshot['type'] ?? snapshot['discount_type'];
     final scope = snapshot['scope'] ?? snapshot['scope_type'] ?? 'discount';
-    final type = discountType == 'percent' || discountType == 'PERCENT'
-        ? '%'
-        : ' ₹';
+    final type =
+        discountType == 'percent' || discountType == 'PERCENT' ? '%' : ' ₹';
     final category = snapshot['category_id'] ?? 'all categories';
     final brand =
         snapshot['brand_id'] == null ? '' : ' · ${snapshot['brand_id']}';

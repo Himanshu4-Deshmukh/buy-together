@@ -223,6 +223,38 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
         'Properties workflow details saved.');
   }
 
+  Future<void> _editTokenAmount() async {
+    final controller =
+        TextEditingController(text: _slot['tokenAmount']?.toString() ?? '');
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Set token amount'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Token amount (INR)'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(
+                  dialogContext, double.tryParse(controller.text.trim())),
+              child: const Text('Save')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (amount == null || amount <= 0) return;
+    await _performAction(
+      () => widget.api.patch('/admin/slots/${widget.slotId}/property-workflow',
+          data: {'tokenAmount': amount}),
+      'Token amount saved.',
+    );
+  }
+
   Future<void> _performAction(
     Future<dynamic> Function() request,
     String success,
@@ -312,6 +344,12 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
                                                 'Token and seller details')),
                                       ]))),
                         ],
+                        if (!_isProperty)
+                          TextButton.icon(
+                            onPressed: _busy ? null : _editTokenAmount,
+                            icon: const Icon(Icons.payments_outlined),
+                            label: const Text('Set token amount'),
+                          ),
                         if (_slot['status'] == 'CLOSED')
                           Text(
                             'Locked discount: ${_slot['lockedDiscountPercent'] ?? 'Not set'}%',
