@@ -190,12 +190,21 @@ export class ConstructionOrder {
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true, index: true }) userId: Types.ObjectId;
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: Category.name, required: true, index: true }) categoryId: Types.ObjectId;
   @Prop({ required: true, enum: ['cement', 'steel', 'sand', 'aggregate', 'bricks'], index: true }) materialKey: string;
+  @Prop({ trim: true }) categoryName?: string;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Product.name }) productId?: Types.ObjectId;
   @Prop({ required: true, trim: true }) brand: string;
+  @Prop({ trim: true }) productName?: string;
   @Prop({ enum: [8, 10, 12, 16, 20, 25, 32] }) sizeMm?: number;
   @Prop({ required: true, trim: true, maxlength: 100 }) fullName: string;
   @Prop({ required: true, match: /^\d{10}$/ }) mobile: string;
   @Prop({ required: true, min: 0.5 }) quantity: number;
   @Prop({ min: 0 }) bookingTotal?: number;
+  @Prop({ min: 0 }) subtotal?: number;
+  @Prop({ min: 0 }) discountAmount?: number;
+  @Prop({ min: 0, default: 0 }) discountPercent?: number;
+  @Prop({ min: 0 }) displayQuantity?: number;
+  @Prop({ min: 0 }) displayUnitPrice?: number;
+  @Prop({ trim: true }) displayUnit?: string;
   @Prop({ min: 0 }) baseUnitPrice?: number;
   @Prop({ type: MongooseSchema.Types.Mixed }) discountUsed?: Record<string, any>;
   @Prop({ required: true, trim: true }) unit: string;
@@ -209,6 +218,10 @@ export class ConstructionOrder {
   @Prop({ enum: ConstructionOrderStatus, default: ConstructionOrderStatus.GROUP_BUILDING, index: true }) status: ConstructionOrderStatus;
   @Prop() priceAcceptedAt?: Date;
   @Prop({ type: MongooseSchema.Types.Mixed }) deliveryDetails?: Record<string, unknown>;
+  @Prop({ enum: ['unpaid', 'paid'], default: 'unpaid', index: true }) paymentStatus: string;
+  @Prop({ trim: true, maxlength: 200 }) paymentId?: string;
+  @Prop() paidAt?: Date;
+  @Prop({ min: 0 }) paidAmount?: number;
   @Prop() outForDeliveryAt?: Date;
   @Prop() deliveredAt?: Date;
 }

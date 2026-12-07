@@ -21,6 +21,8 @@ import {
 } from '../database/schemas/marketplace.schemas';
 import {
   CreateConstructionOrderDto,
+  ConfirmConstructionPaymentDto,
+  DeliveryAddressDto,
   DeliveryDetailsDto,
   SetConstructionDiscountDto,
   SetCementBrandPriceDto,
@@ -70,6 +72,27 @@ const materialRules: Record<
     brands: ['Red bricks', 'Fly ash bricks'],
   },
 };
+
+const displayUnits: Record<
+  string,
+  { label: string; unit: string; quantityScale: number; priceScale: number }
+> = {
+  cement: { label: 'Cement', unit: 'bag', quantityScale: 1, priceScale: 1 },
+  steel: { label: 'Steel', unit: 'tonne', quantityScale: 1, priceScale: 1 },
+  bricks: { label: 'Bricks', unit: 'brick', quantityScale: 1, priceScale: 1 },
+  sand: { label: 'Sand', unit: 'brass', quantityScale: 0.01, priceScale: 100 },
+  aggregate: { label: 'Aggregate', unit: 'cu ft', quantityScale: 1, priceScale: 1 },
+};
+
+function calculateOrderTotals(
+  quantity: number,
+  unitPrice: number,
+  discountPercent: number,
+) {
+  const subtotal = quantity * unitPrice;
+  const discountAmount = subtotal * discountPercent / 100;
+  return { subtotal, discountAmount, total: subtotal - discountAmount };
+}
 
 @Injectable()
 export class ConstructionOrdersService {
@@ -126,7 +149,7 @@ export class ConstructionOrdersService {
         status: 'ACTIVE',
         $or: [{ brand: brandPattern }, { name: brandPattern }],
       })
-      .select('regularPrice')
+      .select('name regularPrice')
       .lean();
     const groupKey = `${dto.materialKey}:${this.slug(brand)}${dto.materialKey === 'steel' ? `:${dto.sizeMm}mm` : ''}`;
     const existingTerms: any = await this.orders
@@ -152,16 +175,44 @@ export class ConstructionOrdersService {
     const finalUnitPrice = finalDiscountPercent == null || unitPrice == null
       ? undefined
       : unitPrice * (1 - Number(finalDiscountPercent) / 100);
+    const displayUnit = displayUnits[dto.materialKey];
+    const displayQuantity = dto.quantity * rule.unitsPerOrder * displayUnit.quantityScale;
+    const snapshotUnitPrice = dto.unitPrice ?? baseUnitPrice;
+    const snapshotDiscountPercent =
+      dto.discountPercent ?? promotion.discount?.percentOff ?? 0;
+    const displayUnitPrice = snapshotUnitPrice == null
+      ? undefined
+      : snapshotUnitPrice * displayUnit.priceScale;
+    const totals = displayUnitPrice == null
+      ? undefined
+      : calculateOrderTotals(displayQuantity, displayUnitPrice, snapshotDiscountPercent);
+    const bookingTotal =
+      totals?.total ??
+      dto.bookingTotal ??
+      (unitPrice != null
+        ? unitPrice * dto.quantity * rule.unitsPerOrder
+        : undefined);
     const order = await this.orders.create({
       userId,
       categoryId: category._id,
       materialKey: dto.materialKey,
+      categoryName: displayUnit.label,
+      ...(product?._id && { productId: product._id }),
       brand,
+      productName: product?.name ?? brand,
       ...(dto.sizeMm != null && { sizeMm: dto.sizeMm }),
       fullName: dto.fullName.trim(),
       mobile: dto.mobile,
       quantity: dto.quantity,
-      ...(unitPrice != null && { bookingTotal: unitPrice * dto.quantity }),
+      ...(bookingTotal != null && { bookingTotal }),
+      ...(totals && {
+        subtotal: totals.subtotal,
+        discountAmount: totals.discountAmount,
+      }),
+      discountPercent: snapshotDiscountPercent,
+      ...(displayUnitPrice != null && { displayUnitPrice }),
+      displayQuantity,
+      displayUnit: displayUnit.unit,
       ...(baseUnitPrice != null && { baseUnitPrice }),
       ...(promotion.discount != null && { discountUsed: promotion.discount }),
       unit: rule.unit,
@@ -196,6 +247,7 @@ export class ConstructionOrdersService {
   async get(id: string, userId: string) {
     const order = await this.orders
       .findById(id)
+      .select('+finalDiscountPercent +finalUnitPrice +finalPrice')
       .populate('categoryId', 'name slug')
       .lean();
     if (!order) throw new NotFoundException('Order not found');
@@ -210,6 +262,39 @@ export class ConstructionOrdersService {
       { new: true },
     );
     if (!order) throw new ConflictException('The final price is not ready to accept');
+    return this.get(order.id, userId);
+  }
+
+  async confirmPayment(id: string, userId: string, dto: ConfirmConstructionPaymentDto) {
+    const current = await this.orders.findOne({ _id: id, userId }).lean();
+    if (!current) throw new NotFoundException('Order not found');
+    if (current.paymentStatus?.toLowerCase() === 'paid') return this.get(id, userId);
+    const bookingTotal = Number(current.bookingTotal);
+    if (!current.deliveryDetails || !Number.isFinite(bookingTotal) || bookingTotal <= 0) {
+      throw new ConflictException('A saved delivery address and booking total are required');
+    }
+    if (Math.abs(bookingTotal - dto.amount) > 0.01) {
+      throw new ConflictException('Payment amount does not match the saved booking total');
+    }
+
+    const order = await this.orders.findOneAndUpdate(
+      { _id: id, userId, paymentStatus: { $nin: ['paid', 'PAID', 'COMPLETED'] } },
+      {
+        $set: {
+          paymentStatus: 'paid',
+          paymentId: dto.paymentId,
+          paidAt: new Date(),
+          paidAmount: bookingTotal,
+        },
+      },
+      { new: true, runValidators: true },
+    );
+    if (!order) {
+      const latest = await this.orders.findOne({ _id: id, userId }).lean();
+      if (latest?.paymentStatus?.toLowerCase() === 'paid' ||
+          latest?.paymentStatus === 'COMPLETED') return this.get(id, userId);
+      throw new ConflictException('Could not save payment confirmation');
+    }
     return this.get(order.id, userId);
   }
 
@@ -231,6 +316,44 @@ export class ConstructionOrdersService {
       { new: true },
     );
     if (!order) throw new ConflictException('Accept the final price before adding delivery details');
+    return this.get(order.id, userId);
+  }
+
+  async saveDeliveryAddress(id: string, userId: string, dto: DeliveryAddressDto) {
+    const current = await this.orders
+      .findOne({ _id: id, userId })
+      .select('status')
+      .lean();
+    if (!current) throw new NotFoundException('Order not found');
+    if (current.status === ConstructionOrderStatus.DELIVERED) {
+      throw new ConflictException('A delivered order address cannot be changed');
+    }
+
+    const update: Record<string, unknown> = {
+      deliveryDetails: {
+        name: dto.name?.trim() ?? '',
+        mobile: dto.mobile?.trim() ?? '',
+        address: dto.address.trim(),
+        locality: dto.locality.trim(),
+        city: dto.city.trim(),
+        state: dto.state.trim(),
+        pincode: dto.pincode,
+        landmark: dto.landmark?.trim() ?? '',
+        type: dto.type,
+        location: dto.location,
+        alternatePhone: dto.alternatePhone?.trim() ?? '',
+      },
+    };
+    if (current.status === ConstructionOrderStatus.PRICE_ACCEPTED) {
+      update.status = ConstructionOrderStatus.DELIVERY_DETAILS_GIVEN;
+    }
+
+    const order = await this.orders.findOneAndUpdate(
+      { _id: id, userId },
+      { $set: update },
+      { new: true, runValidators: true },
+    );
+    if (!order) throw new NotFoundException('Order not found');
     return this.get(order.id, userId);
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -20,81 +22,113 @@ class ConstructionOrderStatusScreen extends StatefulWidget {
 }
 
 class _ConstructionOrderStatusScreenState
-    extends State<ConstructionOrderStatusScreen> {
+    extends State<ConstructionOrderStatusScreen> with WidgetsBindingObserver {
   Map<String, dynamic>? _order;
   late final ConstructionOrderFlowStore _store =
       ConstructionOrderFlowStore.instance;
   bool _loading = true;
+  bool _savingPayment = false;
   bool _addressPromptShown = false;
+  Timer? _refreshTimer;
   String? _error;
 
-  double? _number(dynamic value) => value is num ? value.toDouble() : null;
+  double? _number(dynamic value) => value is num
+      ? value.toDouble()
+      : double.tryParse(value?.toString() ?? '');
+  String get _rupeeSymbol => String.fromCharCode(0x20B9);
 
-  double? get _discountPercent {
+  double? get _bookingTotal => _number(_order?['bookingTotal']);
+
+  double? get _bookingDiscountAmount {
     final order = _order;
-    if (order == null) return null;
-    final finalDiscount = _number(order['finalDiscountPercent']);
-    if (finalDiscount != null) return finalDiscount;
-    final used = order['discountUsed'];
-    if (used is Map) {
-      final percentOff = _number(used['percentOff']);
-      if (percentOff != null) return percentOff;
-    }
-    final basePrice = _number(order['baseUnitPrice']);
-    final unitPrice = _number(order['unitPrice']);
-    if (basePrice != null && basePrice > 0 && unitPrice != null) {
-      return ((basePrice - unitPrice) / basePrice) * 100;
+    final savedAmount = _number(order?['discountAmount']);
+    if (savedAmount != null && savedAmount > 0) return savedAmount;
+    final discountUsed = order?['discountUsed'];
+    if (discountUsed is Map) {
+      final savedUsedAmount = _number(discountUsed['discountAmount']);
+      if (savedUsedAmount != null && savedUsedAmount > 0) {
+        return savedUsedAmount;
+      }
     }
     return null;
   }
 
-  double? get _payableAmount {
-    final order = _order;
-    if (order == null) return null;
-    final finalPrice = _number(order['finalPrice']);
-    if (finalPrice != null) return finalPrice;
-    final quantity = _number(order['quantity']);
-    final unitsPerOrder = _number(order['unitsPerOrder']);
-    final finalUnitPrice = _number(order['finalUnitPrice']);
-    if (quantity != null && finalUnitPrice != null) {
-      return finalUnitPrice * quantity * (unitsPerOrder ?? 1);
-    }
-    final unitPrice = _number(order['unitPrice']);
-    final finalDiscount = _number(order['finalDiscountPercent']);
-    if (quantity != null && unitPrice != null && finalDiscount != null) {
-      return unitPrice *
-          (1 - finalDiscount / 100) *
-          quantity *
-          (unitsPerOrder ?? 1);
-    }
-    final bookingTotal = _number(order['bookingTotal']);
-    if (bookingTotal != null) return bookingTotal;
-    if (quantity != null && unitPrice != null) {
-      return unitPrice * quantity * (unitsPerOrder ?? 1);
-    }
-    return null;
-  }
-
-  bool get _hasAddress {
-    if (_store.address(widget.orderId) != null) return true;
+  Map<String, String>? get _savedAddress {
     final details = _order?['deliveryDetails'];
-    return details is Map && details.isNotEmpty;
+    if (details is! Map || details.isEmpty) return null;
+    String value(String key, [String fallback = '']) =>
+        (details[key] ?? fallback).toString();
+    return {
+      'name': value('name',
+          _order?['fullName']?.toString() ?? value('contactAtSite')),
+      'mobile': value('mobile', _order?['mobile']?.toString() ?? ''),
+      'address': value('address', value('siteAddress')),
+      'locality': value('locality'),
+      'city': value('city'),
+      'state': value('state'),
+      'pincode': value('pincode'),
+      'landmark': value('landmark'),
+      'type': value('type', 'Site'),
+      'location': value('location', 'current'),
+      'alternatePhone': value('alternatePhone'),
+    };
+  }
+
+  bool get _hasAddress => _savedAddress != null;
+
+  String get _savedAddressSummary {
+    final address = _savedAddress;
+    if (address == null) return 'Delivery address saved';
+    return [
+      address['name'],
+      address['address'],
+      address['locality'],
+      [address['city'], address['state'], address['pincode']]
+          .where((part) => (part ?? '').isNotEmpty)
+          .join(', '),
+      if ((address['mobile'] ?? '').isNotEmpty)
+        'Mobile: ${address['mobile']}',
+    ].where((part) => (part ?? '').isNotEmpty).join(' · ');
   }
 
   bool get _isPaid {
     final order = _order;
-    final paymentStatus = order?['paymentStatus']?.toString().toUpperCase();
-    return _store.isPaid(widget.orderId) ||
-        order?['paid'] == true ||
-        paymentStatus == 'PAID' ||
-        paymentStatus == 'COMPLETED';
+    final paymentStatus = order?['paymentStatus']?.toString().toLowerCase();
+    return order?['paid'] == true ||
+        paymentStatus == 'paid' ||
+        paymentStatus == 'completed';
   }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _store.addListener(_storeChanged);
+    _startAutoRefresh();
     _load();
+  }
+
+  void _startAutoRefresh() {
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted || _loading ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      _load();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startAutoRefresh();
+      if (!_loading) _load();
+    } else {
+      _refreshTimer?.cancel();
+      _refreshTimer = null;
+    }
   }
 
   void _storeChanged() {
@@ -104,6 +138,8 @@ class _ConstructionOrderStatusScreenState
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _store.removeListener(_storeChanged);
     super.dispose();
   }
@@ -126,10 +162,10 @@ class _ConstructionOrderStatusScreenState
         _order = order;
         _loading = false;
       });
-      if (!_addressPromptShown && _store.address(widget.orderId) == null) {
+      if (!_addressPromptShown && !_hasAddress && !_isPaid) {
         _addressPromptShown = true;
         await Future<void>.delayed(const Duration(milliseconds: 900));
-        if (mounted && _store.address(widget.orderId) == null) {
+        if (mounted && !_hasAddress && !_isPaid) {
           await _addressSheet();
         }
       }
@@ -165,44 +201,78 @@ class _ConstructionOrderStatusScreenState
       builder: (_) => Theme(
         data: constructionOrderTheme(context),
         child: _AddressFlowSheet(
-          initial: _store.address(widget.orderId),
-          initialName: _store.contactName(widget.orderId),
-          initialMobile: _store.contactMobile(widget.orderId),
+          initial: _savedAddress,
+          initialName: _savedAddress?['name'],
+          initialMobile: _savedAddress?['mobile'],
         ),
       ),
     );
     if (value == null || !mounted) return;
-    _store.setAddress(widget.orderId, value);
+    try {
+      final response = await ApiClient.instance.patch<Map<String, dynamic>>(
+        '/construction-orders/${widget.orderId}/delivery-address',
+        data: value,
+      );
+      if (!mounted) return;
+      final updatedOrder = response.data;
+      if (updatedOrder == null) {
+        throw StateError('Saved address response did not contain the order');
+      }
+      _store.initializeOrder(widget.orderId, updatedOrder);
+      setState(() => _order = updatedOrder);
+    } catch (_) {
+      if (mounted) _snack('Could not save the delivery address. Try again.');
+      return;
+    }
     _snack('Delivery address saved');
-    await _paymentSheet();
+    if (_bookingTotal != null) await _paymentSheet();
   }
 
   Future<void> _paymentSheet() async {
+    if (_isPaid || _savingPayment) return;
     if (!_hasAddress) {
       _toast('Save your delivery address before continuing to payment.');
       return;
     }
-    final amount = _payableAmount;
-    if (amount == null) {
-      _toast('The final amount is not available yet.');
-      return;
+    final amount = _bookingTotal;
+    if (amount == null) return;
+    setState(() => _savingPayment = true);
+    try {
+      final result = await showModalBottomSheet<_PaymentResult>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: constructionOrderTheme(context).scaffoldBackgroundColor,
+        builder: (_) => Theme(
+          data: constructionOrderTheme(context),
+          child: _PaymentSheet(total: amount),
+        ),
+      );
+      if (result == null || !mounted) return;
+      final paymentId = result.reference ??
+          '${result.method}-${DateTime.now().microsecondsSinceEpoch}';
+      final response = await ApiClient.instance.patch<Map<String, dynamic>>(
+        '/construction-orders/${widget.orderId}/confirm-payment',
+        data: {'paymentId': paymentId, 'amount': amount},
+      );
+      if (!mounted) return;
+      final updatedOrder = response.data;
+      if (updatedOrder == null ||
+          updatedOrder['paymentStatus']?.toString().toLowerCase() != 'paid') {
+        throw StateError('Payment confirmation was not saved');
+      }
+      _store.initializeOrder(widget.orderId, updatedOrder);
+      _store.setPayment(widget.orderId, result.method,
+          reference: result.reference);
+      setState(() => _order = updatedOrder);
+      _snack('Payment successful');
+    } catch (_) {
+      if (mounted) {
+        _snack('Payment confirmation failed. Refresh the order to check status.');
+      }
+    } finally {
+      if (mounted) setState(() => _savingPayment = false);
     }
-    final result = await showModalBottomSheet<_PaymentResult>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: constructionOrderTheme(context).scaffoldBackgroundColor,
-      builder: (_) => Theme(
-        data: constructionOrderTheme(context),
-        child: _PaymentSheet(total: amount),
-      ),
-    );
-    if (result == null || !mounted) return;
-    _store.setPayment(widget.orderId, result.method,
-        reference: result.reference);
-    _snack('Payment complete');
-    await Navigator.pushNamed(context, '/construction/delivery-details',
-        arguments: widget.orderId);
   }
 
   Widget _badge(BuildContext context, String label,
@@ -310,8 +380,8 @@ class _ConstructionOrderStatusScreenState
     final hasAddress = _hasAddress;
     final paid = _isPaid;
     final deliveryDone = order?['status']?.toString() == 'DELIVERED';
-    final amount = _payableAmount;
-    final discount = _discountPercent;
+    final amount = _bookingTotal;
+    final discountAmount = _bookingDiscountAmount;
 
     return Theme(
       data: _confirmationTheme(context),
@@ -406,9 +476,9 @@ class _ConstructionOrderStatusScreenState
                                     context,
                                     'Delivery address & location',
                                     hasAddress
-                                        ? 'Delivery address saved'
+                                        ? _savedAddressSummary
                                         : 'Next step: Add delivery address & location',
-                                    hasAddress ? 'Done' : 'Pending',
+                                    hasAddress ? 'Edit' : 'Pending',
                                     hasAddress,
                                     _addressSheet,
                                     active: !hasAddress,
@@ -418,24 +488,18 @@ class _ConstructionOrderStatusScreenState
                                     context,
                                     'Payment',
                                     paid
-                                        ? 'Payment completed'
-                                        : hasAddress
-                                            ? 'Payment is ready'
-                                            : 'Save your address before payment',
-                                    paid
-                                        ? 'Done'
-                                        : hasAddress
-                                            ? 'Ready'
-                                            : 'Pending',
+                                        ? 'Payment successful'
+                                        : 'Payment is ready',
+                                    paid ? 'Done' : 'Ready',
                                     paid,
-                                    paid ? null : _paymentSheet,
+                                    null,
                                     active: hasAddress && !paid,
                                   ),
                                   const Divider(height: 1),
                                   _timelineRow(
                                     context,
                                     'Delivery',
-                                    'Expected in 3 days after order',
+                                    'Expected in 3 days after payment',
                                     deliveryDone ? 'Done' : 'Pending',
                                     deliveryDone,
                                     () {
@@ -460,18 +524,6 @@ class _ConstructionOrderStatusScreenState
                             AppCard(
                               color: const Color(0xFFF5EBD6),
                               borderColor: const Color(0xFFE8DDC7),
-                              child: const Text(
-                                'We will notify you as soon as the final discount is ready.',
-                                style: TextStyle(
-                                  color: Color(0xFF064E3B),
-                                  height: 1.45,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            AppCard(
-                              color: const Color(0xFFF5EBD6),
-                              borderColor: const Color(0xFFE8DDC7),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -484,59 +536,61 @@ class _ConstructionOrderStatusScreenState
                                     ),
                                   ),
                                   const SizedBox(height: AppSpacing.sm),
-                                  Text(
-                                    'Discount: ${discount == null ? '—' : '${discount.toStringAsFixed(2)}%'}',
-                                    style: TextStyle(
-                                      color: colors.onSurfaceVariant,
-                                      fontWeight: FontWeight.w600,
+                                  if (discountAmount != null) ...[
+                                    Text(
+                                      'Discount: ${_rupeeSymbol}${discountAmount.toStringAsFixed(2)}',
+                                      style: TextStyle(
+                                        color: colors.onSurfaceVariant,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: AppSpacing.xs),
+                                    const SizedBox(height: AppSpacing.xs),
+                                  ],
                                   Text(
-                                    amount == null
-                                        ? 'Final payable amount unavailable'
-                                        : '₹${amount.toStringAsFixed(2)} total',
+                                    'Final payable amount ${_rupeeSymbol}${(amount ?? 0).toStringAsFixed(2)}',
                                     style: const TextStyle(
                                       color: Color(0xFF064E3B),
                                       fontSize: 20,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
-                                  const SizedBox(height: AppSpacing.md),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: FilledButton(
-                                      onPressed:
-                                          paid || !hasAddress || amount == null
-                                              ? null
-                                              : _paymentSheet,
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor:
-                                            const Color(0xFF064E3B),
-                                        foregroundColor: Colors.white,
-                                        disabledBackgroundColor:
-                                            const Color(0xFFCBD5CE),
-                                        disabledForegroundColor:
-                                            const Color(0xFF52615A),
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: AppSpacing.md,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.md,
-                                          ),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        paid
-                                            ? 'Paid ✓'
-                                            : amount == null
-                                                ? 'Pay unavailable'
-                                                : 'Pay ₹${amount.toStringAsFixed(2)}',
-                                      ),
-                                    ),
-                                  ),
                                 ],
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                onPressed: paid || _savingPayment || !hasAddress
+                                    ? null
+                                    : amount == null
+                                        ? null
+                                        : _paymentSheet,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: paid || _savingPayment || !hasAddress || amount == null
+                                      ? const Color(0xFFCBD5CE)
+                                      : const Color(0xFF064E3B),
+                                  foregroundColor: paid || _savingPayment || !hasAddress || amount == null
+                                      ? const Color(0xFF52615A)
+                                      : Colors.white,
+                                  disabledBackgroundColor: const Color(0xFFCBD5CE),
+                                  disabledForegroundColor: const Color(0xFF52615A),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: AppSpacing.md,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(AppRadius.md),
+                                  ),
+                                ),
+                                child: Text(
+                                  paid
+                                      ? 'Payment successful'
+                                      : _savingPayment
+                                          ? 'Saving payment...'
+                                      : amount == null
+                                          ? 'Waiting for final discount'
+                                          : 'Pay ${_rupeeSymbol}${amount.toStringAsFixed(2)}',
+                                ),
                               ),
                             ),
                             if (_error != null) ...[
