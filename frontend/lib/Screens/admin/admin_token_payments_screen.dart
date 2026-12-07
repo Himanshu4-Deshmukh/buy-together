@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../ui/design_system.dart';
+import '../../core/network/workflow_realtime_client.dart';
 import 'admin_api.dart';
 import 'admin_error.dart';
 import 'admin_guard.dart';
@@ -26,6 +29,7 @@ class _TokenPaymentsContent extends StatefulWidget {
 }
 
 class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
+  StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
   bool _loading = true;
   String? _error;
   String _mode = '';
@@ -34,7 +38,21 @@ class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
   @override
   void initState() {
     super.initState();
+    unawaited(WorkflowRealtimeClient.instance.connect());
+    _realtimeSubscription =
+        WorkflowRealtimeClient.instance.events.listen((event) {
+      if (event['event'] == 'token-payment:updated' ||
+          event['event'] == 'connection:restored') {
+        _load();
+      }
+    });
     _load();
+  }
+
+  @override
+  void dispose() {
+    _realtimeSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -105,6 +123,10 @@ class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
                       DropdownMenuItem(
                         value: 'MANUAL',
                         child: Text('Manually confirmed'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'RAZORPAY',
+                        child: Text('Razorpay payments'),
                       ),
                     ],
                     onChanged: (value) {

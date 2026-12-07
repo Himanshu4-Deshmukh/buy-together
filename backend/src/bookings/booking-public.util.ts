@@ -30,6 +30,8 @@ export function presentBooking(booking: any) {
     delete presented.agreementDocumentUrl;
   }
   presented.demoPaymentEnabled = process.env.NODE_ENV !== 'production' || process.env.ENABLE_DEMO_TOKEN_PAYMENTS === 'true';
+  presented.paymentGatewayEnabled = Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET && process.env.RAZORPAY_WEBHOOK_SECRET);
+  presented.offerResponse ??= booking.tokenPaidAt ? 'ACCEPTED' : 'PENDING';
   const visible = booking.discountVisible === true;
   if (visible) return { ...presented, discountStatus: 'READY', discountVisible: true };
   const { lockedDiscountPercent: _lockedDiscountPercent, finalPrice: _finalPrice, discountVisible: _discountVisible, ...publicBooking } = presented;

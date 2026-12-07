@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/network/api_client.dart';
+import '../core/network/workflow_realtime_client.dart';
 import '../ui/design_system.dart';
 
 class TokenPaymentsScreen extends StatefulWidget {
@@ -12,16 +16,43 @@ class TokenPaymentsScreen extends StatefulWidget {
   State<TokenPaymentsScreen> createState() => _TokenPaymentsScreenState();
 }
 
-class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
+class _TokenPaymentsScreenState extends State<TokenPaymentsScreen>
+    with WidgetsBindingObserver {
   bool _loading = true;
   String? _error;
   String? _payingBookingId;
   List<Map<String, dynamic>> _bookings = [];
+  StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(WorkflowRealtimeClient.instance.connect());
+    _realtimeSubscription =
+        WorkflowRealtimeClient.instance.events.listen((event) {
+      if (const {
+        'property:offer-ready',
+        'property:offer-response',
+        'token-payment:updated',
+        'connection:restored',
+      }.contains(event['event'])) {
+        _load(showLoading: false);
+      }
+    });
     _load();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load(showLoading: false);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _realtimeSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _load({bool showLoading = true}) async {
@@ -128,19 +159,26 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
         : const <String, dynamic>{};
     final tokenPaid = booking['tokenPaidAt'] != null;
     final discountReady = booking['discountVisible'] == true;
+    final offerAccepted = booking['offerResponse'] == 'ACCEPTED';
+    final offerDeclined = booking['offerResponse'] == 'REJECTED';
     final slotAmount = slot['tokenAmount'] as num?;
-    final amount = tokenPaid ? booking['tokenPaidAmount'] as num? : slotAmount;
+    final amount = slotAmount;
     final demoEnabled = booking['demoPaymentEnabled'] == true;
+    final paymentGatewayEnabled = booking['paymentGatewayEnabled'] == true;
     final bookingId = booking['_id']?.toString();
     final paying = bookingId != null && _payingBookingId == bookingId;
     final title = booking['productName']?.toString() ??
         slot['productName']?.toString() ??
         'Properties booking';
     final status = tokenPaid
-        ? 'Token received'
-        : discountReady
+        ? 'Token Received'
+        : discountReady && offerAccepted
             ? 'Payment due'
-            : 'Waiting for final offer';
+            : discountReady && offerDeclined
+                ? 'Offer declined'
+                : discountReady
+                    ? 'Offer response needed'
+                    : 'Waiting for final offer';
 
     return AnimatedSize(
       duration: AppMotion.normal,
@@ -185,7 +223,7 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            _PaymentProgress(paid: tokenPaid, offerReady: discountReady),
+            _PaymentProgress(paid: tokenPaid, offerAccepted: offerAccepted),
             const SizedBox(height: AppSpacing.lg),
             if (amount != null)
               Container(
@@ -229,7 +267,47 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
                     'Our team is setting the token amount. It will appear here.',
               ),
             ],
+            if (discountReady && !offerAccepted && !offerDeclined) ...[
+              const SizedBox(height: AppSpacing.md),
+              const _InfoBanner(
+                icon: Icons.fact_check_outlined,
+                message:
+                    'Review and accept the final offer in My Bookings before paying the token.',
+              ),
+            ],
+            if (discountReady && offerDeclined) ...[
+              const SizedBox(height: AppSpacing.md),
+              const _InfoBanner(
+                icon: Icons.info_outline_rounded,
+                message:
+                    'You declined this offer. Token payment is unavailable.',
+              ),
+            ],
             if (discountReady &&
+                offerAccepted &&
+                !tokenPaid &&
+                amount != null &&
+                paymentGatewayEnabled) ...[
+              const SizedBox(height: AppSpacing.md),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed:
+                      paying ? null : () => _payOnlineToken(booking, amount),
+                  icon: paying
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.lock_outline_rounded),
+                  label: Text(
+                    paying ? 'Opening secure payment…' : 'Pay securely',
+                  ),
+                ),
+              ),
+            ],
+            if (discountReady &&
+                offerAccepted &&
                 !tokenPaid &&
                 amount != null &&
                 demoEnabled) ...[
@@ -247,7 +325,7 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
                     SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        'Demo payment only. No money will be charged.',
+                        'Demo payment: use a simulated method. No money will be charged; your receipt will be marked DEMO.',
                         style: TextStyle(color: AppColors.bodyColor),
                       ),
                     ),
@@ -267,24 +345,28 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
                         )
                       : const Icon(Icons.lock_outline_rounded),
                   label: Text(
-                    paying
-                        ? 'Recording payment…'
-                        : 'Pay ₹${amount.toStringAsFixed(0)}',
+                    paying ? 'Recording payment…' : 'Demo token payment',
                   ),
                 ),
               ),
             ],
-            if (discountReady && !tokenPaid && !demoEnabled) ...[
+            if (discountReady &&
+                offerAccepted &&
+                !tokenPaid &&
+                !demoEnabled &&
+                !paymentGatewayEnabled) ...[
               const SizedBox(height: AppSpacing.md),
               const _InfoBanner(
                 icon: Icons.support_agent_rounded,
                 message:
-                    'Online token payment is not available yet. Please contact our team for help.',
+                    'Online token payment is not available yet. Contact our team for help.',
               ),
             ],
             if (tokenPaid) ...[
               const SizedBox(height: AppSpacing.lg),
               _receiptCard(booking, amount),
+              const SizedBox(height: AppSpacing.md),
+              _supportContact(),
             ],
           ],
         ),
@@ -330,23 +412,59 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
               ),
             ),
             _receiptLine(
-              'Receipt',
+              'Transaction ID',
               booking['tokenReceiptNumber']?.toString() ??
                   booking['tokenPaymentReference']?.toString() ??
                   'Not available',
+            ),
+            _receiptLine(
+              'Payment status',
+              booking['tokenPaymentMode'] == 'SIMULATED'
+                  ? 'Token Received (DEMO)'
+                  : 'Token Received',
             ),
             _receiptLine(
                 'Paid on', _paidAt(booking['tokenPaidAt']?.toString())),
             if (booking['tokenPaymentMode'] == 'SIMULATED') ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Demo receipt only. No money was charged.',
+                'DEMO transaction. No money was charged.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ],
         ),
       );
+
+  Widget _supportContact() => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: AppColors.stone),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'For further details regarding this property, please contact us at:',
+              style: TextStyle(color: AppColors.bodyColor),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            TextButton.icon(
+              onPressed: _callSupport,
+              icon: const Icon(Icons.call_rounded),
+              label: const Text('8055223358'),
+            ),
+          ],
+        ),
+      );
+
+  Future<void> _callSupport() async {
+    final uri = Uri(scheme: 'tel', path: '8055223358');
+    await launchUrl(uri);
+  }
 
   Widget _receiptLine(String label, String value) => Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.xs),
@@ -377,6 +495,52 @@ class _TokenPaymentsScreenState extends State<TokenPaymentsScreen> {
     return date == null
         ? 'Time unavailable'
         : DateFormat('dd MMM yyyy, hh:mm a').format(date.toLocal());
+  }
+
+  Future<void> _payOnlineToken(
+    Map<String, dynamic> booking,
+    num amount,
+  ) async {
+    final bookingId = booking['_id']?.toString();
+    if (bookingId == null) return;
+    setState(() => _payingBookingId = bookingId);
+    try {
+      final response = await ApiClient.instance.post(
+        '/bookings/$bookingId/token-payment-link',
+      );
+      final data = response.data;
+      final url = data is Map ? data['url']?.toString() : null;
+      if (url == null || url.isEmpty) {
+        await _load(showLoading: false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'Payment is processing. This screen will update when confirmed.'),
+          ));
+        }
+        return;
+      }
+      final launched = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched) throw StateError('Could not open the secure payment page');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              'Complete the ₹${amount.toStringAsFixed(0)} payment. The receipt will appear after verification.'),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Could not start payment. Please try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _payingBookingId = null);
+    }
   }
 
   Future<void> _payDemoToken(Map<String, dynamic> booking, num amount) async {
@@ -483,16 +647,16 @@ class _PaymentStatus extends StatelessWidget {
 }
 
 class _PaymentProgress extends StatelessWidget {
-  const _PaymentProgress({required this.paid, required this.offerReady});
+  const _PaymentProgress({required this.paid, required this.offerAccepted});
   final bool paid;
-  final bool offerReady;
+  final bool offerAccepted;
 
   @override
   Widget build(BuildContext context) {
     final steps = [
-      ('Final offer', offerReady),
-      ('Token payment', paid),
-      ('Receipt', paid),
+      ('Final Offer', offerAccepted, offerAccepted ? 'Completed' : 'Pending'),
+      ('Token Payment', paid, paid ? 'Completed' : 'Pending'),
+      ('Receipt', paid, paid ? 'Available' : 'Pending'),
     ];
     return Row(
       children: [
@@ -522,7 +686,7 @@ class _PaymentProgress extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  steps[index].$1,
+                  '${steps[index].$1}\n${steps[index].$3}',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

@@ -37,7 +37,7 @@ integration('slot booking integration', () => {
     categories = connection.model(Category.name, useCollection(CategorySchema, 'categories'));
     notifications = connection.model(Notification.name, useCollection(NotificationSchema, 'notifications'));
     connection.model(User.name, useCollection(UserSchema, 'users'));
-    service = new SlotsService(slots, members, bookings, products, categories, notifications, { get: (_key: string, fallback: number) => fallback } as any);
+    service = new SlotsService(slots, members, bookings, products, categories, notifications, { get: (_key: string, fallback: number) => fallback } as any, { toUser: jest.fn(), toAdmins: jest.fn(), notification: jest.fn() } as any);
     categoryId = new Types.ObjectId();
     await categories.create({ _id: categoryId, name: prefix, slug: prefix, isActive: true });
   }, 30000);
@@ -262,7 +262,7 @@ integration('slot booking integration', () => {
     const raw = await bookings.findOne({ slotId: created.slot._id }).lean();
     expect(raw.discountVisible).toBe(false);
     expect(raw.lockedDiscountPercent).toBe(1.5);
-    const api = new BookingsService(bookings, slots, categories, connection.model(User.name) as any, notifications);
+    const api = new BookingsService(bookings, slots, categories, connection.model(User.name) as any, notifications, {} as any, { toUser: jest.fn(), toAdmins: jest.fn(), notification: jest.fn() } as any);
     const beforeList: any[] = await api.mine(owner);
     const before = beforeList[0];
     expect(before.discountStatus).toBe('BEING_FINALISED');

@@ -130,7 +130,7 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
     if (confirmed != true) return;
     await _performAction(
       () => widget.api.post('/admin/slots/${widget.slotId}/reveal'),
-      'Reveal scheduled. The notification service will publish the discount shortly.',
+      'Final offer is now visible to all slot members.',
     );
   }
 

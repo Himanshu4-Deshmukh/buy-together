@@ -192,7 +192,8 @@ void main() {
     await _pump(tester, AdminBookingsScreen(api: api));
     await tester.pumpAndSettle();
     expect(find.text('Diya Patel'), findsOneWidget);
-    expect(find.text('TV - PENDING'), findsOneWidget);
+    expect(find.text('TV · PENDING · Offer: Not revealed · Token: Pending'),
+        findsOneWidget);
 
     api.responses['/admin/bookings'] = {
       'items': [],

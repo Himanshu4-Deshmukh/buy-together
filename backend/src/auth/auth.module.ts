@@ -11,6 +11,6 @@ import { MailerService } from './mailer.service';
 
 @Module({
   imports: [MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]), PassportModule, JwtModule.registerAsync({ imports: [ConfigModule], inject: [ConfigService], useFactory: () => ({}) })],
-  controllers: [AuthController], providers: [AuthService, JwtStrategy, MailerService], exports: [AuthService, PassportModule],
+  controllers: [AuthController], providers: [AuthService, JwtStrategy, MailerService], exports: [AuthService, PassportModule, JwtModule],
 })
 export class AuthModule {}

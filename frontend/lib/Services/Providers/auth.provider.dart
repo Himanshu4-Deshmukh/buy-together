@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:provider/provider.dart';
 import '../../core/network/api_client.dart';
+import '../../core/network/workflow_realtime_client.dart';
 
 enum UserRole { customer, seller, admin, superAdmin }
 
@@ -43,6 +44,7 @@ class AuthProvider extends ChangeNotifier {
   bool get isSeller => role?.isSeller ?? false;
 
   void _handleSessionExpired() {
+    WorkflowRealtimeClient.instance.disconnect();
     _authToken = null;
     _role = null;
     _userProfile = null;
@@ -72,6 +74,7 @@ class AuthProvider extends ChangeNotifier {
       // Local credentials must still be cleared if the API cannot be reached.
     }
     _authToken = null;
+    WorkflowRealtimeClient.instance.disconnect();
     _role = null;
     _userProfile = null;
     _isLoading = false;

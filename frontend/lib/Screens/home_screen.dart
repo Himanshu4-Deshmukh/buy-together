@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/network/api_client.dart';
+import '../core/network/workflow_realtime_client.dart';
 import '../core/utils/deadline_format.dart';
 import '../core/my_slots_refresh.dart';
 import '../Services/Providers/auth.provider.dart';
@@ -101,6 +104,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
+  final Set<String> _seenRealtimeNotifications = {};
   int _selectedTab = 0;
   String _city = 'Nagpur';
   final TextEditingController _searchController = TextEditingController();
@@ -141,12 +146,53 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(WorkflowRealtimeClient.instance.connect());
+    _realtimeSubscription =
+        WorkflowRealtimeClient.instance.events.listen((event) {
+      if (event['event'] == 'notification:new' && mounted) {
+        final notification = event['data'];
+        if (notification is Map) _showRealtimeNotification(notification);
+      }
+      if (event['event'] == 'connection:restored') {
+        unawaited(_showLatestUnreadNotification());
+      }
+      if (event['event'] == 'property:offer-ready' ||
+          event['event'] == 'token-payment:updated') {
+        _loadMarketplace();
+      }
+    });
     final cached = _cachedCategories;
     if (cached != null) {
       _categories = cached;
       _categoriesLoading = false;
     }
     _loadMarketplace();
+  }
+
+  Future<void> _showLatestUnreadNotification() async {
+    try {
+      final rows = await ApiClient.instance.list('/notifications');
+      for (final row in rows.whereType<Map>()) {
+        if (row['isRead'] == true) continue;
+        _showRealtimeNotification(row);
+        break;
+      }
+    } catch (_) {
+      // Stored notifications remain available from the notifications screen.
+    }
+  }
+
+  void _showRealtimeNotification(Map notification) {
+    final id = notification['_id']?.toString();
+    if (id != null && !_seenRealtimeNotifications.add(id)) return;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(notification['title']?.toString() ?? 'New update'),
+      action: SnackBarAction(
+        label: 'View',
+        onPressed: () => Navigator.pushNamed(context, '/notifications'),
+      ),
+    ));
   }
 
   @override
@@ -160,6 +206,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _realtimeSubscription?.cancel();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -1142,10 +1189,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           arguments: category);
       return;
     }
-    await Navigator.pushNamed(context, '/slots/create', arguments: {
-      'categoryId': category['_id']?.toString(),
-      'categoryName': category['name']?.toString(),
-    });
     await Navigator.pushNamed(
       context,
       '/slots/create',

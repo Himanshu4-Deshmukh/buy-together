@@ -16,6 +16,7 @@ function setup(overrides: Record<string, any> = {}) {
       }),
     },
     members: {}, notifications: {}, audit: { write: jest.fn().mockResolvedValue({}) },
+    realtime: { toUser: jest.fn(), toAdmins: jest.fn(), notification: jest.fn() },
     ...overrides,
   };
   const service = new AdminService(
@@ -27,6 +28,7 @@ function setup(overrides: Record<string, any> = {}) {
     models.members as any,
     models.notifications as any,
     models.audit as any,
+    models.realtime as any,
   );
   return { models, service };
 }
@@ -102,8 +104,9 @@ describe('AdminService sensitive actions', () => {
         .mockReturnValueOnce(lean([{ discountVisible: true }, { discountVisible: true }])),
       updateMany: jest.fn().mockResolvedValue({ modifiedCount: 2 }),
     };
+    const notifications = { updateOne: jest.fn().mockResolvedValue({ upsertedCount: 0 }) };
     const audit = { write: jest.fn().mockResolvedValue({}) };
-    const { service } = setup({ slots, bookings, audit });
+    const { service } = setup({ slots, bookings, notifications, audit });
 
     const first = await service.revealSlotDiscount(id, adminId);
     const second = await service.revealSlotDiscount(id, adminId);
@@ -112,6 +115,44 @@ describe('AdminService sensitive actions', () => {
     expect(second.alreadyRevealed).toBe(true);
     expect(bookings.updateMany).toHaveBeenCalledTimes(1);
     expect(audit.write).toHaveBeenCalledTimes(1);
+  });
+
+  it('reveals every eligible offer immediately and persists user notifications before emitting', async () => {
+    const booking = {
+      _id: new Types.ObjectId(), userId: new Types.ObjectId(), slotId: new Types.ObjectId(id),
+      productName: 'Sample flat', lockedDiscountPercent: 4, finalPrice: 960, discountVisible: false,
+    };
+    const slots = {
+      findById: jest.fn().mockReturnValue(lean({ status: 'CLOSED', categoryId: new Types.ObjectId() })),
+      updateOne: jest.fn(),
+    };
+    const bookings = {
+      find: jest.fn().mockReturnValue(lean([booking])),
+      updateMany: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+    };
+    const savedNotice = { _id: new Types.ObjectId(), userId: booking.userId, type: 'DISCOUNT_REVEALED' };
+    const notifications = {
+      updateOne: jest.fn().mockResolvedValue({ upsertedCount: 1 }),
+      findOne: jest.fn().mockReturnValue(lean(savedNotice)),
+    };
+    const audit = { write: jest.fn().mockResolvedValue({}) };
+    const realtime = { notification: jest.fn(), toUser: jest.fn(), toAdmins: jest.fn() };
+    const { service } = setup({ slots, bookings, notifications, audit, realtime });
+
+    const result = await service.revealSlotDiscount(id, adminId);
+
+    expect(result.revealed).toBe(1);
+    expect(bookings.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: { $in: [booking._id] } }),
+      { $set: expect.objectContaining({ discountVisible: true, discountRevealNotified: true }) },
+    );
+    expect(notifications.updateOne).toHaveBeenCalledWith(
+      { dedupeKey: `discount-revealed:${booking._id}` },
+      { $setOnInsert: expect.objectContaining({ userId: booking.userId, type: 'DISCOUNT_REVEALED' }) },
+      { upsert: true },
+    );
+    expect(realtime.notification).toHaveBeenCalledWith(String(booking.userId), savedNotice);
+    expect(realtime.toUser).toHaveBeenCalledWith(String(booking.userId), 'property:offer-ready', expect.objectContaining({ discountPercent: 4 }));
   });
 });
 

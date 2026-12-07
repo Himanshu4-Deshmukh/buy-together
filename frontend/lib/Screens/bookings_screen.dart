@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
+import '../core/network/workflow_realtime_client.dart';
 import '../core/construction_materials.dart';
 import '../core/utils/deadline_format.dart';
 import '../ui/design_system.dart';
@@ -53,14 +56,34 @@ class BookingsScreen extends StatefulWidget {
 }
 
 class _BookingsScreenState extends State<BookingsScreen> {
+  StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   String? _error;
+  String? _respondingBookingId;
 
   @override
   void initState() {
     super.initState();
+    unawaited(WorkflowRealtimeClient.instance.connect());
+    _realtimeSubscription =
+        WorkflowRealtimeClient.instance.events.listen((event) {
+      if (const {
+        'property:offer-ready',
+        'property:offer-response',
+        'token-payment:updated',
+        'connection:restored',
+      }.contains(event['event'])) {
+        _load();
+      }
+    });
     _load();
+  }
+
+  @override
+  void dispose() {
+    _realtimeSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -221,6 +244,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
         category.toLowerCase().contains('flat') ||
         category.toLowerCase().contains('plot');
     final tokenPaid = booking['tokenPaidAt'] != null;
+    final offerResponse = booking['offerResponse']?.toString() ?? 'PENDING';
     final discountText = pendingOrder
         ? 'Order confirmed - waiting for slot to close'
         : booking['manualDiscountReveal'] == true && !discountVisible
@@ -301,23 +325,51 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   '${slot['siteVisitStatus'] == 'COMPLETED' ? 'Visit date' : 'Scheduled for'}: ${formatIstInstantDate(slot['siteVisitAt']?.toString())}'),
             if (booking['discountVisible'] == true) ...[
               const SizedBox(height: AppSpacing.sm),
-              Text(
-                  'Token payment: ${tokenPaid ? 'Paid' : 'Due · ₹${slot is Map ? slot['tokenAmount'] ?? '—' : '—'}'}'),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => Navigator.pushNamed(
-                    context,
-                    '/token-payments',
-                    arguments: booking['_id']?.toString(),
-                  ),
-                  icon: Icon(tokenPaid
-                      ? Icons.receipt_long_outlined
-                      : Icons.payment_outlined),
-                  label: Text(
-                      tokenPaid ? 'View token receipt' : 'Open token payment'),
+              Text('Your response: ${_offerResponseLabel(offerResponse)}'),
+              if (offerResponse == 'PENDING') ...[
+                const SizedBox(height: AppSpacing.xs),
+                const Text(
+                    'Review the final offer and choose whether to continue.'),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    OutlinedButton(
+                      onPressed: _respondingBookingId == booking['_id']
+                          ? null
+                          : () => _respondToOffer(booking, 'REJECTED'),
+                      child: const Text('Decline offer'),
+                    ),
+                    FilledButton(
+                      onPressed: _respondingBookingId == booking['_id']
+                          ? null
+                          : () => _respondToOffer(booking, 'ACCEPTED'),
+                      child: Text(_respondingBookingId == booking['_id']
+                          ? 'Saving…'
+                          : 'Accept offer'),
+                    ),
+                  ],
                 ),
-              ),
+              ],
+              if (offerResponse == 'ACCEPTED' || tokenPaid) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Token payment: ${tokenPaid ? 'Paid' : 'Due · ₹${slot is Map ? slot['tokenAmount'] ?? '—' : '—'}'}',
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => Navigator.pushNamed(
+                      context,
+                      '/token-payments',
+                      arguments: booking['_id']?.toString(),
+                    ),
+                    icon: Icon(tokenPaid
+                        ? Icons.receipt_long_outlined
+                        : Icons.payment_outlined),
+                    label: Text(tokenPaid ? 'View token receipt' : 'Pay token'),
+                  ),
+                ),
+              ],
             ] else if (booking['siteVisitRequestedAt'] == null &&
                 slot is Map &&
                 slot['status'] == 'CLOSED')
@@ -344,6 +396,44 @@ class _BookingsScreenState extends State<BookingsScreen> {
           SnackBar(content: Text('Could not update booking: $error')),
         );
       }
+    }
+  }
+
+  String _offerResponseLabel(String value) => switch (value) {
+        'ACCEPTED' => 'Accepted',
+        'REJECTED' => 'Declined',
+        _ => 'Awaiting your decision',
+      };
+
+  Future<void> _respondToOffer(
+    Map<String, dynamic> booking,
+    String response,
+  ) async {
+    final id = booking['_id']?.toString();
+    if (id == null) return;
+    setState(() => _respondingBookingId = id);
+    try {
+      await ApiClient.instance.post(
+        '/bookings/$id/offer-response',
+        data: {'response': response},
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(response == 'ACCEPTED'
+              ? 'Offer accepted. Token payment is ready.'
+              : 'Your response has been saved.'),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Could not save your response. Please try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _respondingBookingId = null);
     }
   }
 }

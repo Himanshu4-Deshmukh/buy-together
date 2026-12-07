@@ -5,5 +5,6 @@ import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { RolesGuard } from '../common/roles.guard';
 import { AdminAuditModule } from './admin-audit.module';
-@Module({ imports: [MongooseModule.forFeature([{ name: User.name, schema: UserSchema }, { name: Slot.name, schema: SlotSchema }, { name: SlotMember.name, schema: SlotMemberSchema }, { name: Product.name, schema: ProductSchema }, { name: Booking.name, schema: BookingSchema }, { name: Property.name, schema: PropertySchema }, { name: Category.name, schema: CategorySchema }, { name: Notification.name, schema: NotificationSchema }]), AdminAuditModule], controllers: [AdminController], providers: [AdminService, RolesGuard] })
+import { RealtimeModule } from '../realtime/realtime.module';
+@Module({ imports: [MongooseModule.forFeature([{ name: User.name, schema: UserSchema }, { name: Slot.name, schema: SlotSchema }, { name: SlotMember.name, schema: SlotMemberSchema }, { name: Product.name, schema: ProductSchema }, { name: Booking.name, schema: BookingSchema }, { name: Property.name, schema: PropertySchema }, { name: Category.name, schema: CategorySchema }, { name: Notification.name, schema: NotificationSchema }]), AdminAuditModule, RealtimeModule], controllers: [AdminController], providers: [AdminService, RolesGuard] })
 export class AdminModule {}

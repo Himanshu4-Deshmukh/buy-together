@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../core/network/workflow_realtime_client.dart';
 import '../../ui/design_system.dart';
 import 'admin_api.dart';
 import 'admin_error.dart';
@@ -24,6 +27,7 @@ class _BookingList extends StatefulWidget {
 }
 
 class _BookingListState extends State<_BookingList> {
+  StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
   final _search = TextEditingController();
   final _slotId = TextEditingController();
   bool _loading = true;
@@ -38,11 +42,21 @@ class _BookingListState extends State<_BookingList> {
   @override
   void initState() {
     super.initState();
+    unawaited(WorkflowRealtimeClient.instance.connect());
+    _realtimeSubscription =
+        WorkflowRealtimeClient.instance.events.listen((event) {
+      if (event['event'] == 'property:offer-response' ||
+          event['event'] == 'token-payment:updated' ||
+          event['event'] == 'connection:restored') {
+        _load();
+      }
+    });
     _load();
   }
 
   @override
   void dispose() {
+    _realtimeSubscription?.cancel();
     _search.dispose();
     _slotId.dispose();
     super.dispose();
@@ -197,7 +211,7 @@ class _BookingListState extends State<_BookingList> {
                             child: ListTile(
                               title: Text(_userName(booking)),
                               subtitle: Text(
-                                '${booking['productName'] ?? 'Booking'} - ${booking['fulfillmentStatus'] ?? 'PENDING'}',
+                                '${booking['productName'] ?? 'Booking'} · ${booking['fulfillmentStatus'] ?? 'PENDING'} · Offer: ${_offerResponse(booking)} · Token: ${booking['tokenPaidAt'] == null ? 'Pending' : 'Received'}',
                               ),
                               trailing: Text(
                                 booking['discountStatus']?.toString() ??
@@ -251,6 +265,7 @@ class _BookingDetail extends StatefulWidget {
 }
 
 class _BookingDetailState extends State<_BookingDetail> {
+  StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
   final _note = TextEditingController();
   final _tokenReference = TextEditingController();
   bool _loading = true;
@@ -262,11 +277,23 @@ class _BookingDetailState extends State<_BookingDetail> {
   @override
   void initState() {
     super.initState();
+    unawaited(WorkflowRealtimeClient.instance.connect());
+    _realtimeSubscription =
+        WorkflowRealtimeClient.instance.events.listen((event) {
+      final data = event['data'];
+      if ((event['event'] == 'property:offer-response' ||
+              event['event'] == 'token-payment:updated') &&
+          data is Map &&
+          data['bookingId']?.toString() == widget.bookingId) {
+        _load();
+      }
+    });
     _load();
   }
 
   @override
   void dispose() {
+    _realtimeSubscription?.cancel();
     _note.dispose();
     _tokenReference.dispose();
     super.dispose();
@@ -447,3 +474,11 @@ String _userName(Map<String, dynamic> booking) {
       ? user['fullName']?.toString() ?? 'Unknown user'
       : 'Unknown user';
 }
+
+String _offerResponse(Map<String, dynamic> booking) =>
+    switch (booking['offerResponse']) {
+      'ACCEPTED' => 'Accepted',
+      'REJECTED' => 'Declined',
+      _ =>
+        booking['discountVisible'] == true ? 'Awaiting user' : 'Not revealed',
+    };

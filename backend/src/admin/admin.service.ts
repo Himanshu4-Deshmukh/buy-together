@@ -27,6 +27,7 @@ import {
   UpdateAdminPropertySlotDto,
 } from './admin.dto';
 import { presentSlot } from '../slots/slot-public.util';
+import { WorkflowRealtimeService } from '../realtime/workflow-realtime.service';
 
 @Injectable()
 export class AdminService {
@@ -39,6 +40,7 @@ export class AdminService {
     @InjectModel(SlotMember.name) private readonly members: Model<SlotMember>,
     @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
     private readonly audit: AdminAuditService,
+    private readonly realtime: WorkflowRealtimeService,
   ) {}
 
   async dashboard() {
@@ -242,13 +244,37 @@ export class AdminService {
     if (!bookings.length) throw new ConflictException('This slot has no bookings to reveal');
     const pending = bookings.filter((booking: any) => booking.discountVisible !== true);
     if (!pending.length) return { revealed: 0, alreadyRevealed: true };
-    await this.slots.updateOne({ _id: slotId, status: 'CLOSED' }, { $set: { discountRevealAt: now } });
-    await this.bookings.updateMany(
-      { slotId, discountVisible: { $ne: true } },
-      { $set: { discountRevealAt: now } },
+    const revealedAt = now;
+    const revealed = await this.bookings.updateMany(
+      { _id: { $in: pending.map((booking: any) => booking._id) }, discountVisible: { $ne: true } },
+      { $set: { discountVisible: true, discountRevealAt: revealedAt, discountRevealNotified: true, offerResponse: 'PENDING' } },
     );
+    if (!revealed.modifiedCount) return { revealed: 0, alreadyRevealed: true };
+    await this.slots.updateOne({ _id: slotId, status: 'CLOSED' }, { $set: { discountRevealAt: revealedAt } });
+    for (const booking of pending as any[]) {
+      const dedupeKey = `discount-revealed:${booking._id}`;
+      const message = `Your final discount for ${booking.productName} is ready: ${booking.lockedDiscountPercent}%. Review the offer in My Bookings.`;
+      const notice = await this.notifications.updateOne({ dedupeKey }, { $setOnInsert: {
+        userId: booking.userId,
+        title: 'Your final offer is ready',
+        message,
+        type: 'DISCOUNT_REVEALED',
+        data: { bookingId: String(booking._id), slotId: String(slotId), offerResponse: 'PENDING' },
+        dedupeKey,
+      } }, { upsert: true });
+      if (notice.upsertedCount) {
+        const saved = await this.notifications.findOne({ dedupeKey }).lean();
+        this.realtime.notification(String(booking.userId), saved);
+      }
+      this.realtime.toUser(String(booking.userId), 'property:offer-ready', {
+        bookingId: String(booking._id), slotId: String(slotId),
+        discountPercent: booking.lockedDiscountPercent, finalPrice: booking.finalPrice,
+        revealedAt, offerResponse: 'PENDING',
+      });
+    }
     await this.audit.write(adminId, 'SLOT_DISCOUNT_REVEALED_EARLY', 'SLOT', String(slotId), 'Admin requested early discount reveal');
-    return { revealed: pending.length, alreadyRevealed: false };
+    this.realtime.toAdmins('property:discount-revealed', { slotId: String(slotId), revealed: revealed.modifiedCount, revealedAt });
+    return { revealed: revealed.modifiedCount, alreadyRevealed: false, revealedAt };
   }
 
   async updatePropertySlot(id: string, patch: UpdateAdminPropertySlotDto, adminId: string) {
@@ -351,6 +377,9 @@ export class AdminService {
     if (category?.slug === 'property-buying') {
       if (patch.propertyStatus !== undefined) update.fulfillmentStatus = patch.propertyStatus;
       if (patch.tokenPaymentReference?.trim()) {
+        if (!booking.tokenPaidAt && booking.offerResponse !== 'ACCEPTED') {
+          throw new ConflictException('The customer must accept the final offer before token payment can be confirmed');
+        }
         if (!slot?.tokenAmount || Number(slot.tokenAmount) <= 0) {
           throw new ConflictException('Set the token amount before confirming receipt');
         }
@@ -404,6 +433,7 @@ export class AdminService {
       fulfillmentStatus: booking.fulfillmentStatus ?? 'PENDING',
       discountStatus: booking.discountVisible ? 'READY' : 'BEING_FINALISED',
       discountVisible: booking.discountVisible === true,
+      offerResponse: booking.offerResponse ?? (booking.tokenPaidAt ? 'ACCEPTED' : 'PENDING'),
     };
   }
 
@@ -412,7 +442,6 @@ export class AdminService {
       this.users.find({ roles: { $in: ['ADMIN', 'SUPER_ADMIN'] }, status: 'ACTIVE' }).select('_id').lean(),
       this.users.findById(booking.userId).select('fullName email phone').lean(),
     ]);
-    if (!admins.length) return;
     const amount = Number(slot?.tokenAmount ?? 0);
     const customerName = customer?.fullName ?? 'Customer';
     const slotName = slot?.productName ?? booking.productName;
@@ -420,7 +449,7 @@ export class AdminService {
     const receivedAt = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(paidAt);
     const contact = [customer?.email, customer?.phone].filter(Boolean).join(' · ');
     const message = `${title}: ₹${amount} from ${customerName}${contact ? ` (${contact})` : ''} for ${slotName} · ${categoryName}, ${slot?.city ?? 'location not set'}. Method: ${paymentMethod ?? 'Manual confirmation'}. Receipt: ${receipt}. Received: ${receivedAt}.`;
-    await this.notifications.bulkWrite(admins.map((admin: any) => ({ updateOne: {
+    if (admins.length) await this.notifications.bulkWrite(admins.map((admin: any) => ({ updateOne: {
       filter: { dedupeKey: `token-payment-received:${booking._id}:${admin._id}` },
       update: { $setOnInsert: {
         userId: admin._id, title, message, type: 'TOKEN_PAYMENT_RECEIVED',
@@ -434,6 +463,22 @@ export class AdminService {
         dedupeKey: `token-payment-received:${booking._id}:${admin._id}`,
       } }, upsert: true,
     } })), { ordered: false });
+    const userDedup = `token-payment-received-user:${booking._id}`;
+    const userNotice = await this.notifications.updateOne({ dedupeKey: userDedup }, { $setOnInsert: {
+      userId: booking.userId,
+      title: 'Token payment received',
+      message: `Your token payment of ₹${amount} for ${slotName} was confirmed. Receipt: ${receipt}.`,
+      type: 'TOKEN_PAYMENT_RECEIVED',
+      data: { bookingId: String(booking._id), slotId: String(booking.slotId), amount, receiptNumber: receipt, paymentAt: paidAt },
+      dedupeKey: userDedup,
+    } }, { upsert: true });
+    if (userNotice.upsertedCount) {
+      const saved = await this.notifications.findOne({ dedupeKey: userDedup }).lean();
+      this.realtime.notification(String(booking.userId), saved);
+    }
+    const update = { bookingId: String(booking._id), slotId: String(booking.slotId), userId: String(booking.userId), amount, receiptNumber: receipt, paymentMode: mode, paidAt };
+    this.realtime.toUser(String(booking.userId), 'token-payment:updated', update);
+    this.realtime.toAdmins('token-payment:updated', update);
   }
 
   private page(query: AdminPaginationDto) {

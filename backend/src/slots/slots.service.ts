@@ -7,6 +7,7 @@ import { CreateSlotDto } from './dto/slot.dto';
 import { currentDiscountPercent, effectiveFinalDiscountPercent, formatDiscountPercent } from './discount.util';
 import { lastJoinDateFromDeadline, normalizeSlotDeadline } from './deadline.util';
 import { presentSlot } from './slot-public.util';
+import { WorkflowRealtimeService } from '../realtime/workflow-realtime.service';
 
 @Injectable()
 export class SlotsService {
@@ -22,6 +23,7 @@ export class SlotsService {
     @InjectModel(Category.name) private readonly categories: Model<Category>,
     @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
     config: ConfigService,
+    private readonly realtime: WorkflowRealtimeService,
   ) {
     this.baseDiscountPercent = this.configPercent(config, 'BASE_DISCOUNT_PERCENT', 1);
     this.configuredFinalDiscountPercent = this.configPercent(config, 'FINAL_DISCOUNT_PERCENT', 1.5);
@@ -368,6 +370,7 @@ export class SlotsService {
             quantityPerUser: member.quantityPerUser, lockedDiscountPercent, slotDeadline: slot.deadline,
             discountRevealAt: slot.discountRevealAt, discountVisible: false,
             manualDiscountReveal: propertyWorkflow,
+            offerResponse: 'PENDING',
             ...(originalPrice != null && { productUnitPrice: originalPrice }),
             ...(finalPrice != null && { finalPrice }),
           };
@@ -487,7 +490,7 @@ export class SlotsService {
     let notified = 0;
     for (const booking of pending as any[]) {
       const dedupeKey = `discount-revealed:${booking._id}`;
-      await this.notifications.updateOne({ dedupeKey }, { $setOnInsert: {
+      const notice = await this.notifications.updateOne({ dedupeKey }, { $setOnInsert: {
         userId: booking.userId,
         title: 'Your final discount is ready',
         message: `Your final discount for ${booking.productName} is ready: ${formatDiscountPercent(booking.lockedDiscountPercent)}%. See My Bookings.`,
@@ -495,6 +498,19 @@ export class SlotsService {
         data: { bookingId: String(booking._id), slotId: String(booking.slotId) },
         dedupeKey,
       } }, { upsert: true });
+      if (notice.upsertedCount) {
+        const saved = await this.notifications.findOne({ dedupeKey }).lean();
+        this.realtime.notification(String(booking.userId), saved);
+      }
+      this.realtime.toUser(String(booking.userId), 'property:offer-ready', {
+        bookingId: String(booking._id), slotId: String(booking.slotId),
+        discountPercent: booking.lockedDiscountPercent, finalPrice: booking.finalPrice,
+        revealedAt: booking.discountRevealAt, offerResponse: booking.offerResponse ?? 'PENDING',
+      });
+      this.realtime.toAdmins('property:discount-revealed', {
+        bookingId: String(booking._id), slotId: String(booking.slotId),
+        discountPercent: booking.lockedDiscountPercent, finalPrice: booking.finalPrice,
+      });
       await this.bookings.updateOne(
         { _id: booking._id, discountVisible: true, discountRevealNotified: { $ne: true } },
         { $set: { discountRevealNotified: true } },

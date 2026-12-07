@@ -5,9 +5,10 @@ import { SlotsController } from './slots.controller';
 import { SlotsScheduler } from './slots.scheduler';
 import { SlotsService } from './slots.service';
 import { OptionalJwtAuthGuard } from './optional-jwt.guard';
+import { RealtimeModule } from '../realtime/realtime.module';
 
 @Module({
-  imports: [MongooseModule.forFeature([
+  imports: [RealtimeModule, MongooseModule.forFeature([
     { name: Slot.name, schema: SlotSchema }, { name: SlotMember.name, schema: SlotMemberSchema },
     { name: Booking.name, schema: BookingSchema }, { name: Product.name, schema: ProductSchema },
     { name: Category.name, schema: CategorySchema }, { name: Notification.name, schema: NotificationSchema },

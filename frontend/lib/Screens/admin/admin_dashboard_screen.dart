@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/network/workflow_realtime_client.dart';
 import '../../ui/design_system.dart';
 import 'admin_error.dart';
 import 'admin_navigation.dart';
@@ -25,6 +28,7 @@ class _AdminDashboardContent extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
+  StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
   bool _loading = true;
   bool _failed = false;
   String _error = 'Could not load the dashboard.';
@@ -33,7 +37,23 @@ class _AdminDashboardScreenState extends State<_AdminDashboardContent> {
   @override
   void initState() {
     super.initState();
+    unawaited(WorkflowRealtimeClient.instance.connect());
+    _realtimeSubscription =
+        WorkflowRealtimeClient.instance.events.listen((event) {
+      if (event['event'] == 'property:discount-revealed' && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Final offer revealed to slot members.')),
+        );
+      }
+    });
     _loadStats();
+  }
+
+  @override
+  void dispose() {
+    _realtimeSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadStats() async {

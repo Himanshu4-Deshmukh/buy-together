@@ -154,9 +154,11 @@ export class Booking {
   @Prop({ enum: ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'], default: 'PENDING', index: true }) fulfillmentStatus: string;
   @Prop({ maxlength: 300 }) adminNote?: string;
   @Prop({ default: false }) manualDiscountReveal?: boolean;
+  @Prop({ enum: ['PENDING', 'ACCEPTED', 'REJECTED'], default: 'PENDING', index: true }) offerResponse?: string;
+  @Prop() offerRespondedAt?: Date;
   @Prop() siteVisitRequestedAt?: Date;
   @Prop() tokenPaidAt?: Date;
-  @Prop({ enum: ['SIMULATED', 'MANUAL'] }) tokenPaymentMode?: string;
+  @Prop({ enum: ['SIMULATED', 'MANUAL', 'RAZORPAY'] }) tokenPaymentMode?: string;
   @Prop({ enum: ['UPI', 'CARD', 'BANK_TRANSFER'] }) tokenPaymentMethod?: string;
   @Prop() tokenPaymentReference?: string;
   @Prop() tokenReceiptNumber?: string;

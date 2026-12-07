@@ -38,7 +38,7 @@ export class AdminBookingListDto extends AdminPaginationDto {
 }
 
 export class AdminTokenPaymentListDto extends AdminPaginationDto {
-  @IsOptional() @IsIn(['SIMULATED', 'MANUAL']) mode?: 'SIMULATED' | 'MANUAL';
+  @IsOptional() @IsIn(['SIMULATED', 'MANUAL', 'RAZORPAY']) mode?: 'SIMULATED' | 'MANUAL' | 'RAZORPAY';
 }
 
 export class CancelSlotDto {

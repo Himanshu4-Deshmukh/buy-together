@@ -7,7 +7,7 @@ import { join } from 'path';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get(ConfigService);
   app.setGlobalPrefix('api/v1');
   app.enableCors({ origin: config.get<string>('FRONTEND_URL'), credentials: true });

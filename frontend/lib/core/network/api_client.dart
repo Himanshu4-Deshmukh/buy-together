@@ -84,6 +84,8 @@ class ApiClient {
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
   late final Dio dio;
 
+  Future<String?> readAccessToken() => _storage.read(key: 'accessToken');
+
   Future<void> _expireSession() async {
     await _storage.delete(key: 'accessToken');
     await _storage.delete(key: 'refreshToken');

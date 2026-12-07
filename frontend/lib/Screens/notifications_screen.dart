@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
+import '../core/network/workflow_realtime_client.dart';
 import '../ui/design_system.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -10,6 +13,7 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
+  StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   String? _error;
@@ -19,7 +23,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(WorkflowRealtimeClient.instance.connect());
+    _realtimeSubscription =
+        WorkflowRealtimeClient.instance.events.listen((event) {
+      if (event['event'] == 'notification:new' ||
+          event['event'] == 'connection:restored') {
+        _load();
+      }
+    });
     _load();
+  }
+
+  @override
+  void dispose() {
+    _realtimeSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -139,7 +157,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: AppCard(
-        onTap: read ? null : () => _read(n['_id'].toString()),
+        onTap: () => _openNotification(n, read),
         color: read ? AppColors.surface : AppColors.goldSoft,
         borderColor: read
             ? AppColors.stone
@@ -197,5 +215,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
       ),
     );
+  }
+
+  void _openNotification(Map<String, dynamic> notification, bool read) {
+    if (!read && notification['_id'] != null) {
+      unawaited(_read(notification['_id'].toString()));
+    }
+    final data = notification['data'];
+    final bookingId = data is Map ? data['bookingId']?.toString() : null;
+    if (bookingId == null) return;
+    final type = notification['type']?.toString();
+    final route = type == 'TOKEN_PAYMENT_RECEIVED' ||
+            (type == 'PROPERTY_OFFER_RESPONSE' &&
+                data['response'] == 'ACCEPTED')
+        ? '/token-payments'
+        : type == 'DISCOUNT_REVEALED' || type == 'PROPERTY_OFFER_RESPONSE'
+            ? '/bookings/flat_plot'
+            : '/bookings';
+    Navigator.pushNamed(context, route, arguments: bookingId);
   }
 }
