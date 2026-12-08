@@ -622,13 +622,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 600;
           final narrow = constraints.maxWidth < 380;
-          final horizontalPadding = compact ? 12.0 : AppSpacing.xl;
-          final illustrationSize = compact ? (narrow ? 52.0 : 60.0) : 88.0;
+          final ultraNarrow = constraints.maxWidth < 260;
+          final horizontalPadding = compact ? (ultraNarrow ? 8.0 : 12.0) : AppSpacing.xl;
+          final illustrationSize = compact
+              ? (ultraNarrow ? 34.0 : narrow ? 52.0 : 60.0)
+              : 88.0;
           return Padding(
             padding: EdgeInsets.fromLTRB(
-              compact ? 12 : AppSpacing.lg,
+              compact ? (ultraNarrow ? 6 : 12) : AppSpacing.lg,
               0,
-              compact ? 12 : AppSpacing.lg,
+              compact ? (ultraNarrow ? 6 : 12) : AppSpacing.lg,
               compact ? AppSpacing.sm : AppSpacing.md,
             ),
             child: Container(
@@ -636,7 +639,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               height: compact ? AppDimensions.homeFeatureCardHeight : null,
               padding: EdgeInsets.symmetric(
                 horizontal: horizontalPadding,
-                vertical: compact ? 8 : AppSpacing.xxl,
+                vertical: compact ? (ultraNarrow ? 6 : 8) : AppSpacing.xxl,
               ),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -656,50 +659,67 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'VERIFIED GROUP BUYING',
-                          style: TextStyle(
-                            color: AppColors.gold,
-                            letterSpacing: 1.1,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: const Text(
+                            'VERIFIED GROUP BUYING',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              color: AppColors.gold,
+                              letterSpacing: 1.1,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                        SizedBox(height: compact ? 3 : AppSpacing.md),
-                        Text(
-                          'Big buys. Better prices.',
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.visible,
-                          style: TextStyle(
-                            color: AppColors.ivory,
-                            fontFamily: AppFonts.display,
-                            fontSize: compact
-                                ? (narrow
-                                    ? 17
-                                    : constraints.maxWidth < 430
-                                        ? 19
-                                        : 21)
-                                : 32,
-                            fontWeight: FontWeight.w600,
-                            fontVariations: const [FontVariation('wght', 600)],
-                            height: 1.05,
-                            letterSpacing: compact ? -0.55 : -0.8,
+                        SizedBox(height: compact ? (ultraNarrow ? 2 : 3) : AppSpacing.md),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Big buys. Better prices.',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              color: AppColors.ivory,
+                              fontFamily: AppFonts.display,
+                              fontSize: compact
+                                  ? (ultraNarrow
+                                      ? 15
+                                      : narrow
+                                          ? 17
+                                          : constraints.maxWidth < 430
+                                              ? 19
+                                              : 21)
+                                  : 32,
+                              fontWeight: FontWeight.w600,
+                              fontVariations: const [FontVariation('wght', 600)],
+                              height: 1.05,
+                              letterSpacing: compact ? -0.55 : -0.8,
+                            ),
                           ),
                         ),
-                        SizedBox(height: compact ? 3 : AppSpacing.md),
+                        SizedBox(height: compact ? (ultraNarrow ? 2 : 3) : AppSpacing.md),
                         Text(
                           'Join a slot and unlock a better discount with\nevery passing day.',
+                          maxLines: ultraNarrow ? 3 : null,
+                          overflow: ultraNarrow ? TextOverflow.ellipsis : TextOverflow.clip,
                           style: TextStyle(
                             color: AppColors.goldPale,
-                            fontSize: compact ? 10 : 13,
-                            height: compact ? 1.15 : 1.5,
+                            fontSize: compact ? (ultraNarrow ? 9 : 10) : 13,
+                            height: compact ? (ultraNarrow ? 1.1 : 1.15) : 1.5,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  SizedBox(width: compact ? AppSpacing.sm : AppSpacing.md),
+                  SizedBox(
+                    width: compact
+                        ? (ultraNarrow ? 4 : AppSpacing.sm)
+                        : AppSpacing.md,
+                  ),
                   Container(
                     width: illustrationSize,
                     height: illustrationSize,
@@ -712,7 +732,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                     child: Icon(
                       AppIcons.groups,
-                      size: compact ? (narrow ? 30 : 34) : 42,
+                      size: compact
+                          ? (ultraNarrow ? 22 : narrow ? 30 : 34)
+                          : 42,
                       color: AppColors.gold,
                     ),
                   ),
