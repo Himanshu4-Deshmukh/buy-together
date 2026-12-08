@@ -51,6 +51,28 @@ export class CreateConstructionOrderDto {
   @Type(() => Number)
   @IsIn([8, 10, 12, 16, 20, 25, 32])
   sizeMm?: number;
+
+  @ApiProperty({ required: false, minimum: 0.01 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  bookingTotal?: number;
+
+  @ApiProperty({ required: false, minimum: 0.01 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  unitPrice?: number;
+
+  @ApiProperty({ required: false, minimum: 0, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  discountPercent?: number;
 }
 
 export class SteelSizePriceDto {
@@ -108,6 +130,83 @@ export class DeliveryDetailsDto {
   @MinLength(2)
   @MaxLength(100)
   contactAtSite: string;
+}
+
+export class ConfirmConstructionPaymentDto {
+  @ApiProperty({ minLength: 1, maxLength: 200 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  paymentId: string;
+
+  @ApiProperty({ minimum: 0.01 })
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  amount: number;
+}
+
+export class DeliveryAddressDto {
+  @ApiProperty({ required: false, maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  name?: string;
+
+  @ApiProperty({ required: false, maxLength: 20 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  mobile?: string;
+
+  @ApiProperty({ minLength: 5, maxLength: 300 })
+  @IsString()
+  @MinLength(5)
+  @MaxLength(300)
+  address: string;
+
+  @ApiProperty({ minLength: 2, maxLength: 100 })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(100)
+  locality: string;
+
+  @ApiProperty({ minLength: 2, maxLength: 100 })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(100)
+  city: string;
+
+  @ApiProperty({ minLength: 2, maxLength: 100 })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(100)
+  state: string;
+
+  @ApiProperty({ pattern: '^\\d{6}$' })
+  @IsString()
+  @Matches(/^\d{6}$/)
+  pincode: string;
+
+  @ApiProperty({ required: false, maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  landmark?: string;
+
+  @ApiProperty({ enum: ['Site', 'Home', 'Work'] })
+  @IsIn(['Site', 'Home', 'Work'])
+  type: string;
+
+  @ApiProperty({ enum: ['current'] })
+  @IsIn(['current'])
+  location: string;
+
+  @ApiProperty({ required: false, maxLength: 20 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  alternatePhone?: string;
 }
 
 export class SetConstructionDiscountDto {

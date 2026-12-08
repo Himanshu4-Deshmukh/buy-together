@@ -95,7 +95,7 @@ class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
             ),
           ],
         ),
-        bottomNavigationBar: const AdminNavigation(currentIndex: 5),
+        bottomNavigationBar: const AdminNavigation(currentIndex: 6),
         body: Column(
           children: [
             Padding(
@@ -229,7 +229,7 @@ class _TokenPaymentsContentState extends State<_TokenPaymentsContent> {
             Text(
                 'Receipt reference: ${payment['tokenReceiptNumber'] ?? payment['tokenPaymentReference'] ?? '—'}'),
             Text(
-                'Received: ${paidAt == null ? 'Time unavailable' : DateFormat('dd MMM yyyy, hh:mm a').format(paidAt.toLocal())}'),
+                'Received: ${paidAt == null ? 'Time unavailable' : DateFormat('dd MMM yyyy, hh:mm a', 'en_IN').format(paidAt.toLocal())}'),
             if (demo)
               const Padding(
                 padding: EdgeInsets.only(top: AppSpacing.xs),

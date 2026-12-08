@@ -253,137 +253,352 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 ? 'Final discount: ${discount.toStringAsFixed(2)}%'
                 : 'Final discount is being finalised (by $revealBy)';
 
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Semantics(
+      button: true,
+      label: 'View booking details for $productName',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: () => _showBookingDetails(booking),
+        child: AppCard(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
-                Icons.event_available,
-                color: AppColors.emeraldLight,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.event_available,
+                    color: AppColors.emeraldLight,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          productName,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          '$category · Quantity ${booking['quantityPerUser'] ?? 1}${material == null ? '' : ' ${material.unit}'}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          discountText,
+                          style: const TextStyle(
+                            color: AppColors.emeraldLight,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (material != null && unitPrice != null) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Unit price: ₹${unitPrice.toStringAsFixed(2)} / ${material.unit}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Delivery date: ${formatIstInstantDate(booking['discountRevealAt']?.toString())}',
+                            style: const TextStyle(
+                              color: AppColors.emeraldLight,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                        if (discountVisible && price != null) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Final price: ₹${price.toStringAsFixed(2)}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
+              if (isProperty) ...[
+                const Divider(height: AppSpacing.lg),
+                Text(
+                    'Site visit: ${slot is Map ? (slot['siteVisitStatus'] ?? 'Waiting for request') : 'Waiting for request'}'),
+                if (booking['siteVisitRequestedAt'] != null)
+                  const Text('Your site visit request was sent to our team.'),
+                if (slot is Map && slot['siteVisitAt'] != null)
+                  Text(
+                      '${slot['siteVisitStatus'] == 'COMPLETED' ? 'Visit date' : 'Scheduled for'}: ${formatIstInstantDate(slot['siteVisitAt']?.toString())}'),
+                if (booking['discountVisible'] == true) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text('Your response: ${_offerResponseLabel(offerResponse)}'),
+                  if (offerResponse == 'PENDING') ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    const Text(
+                        'Review the final offer and choose whether to continue.'),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      children: [
+                        OutlinedButton(
+                          onPressed: _respondingBookingId == booking['_id']
+                              ? null
+                              : () => _respondToOffer(booking, 'REJECTED'),
+                          child: const Text('Decline offer'),
+                        ),
+                        FilledButton(
+                          onPressed: _respondingBookingId == booking['_id']
+                              ? null
+                              : () => _respondToOffer(booking, 'ACCEPTED'),
+                          child: Text(_respondingBookingId == booking['_id']
+                              ? 'Saving…'
+                              : 'Accept offer'),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (offerResponse == 'ACCEPTED' || tokenPaid) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Token payment: ${tokenPaid ? 'Paid' : 'Due · ₹${slot is Map ? slot['tokenAmount'] ?? '—' : '—'}'}',
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => Navigator.pushNamed(
+                          context,
+                          '/token-payments',
+                          arguments: booking['_id']?.toString(),
+                        ),
+                        icon: Icon(tokenPaid
+                            ? Icons.receipt_long_outlined
+                            : Icons.payment_outlined),
+                        label: Text(
+                            tokenPaid ? 'View token receipt' : 'Pay token'),
+                      ),
+                    ),
+                  ],
+                ] else if (booking['siteVisitRequestedAt'] == null &&
+                    slot is Map &&
+                    slot['status'] == 'CLOSED')
+                  Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => _bookingAction(booking, 'site-visit'),
+                        child: const Text('Request site visit'),
+                      )),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showBookingDetails(Map<String, dynamic> booking) async {
+    final slot = booking['slotId'] is Map
+        ? Map<String, dynamic>.from(booking['slotId'] as Map)
+        : const <String, dynamic>{};
+    final categoryData = booking['categoryId'];
+    final category = categoryData is Map
+        ? categoryData['name']?.toString() ?? 'Group booking'
+        : 'Group booking';
+    final product = booking['productName']?.toString() ??
+        slot['productName']?.toString() ??
+        'Booking';
+    final discountReady = booking['discountStatus'] != 'BEING_FINALISED';
+    final discount = (booking['lockedDiscountPercent'] as num?)?.toDouble();
+    final finalPrice = (booking['finalPrice'] as num?)?.toDouble();
+    final unitPrice = (booking['productUnitPrice'] as num?)?.toDouble() ??
+        (slot['unitPrice'] as num?)?.toDouble();
+    final tokenAmount = (slot['tokenAmount'] as num?)?.toDouble();
+    final tokenPaid = booking['tokenPaidAt'] != null;
+    final deadline = formatIstInstantDate(
+      booking['slotDeadline']?.toString() ?? slot['deadline']?.toString(),
+    );
+    final joinedAt = formatIstInstantDate(booking['createdAt']?.toString());
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.surface,
+      builder: (sheetContext) => SafeArea(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.78,
+          minChildSize: 0.5,
+          maxChildSize: 0.94,
+          builder: (_, controller) => ListView(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
+            children: [
+              Text('Booking details',
+                  style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: AppSpacing.lg),
+              _detailSection(
+                title: product,
+                subtitle:
+                    '$category · Quantity ${booking['quantityPerUser'] ?? 1}',
+                icon: Icons.shopping_bag_outlined,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: discountReady
+                      ? AppColors.emeraldSoft
+                      : AppColors.goldSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      productName,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
+                        discountReady
+                            ? 'Final discount'
+                            : 'Final discount status',
+                        style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      '$category · Quantity ${booking['quantityPerUser'] ?? 1}${material == null ? '' : ' ${material.unit}'}',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      discountReady && discount != null
+                          ? '${discount.toStringAsFixed(2)}% confirmed'
+                          : 'Being finalised by ${formatIstInstantDate(booking['discountRevealAt']?.toString())}',
+                      style:
+                          Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                color: AppColors.emerald,
+                                fontWeight: FontWeight.w800,
+                              ),
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      discountText,
-                      style: const TextStyle(
-                        color: AppColors.emeraldLight,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (material != null && unitPrice != null) ...[
+                    if (discountReady && finalPrice != null) ...[
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        'Unit price: ₹${unitPrice.toStringAsFixed(2)} / ${material.unit}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Delivery date: ${formatIstInstantDate(booking['discountRevealAt']?.toString())}',
-                        style: const TextStyle(
-                          color: AppColors.emeraldLight,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                    if (discountVisible && price != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Final price: ₹${price.toStringAsFixed(2)}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                          'Final payable amount: ₹${finalPrice.toStringAsFixed(2)}'),
                     ],
                   ],
                 ),
               ),
-            ],
-          ),
-          if (isProperty) ...[
-            const Divider(height: AppSpacing.lg),
-            Text(
-                'Site visit: ${slot is Map ? (slot['siteVisitStatus'] ?? 'Waiting for request') : 'Waiting for request'}'),
-            if (booking['siteVisitRequestedAt'] != null)
-              const Text('Your site visit request was sent to our team.'),
-            if (slot is Map && slot['siteVisitAt'] != null)
-              Text(
-                  '${slot['siteVisitStatus'] == 'COMPLETED' ? 'Visit date' : 'Scheduled for'}: ${formatIstInstantDate(slot['siteVisitAt']?.toString())}'),
-            if (booking['discountVisible'] == true) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Text('Joining details',
+                  style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: AppSpacing.sm),
-              Text('Your response: ${_offerResponseLabel(offerResponse)}'),
-              if (offerResponse == 'PENDING') ...[
-                const SizedBox(height: AppSpacing.xs),
-                const Text(
-                    'Review the final offer and choose whether to continue.'),
-                Wrap(
-                  spacing: AppSpacing.sm,
+              _detailRow('Group joining deadline', deadline),
+              _detailRow('You joined', joinedAt),
+              _detailRow('Group members', '${slot['participantCount'] ?? '—'}'),
+              _detailRow('Booking ID', booking['_id']?.toString() ?? '—'),
+              _detailRow('Order status',
+                  booking['fulfillmentStatus']?.toString() ?? 'Pending'),
+              if (unitPrice != null)
+                _detailRow(
+                    'Original unit price', '₹${unitPrice.toStringAsFixed(2)}'),
+              const SizedBox(height: AppSpacing.lg),
+              Text('Token payment',
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: AppSpacing.sm),
+              if (tokenPaid)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    OutlinedButton(
-                      onPressed: _respondingBookingId == booking['_id']
-                          ? null
-                          : () => _respondToOffer(booking, 'REJECTED'),
-                      child: const Text('Decline offer'),
+                    const _BookingInfo(
+                      icon: Icons.verified_rounded,
+                      message: 'Token amount paid. Your booking is confirmed.',
                     ),
-                    FilledButton(
-                      onPressed: _respondingBookingId == booking['_id']
-                          ? null
-                          : () => _respondToOffer(booking, 'ACCEPTED'),
-                      child: Text(_respondingBookingId == booking['_id']
-                          ? 'Saving…'
-                          : 'Accept offer'),
+                    const SizedBox(height: AppSpacing.sm),
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        Navigator.of(context).pushNamed(
+                          '/bookings/track-order',
+                          arguments: booking['_id']?.toString(),
+                        );
+                      },
+                      icon: const Icon(Icons.local_shipping_outlined),
+                      label: const Text('Track your order'),
                     ),
                   ],
-                ),
-              ],
-              if (offerResponse == 'ACCEPTED' || tokenPaid) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Token payment: ${tokenPaid ? 'Paid' : 'Due · ₹${slot is Map ? slot['tokenAmount'] ?? '—' : '—'}'}',
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () => Navigator.pushNamed(
-                      context,
-                      '/token-payments',
-                      arguments: booking['_id']?.toString(),
-                    ),
-                    icon: Icon(tokenPaid
-                        ? Icons.receipt_long_outlined
-                        : Icons.payment_outlined),
-                    label: Text(tokenPaid ? 'View token receipt' : 'Pay token'),
+                )
+              else if (!discountReady)
+                const _BookingInfo(
+                  icon: Icons.schedule_outlined,
+                  message:
+                      'Token payment opens once the final discount is confirmed.',
+                )
+              else if (tokenAmount == null || tokenAmount <= 0)
+                const _BookingInfo(
+                  icon: Icons.info_outline_rounded,
+                  message:
+                      'The token amount will appear here when it is set by our team.',
+                )
+              else ...[
+                _detailRow(
+                    'Token amount due', '₹${tokenAmount.toStringAsFixed(2)}'),
+                const SizedBox(height: AppSpacing.sm),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      Navigator.of(context).pushNamed(
+                        '/token-payments',
+                        arguments: booking['_id']?.toString(),
+                      );
+                    },
+                    icon: const Icon(Icons.payment_outlined),
+                    label: const Text('Pay token amount'),
                   ),
                 ),
               ],
-            ] else if (booking['siteVisitRequestedAt'] == null &&
-                slot is Map &&
-                slot['status'] == 'CLOSED')
-              Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => _bookingAction(booking, 'site-visit'),
-                    child: const Text('Request site visit'),
-                  )),
-          ],
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
+
+  Widget _detailSection({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+  }) =>
+      Row(
+        children: [
+          Icon(icon, color: AppColors.emerald),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(subtitle,
+                    style: const TextStyle(color: AppColors.captionColor)),
+              ],
+            ),
+          ),
+        ],
+      );
+
+  Widget _detailRow(String label, String value) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+                child: Text(label,
+                    style: const TextStyle(color: AppColors.captionColor))),
+            const SizedBox(width: AppSpacing.md),
+            Flexible(
+              child: Text(value,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      );
 
   Future<void> _bookingAction(
       Map<String, dynamic> booking, String action) async {
@@ -436,4 +651,30 @@ class _BookingsScreenState extends State<BookingsScreen> {
       if (mounted) setState(() => _respondingBookingId = null);
     }
   }
+}
+
+class _BookingInfo extends StatelessWidget {
+  const _BookingInfo({required this.icon, required this.message});
+
+  final IconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.ivory,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: AppColors.stone),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: AppColors.emerald),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: Text(message)),
+          ],
+        ),
+      );
 }

@@ -152,9 +152,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final notification = event['data'];
         if (notification is Map) _showRealtimeNotification(notification);
       }
-      if (event['event'] == 'connection:restored') {
-        unawaited(_showLatestUnreadNotification());
-      }
       if (event['event'] == 'property:offer-ready' ||
           event['event'] == 'token-payment:updated') {
         _loadMarketplace();
@@ -166,19 +163,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _categoriesLoading = false;
     }
     _loadMarketplace();
-  }
-
-  Future<void> _showLatestUnreadNotification() async {
-    try {
-      final rows = await ApiClient.instance.list('/notifications');
-      for (final row in rows.whereType<Map>()) {
-        if (row['isRead'] == true) continue;
-        _showRealtimeNotification(row);
-        break;
-      }
-    } catch (_) {
-      // Stored notifications remain available from the notifications screen.
-    }
   }
 
   void _showRealtimeNotification(Map notification) {

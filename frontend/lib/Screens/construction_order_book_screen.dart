@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import '../core/construction_materials.dart';
+import '../core/construction_order_totals.dart';
 import '../core/network/api_client.dart';
 import '../ui/design_system.dart';
 
@@ -41,7 +42,11 @@ class _ConstructionOrderBookScreenState
     if (widget.unitPrice == null || quantity == null || quantity < _minimum) {
       return null;
     }
-    return widget.unitPrice! * quantity;
+    return calculateConstructionOrderTotals(
+      quantity: quantity.toDouble(),
+      unitPrice: widget.unitPrice!,
+      discountPercent: 0,
+    ).total;
   }
 
   @override

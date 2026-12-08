@@ -13,6 +13,8 @@ import { AuthGuard } from '@nestjs/passport';
 import { ConstructionOrdersService } from './construction-orders.service';
 import {
   CreateConstructionOrderDto,
+  ConfirmConstructionPaymentDto,
+  DeliveryAddressDto,
   DeliveryDetailsDto,
 } from './dto/construction-order.dto';
 
@@ -58,6 +60,15 @@ export class ConstructionOrdersController {
     return this.orders.acceptFinalPrice(id, req.user.userId);
   }
 
+  @Patch(':id/confirm-payment')
+  confirmPayment(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() dto: ConfirmConstructionPaymentDto,
+  ) {
+    return this.orders.confirmPayment(id, req.user.userId, dto);
+  }
+
   @Patch(':id/delivery-details')
   setDeliveryDetails(
     @Param('id') id: string,
@@ -65,6 +76,15 @@ export class ConstructionOrdersController {
     @Body() dto: DeliveryDetailsDto,
   ) {
     return this.orders.setDeliveryDetails(id, req.user.userId, dto);
+  }
+
+  @Patch(':id/delivery-address')
+  saveDeliveryAddress(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() dto: DeliveryAddressDto,
+  ) {
+    return this.orders.saveDeliveryAddress(id, req.user.userId, dto);
   }
 
   @Patch(':id/confirm-received')

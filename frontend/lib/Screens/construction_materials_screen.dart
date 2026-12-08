@@ -481,8 +481,14 @@ class _ConstructionMaterialsScreenState
           .where((size) => (size['mm'] as num?)?.toInt() == 12)
           .toList();
       final size12 = size12Options.isEmpty ? null : size12Options.first;
-      final price = (size12?['newPrice'] as num?)?.toDouble() ??
-          (size12?['pricePerTon'] as num?)?.toDouble();
+      final adminPricePerTon =
+          (size12?['newPrice'] as num?)?.toDouble() ??
+              (size12?['discountedPrice'] as num?)?.toDouble() ??
+              (size12?['pricePerTon'] as num?)?.toDouble() ??
+              (size12?['basePrice'] as num?)?.toDouble();
+      final pricePerKg =
+          adminPricePerTon == null ? null : adminPricePerTon / 1000;
+      final pricePerTon = pricePerKg == null ? null : pricePerKg * 1000;
       return AppCard(
         margin: const EdgeInsets.only(bottom: AppSpacing.sm),
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -498,16 +504,46 @@ class _ConstructionMaterialsScreenState
             Text(
                 'Min ${minOrder.toStringAsFixed(minOrder.truncateToDouble() == minOrder ? 0 : 1)} ton'),
             const SizedBox(height: AppSpacing.xs),
-            if (size12 != null && size12['tag'] != null)
-              _discountedPrice(size12, unit: 'ton')
-            else
-              Text(
-                  price == null
-                      ? 'Price set by admin / ton'
-                      : '₹${price.toStringAsFixed(2)} / ton',
-                  style: const TextStyle(
-                      color: AppColors.emeraldLight,
-                      fontWeight: FontWeight.w700)),
+            Text(
+              pricePerKg == null
+                  ? '1 Kg Price (₹/kg): Price set by admin'
+                  : '1 Kg Price (₹/kg): ₹${pricePerKg.toStringAsFixed(2)}',
+              style: const TextStyle(
+                color: AppColors.emeraldLight,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              pricePerTon == null
+                  ? '1 Ton Price (₹/ton): Price set by admin'
+                  : '1 Ton Price (₹/ton): ₹${pricePerTon.toStringAsFixed(2)}',
+              style: const TextStyle(
+                color: AppColors.emeraldLight,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (size12?['tag'] != null) ...[
+              Container(
+                margin: const EdgeInsets.only(top: AppSpacing.xs),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  size12!['tag'].toString(),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onErrorContainer,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             SizedBox(
               width: double.infinity,

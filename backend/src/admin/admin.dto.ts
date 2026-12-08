@@ -32,7 +32,7 @@ export class AdminUserListDto extends AdminPaginationDto {
 
 export class AdminBookingListDto extends AdminPaginationDto {
   @IsOptional() @IsString() slotId?: string;
-  @IsOptional() @IsIn(['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED']) status?: string;
+  @IsOptional() @IsIn(['PENDING', 'CONFIRMED', 'PAID_TO_SELLER', 'DISPATCHED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']) status?: string;
   @IsOptional() @IsIn(['READY', 'BEING_FINALISED']) discountStatus?: string;
   @IsOptional() @IsString() @MaxLength(100) q?: string;
 }
@@ -59,8 +59,8 @@ export class UpdateAdminPropertySlotDto {
 }
 
 export class UpdateAdminBookingDto {
-  @IsOptional() @IsIn(['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'])
-  fulfillmentStatus?: 'PENDING' | 'CONFIRMED' | 'DELIVERED' | 'CANCELLED';
+  @IsOptional() @IsIn(['PENDING', 'CONFIRMED', 'PAID_TO_SELLER', 'DISPATCHED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'])
+  fulfillmentStatus?: 'PENDING' | 'CONFIRMED' | 'PAID_TO_SELLER' | 'DISPATCHED' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 
   @ValidateIf((_object, value) => value !== undefined)
   @IsString() @MaxLength(300) adminNote?: string;
