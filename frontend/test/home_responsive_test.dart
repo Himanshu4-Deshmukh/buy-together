@@ -4,6 +4,7 @@ import 'package:ecom/Screens/home_screen.dart';
 import 'package:ecom/app_theme.dart';
 import 'package:ecom/core/network/api_client.dart';
 import 'package:ecom/core/network/workflow_realtime_client.dart';
+import 'package:ecom/ui/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,7 +46,30 @@ void main() {
               },
               {'_id': 'machinery', 'name': 'Machinery', 'slug': 'machinery'},
             ],
-          '/api/v1/properties' => {'items': []},
+          '/api/v1/properties' => {
+              'items': [
+                {
+                  '_id': 'property-1',
+                  'type': 'flat',
+                  'title': 'First property',
+                  'locality': 'Nagpur',
+                  'city': 'Nagpur',
+                  'areaSqFt': 1200,
+                  'description': 'A bright apartment near the city center.',
+                  'images': [],
+                },
+                {
+                  '_id': 'property-2',
+                  'type': 'flat',
+                  'title': 'Second property',
+                  'locality': 'Nagpur',
+                  'city': 'Nagpur',
+                  'areaSqFt': 1450,
+                  'description': 'A spacious apartment in a quiet area.',
+                  'images': [],
+                },
+              ],
+            },
           '/api/v1/slots/mine' => {
               'items': [
                 {
@@ -111,12 +135,51 @@ void main() {
         reason: 'Brand name stays on one line at width: $width',
       );
       expect(find.text('Big buys. Better prices.'), findsOneWidget);
+      expect(
+        find.text(
+          'Join a slot and unlock a better discount with\nevery passing day.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Explore slots'), findsNothing);
       expect(find.byType(TextField), findsOneWidget);
       expect(tester.widget<TextField>(find.byType(TextField)).maxLines, 1);
+      final sharedCardHeight = AppDimensions.homeFeatureCardHeight;
       expect(
         tester.getSize(find.byKey(const ValueKey('home-hero-banner'))).height,
-        lessThan(160),
-        reason: 'Compact hero remains short at $width dp',
+        sharedCardHeight,
+      );
+      expect(
+        tester
+            .getSize(find.byKey(const ValueKey('featured-property-property-1')))
+            .height,
+        sharedCardHeight,
+        reason: 'Featured property card matches the shared mobile height',
+      );
+      expect(
+        tester
+            .getSize(find.byKey(const ValueKey('home-category-automobile')))
+            .height,
+        sharedCardHeight,
+      );
+      expect(
+        tester.getSize(find.byKey(const ValueKey('my-slot-slot-1'))).height,
+        sharedCardHeight,
+      );
+      expect(
+        tester
+            .getSize(find.byKey(const ValueKey('featured-property-property-1')))
+            .width,
+        250,
+      );
+      final secondImageRect = tester.getRect(
+        find.byKey(const ValueKey('featured-property-image-property-2')),
+      );
+      expect(secondImageRect.left, lessThan(width));
+      expect(
+        secondImageRect.right.clamp(0, width) - secondImageRect.left,
+        greaterThan(40),
+        reason: 'The next property image peeks into view at $width dp',
       );
       expect(find.byType(BottomNavigationBar), findsOneWidget);
       expect(

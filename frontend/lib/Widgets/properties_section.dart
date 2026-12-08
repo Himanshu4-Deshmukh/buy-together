@@ -19,71 +19,77 @@ class PropertiesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     if (properties.isEmpty) return const SizedBox.shrink();
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-            child: Row(
-              children: [
-                const Flexible(
-                  child: Text(
-                    'Featured Properties',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.headingColor,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 600;
+        final tileHeight =
+            compact ? AppDimensions.homeFeatureCardHeight : 100.0;
+        final tileWidth = compact ? 250.0 : 268.0;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                child: Row(
+                  children: [
+                    const Flexible(
+                      child: Text(
+                        'Featured Properties',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.headingColor,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: AppColors.stone),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: const Text(
-                    'Sponsored',
-                    style: TextStyle(
-                      color: AppColors.bodyColor,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
+                    const SizedBox(width: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.stone),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: const Text(
+                        'Sponsored',
+                        style: TextStyle(
+                          color: AppColors.bodyColor,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: _tileHeight(context),
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: properties.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, index) => _PropertyTile(
-                property: properties[index],
-                onTap: () => _showPropertyDetails(context, properties[index]),
               ),
-            ),
+              SizedBox(
+                height: tileHeight,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: properties.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) => _PropertyTile(
+                    property: properties[index],
+                    width: tileWidth,
+                    height: tileHeight,
+                    onTap: () =>
+                        _showPropertyDetails(context, properties[index]),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
-
-  double _tileHeight(BuildContext context) =>
-      (100 * MediaQuery.textScalerOf(context).scale(1))
-          .clamp(100, 220)
-          .toDouble();
 
   Future<void> _showPropertyDetails(
     BuildContext pageContext,
@@ -245,9 +251,16 @@ class PropertiesSection extends StatelessWidget {
 }
 
 class _PropertyTile extends StatelessWidget {
-  const _PropertyTile({required this.property, required this.onTap});
+  const _PropertyTile({
+    required this.property,
+    required this.width,
+    required this.height,
+    required this.onTap,
+  });
 
   final PropertyAd property;
+  final double width;
+  final double height;
   final VoidCallback onTap;
 
   @override
@@ -255,6 +268,7 @@ class _PropertyTile extends StatelessWidget {
     final label = '${property.title}, ${property.locality}';
 
     return Semantics(
+      key: ValueKey('featured-property-${property.id}'),
       button: true,
       label: label,
       child: Material(
@@ -264,7 +278,8 @@ class _PropertyTile extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
           child: Container(
-            width: 268,
+            width: width,
+            height: height,
             padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
               border: Border.all(color: AppColors.stone),
@@ -275,6 +290,7 @@ class _PropertyTile extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: SizedBox(
+                    key: ValueKey('featured-property-image-${property.id}'),
                     width: 84,
                     height: 84,
                     child: _PropertyImage(property: property),

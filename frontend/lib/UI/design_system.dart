@@ -23,6 +23,10 @@ class AppSpacing {
   static const double maxContentWidth = 1200;
 }
 
+class AppDimensions {
+  static const double homeFeatureCardHeight = 112;
+}
+
 class AppRadius {
   static const double sm = 8;
   static const double md = 10;

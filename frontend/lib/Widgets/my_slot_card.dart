@@ -56,6 +56,7 @@ class MySlotCard extends StatelessWidget {
     required this.onTap,
     this.horizontal = false,
     this.cardWidth,
+    this.cardHeight,
     this.compact = false,
   });
 
@@ -64,6 +65,7 @@ class MySlotCard extends StatelessWidget {
   final VoidCallback onTap;
   final bool horizontal;
   final double? cardWidth;
+  final double? cardHeight;
   final bool compact;
 
   @override
@@ -133,6 +135,7 @@ class MySlotCard extends StatelessWidget {
 
     return SizedBox(
       width: cardWidth ?? (horizontal ? 226 : double.infinity),
+      height: cardHeight,
       child: Card(
         margin: EdgeInsets.zero,
         color: cancelled ? const Color(0xffECEEEC) : Colors.white,

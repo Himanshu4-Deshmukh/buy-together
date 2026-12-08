@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../core/my_slots_refresh.dart';
 import '../core/network/api_client.dart';
+import '../ui/design_system.dart' show AppDimensions;
 import 'my_slot_card.dart';
 
 typedef MySlotsFetcher = Future<Map<String, dynamic>> Function({
@@ -141,7 +142,7 @@ class _MySlotsSectionState extends State<MySlotsSection> {
                       fontWeight: FontWeight.w800)),
             ),
             SizedBox(
-              height: compact ? 108 : 152,
+              height: compact ? AppDimensions.homeFeatureCardHeight : 152,
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 scrollDirection: Axis.horizontal,
@@ -212,7 +213,7 @@ class _MySlotsSectionState extends State<MySlotsSection> {
                 ),
               ),
               SizedBox(
-                height: compact ? 108 : 152,
+                height: compact ? AppDimensions.homeFeatureCardHeight : 152,
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
@@ -222,11 +223,14 @@ class _MySlotsSectionState extends State<MySlotsSection> {
                   itemBuilder: (context, index) {
                     final slot = _slots[index];
                     return MySlotCard(
+                      key: ValueKey('my-slot-${slot['_id'] ?? index}'),
                       slot: slot,
                       now: _clockNow.add(_serverOffset),
                       horizontal: !compact,
                       compact: compact,
                       cardWidth: itemWidth,
+                      cardHeight:
+                          compact ? AppDimensions.homeFeatureCardHeight : null,
                       onTap: () => openMySlot(context, slot),
                     );
                   },

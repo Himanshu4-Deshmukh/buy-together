@@ -595,7 +595,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           key: const ValueKey('home-search-control'),
           height: 40,
           child: AppSearchAutocomplete(
-            compact: true,
             controller: _searchController,
             focusNode: _searchFocusNode,
             optionsBuilder: _searchOptions,
@@ -624,146 +623,101 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           final compact = constraints.maxWidth < 600;
           final narrow = constraints.maxWidth < 380;
           final horizontalPadding = compact ? 12.0 : AppSpacing.xl;
-          final verticalPadding = compact ? 8.0 : AppSpacing.xxl;
-          final illustrationSize = compact ? (narrow ? 44.0 : 52.0) : 88.0;
-          return Container(
-            key: const ValueKey('home-hero-banner'),
-            margin: EdgeInsets.fromLTRB(
+          final illustrationSize = compact ? (narrow ? 52.0 : 60.0) : 88.0;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
               compact ? 12 : AppSpacing.lg,
               0,
               compact ? 12 : AppSpacing.lg,
               compact ? AppSpacing.sm : AppSpacing.md,
             ),
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontalPadding,
-              vertical: verticalPadding,
-            ),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              gradient: const LinearGradient(
-                colors: [AppColors.dark, AppColors.emeraldDark],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+            child: Container(
+              key: const ValueKey('home-hero-banner'),
+              height: compact ? AppDimensions.homeFeatureCardHeight : null,
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+                vertical: compact ? 8 : AppSpacing.xxl,
               ),
-              border: Border.all(
-                color: AppColors.goldHairline.withValues(alpha: 0.5),
-              ),
-              boxShadow: AppElevation.soft,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'VERIFIED GROUP BUYING',
-                        style: TextStyle(
-                          color: AppColors.gold,
-                          letterSpacing: 1.1,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      SizedBox(height: compact ? 3 : AppSpacing.md),
-                      Text(
-                        'Big buys. Better prices.',
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.visible,
-                        style: TextStyle(
-                          color: AppColors.ivory,
-                          fontFamily: AppFonts.display,
-                          fontSize: compact
-                              ? (narrow
-                                  ? 17
-                                  : constraints.maxWidth < 430
-                                      ? 19
-                                      : 21)
-                              : 32,
-                          fontWeight: FontWeight.w600,
-                          fontVariations: const [FontVariation('wght', 600)],
-                          height: 1.05,
-                          letterSpacing: compact ? -0.55 : -0.8,
-                        ),
-                      ),
-                      SizedBox(height: compact ? 3 : AppSpacing.md),
-                      Text(
-                        'Join a slot and unlock a better discount with every passing day.',
-                        style: TextStyle(
-                          color: AppColors.goldPale,
-                          fontSize: compact ? 10 : 13,
-                          height: compact ? 1.15 : 1.5,
-                        ),
-                      ),
-                      SizedBox(height: compact ? 5 : AppSpacing.xl),
-                      if (compact)
-                        SizedBox(
-                          height: 30,
-                          child: FilledButton(
-                            onPressed: () => Navigator.pushNamed(
-                              context,
-                              '/slots',
-                              arguments: {
-                                'categoryId': '',
-                                'name': 'All slots',
-                              },
-                            ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.gold,
-                              foregroundColor: AppColors.dark,
-                              minimumSize: const Size(0, 30),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.sm),
-                              ),
-                            ),
-                            child: const Text(
-                              'Explore slots',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        )
-                      else
-                        AppButton(
-                          label: 'Explore slots',
-                          icon: AppIcons.arrowRight,
-                          variant: AppButtonVariant.premium,
-                          compact: true,
-                          onPressed: () => Navigator.pushNamed(
-                            context,
-                            '/slots',
-                            arguments: {'categoryId': '', 'name': 'All slots'},
-                          ),
-                        ),
-                    ],
-                  ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                gradient: const LinearGradient(
+                  colors: [AppColors.dark, AppColors.emeraldDark],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                SizedBox(width: compact ? AppSpacing.sm : AppSpacing.md),
-                Container(
-                  width: illustrationSize,
-                  height: illustrationSize,
-                  decoration: BoxDecoration(
-                    color: AppColors.gold.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.gold.withValues(alpha: 0.45),
+                border: Border.all(
+                  color: AppColors.goldHairline.withValues(alpha: 0.5),
+                ),
+                boxShadow: AppElevation.soft,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'VERIFIED GROUP BUYING',
+                          style: TextStyle(
+                            color: AppColors.gold,
+                            letterSpacing: 1.1,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        SizedBox(height: compact ? 3 : AppSpacing.md),
+                        Text(
+                          'Big buys. Better prices.',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.visible,
+                          style: TextStyle(
+                            color: AppColors.ivory,
+                            fontFamily: AppFonts.display,
+                            fontSize: compact
+                                ? (narrow
+                                    ? 17
+                                    : constraints.maxWidth < 430
+                                        ? 19
+                                        : 21)
+                                : 32,
+                            fontWeight: FontWeight.w600,
+                            fontVariations: const [FontVariation('wght', 600)],
+                            height: 1.05,
+                            letterSpacing: compact ? -0.55 : -0.8,
+                          ),
+                        ),
+                        SizedBox(height: compact ? 3 : AppSpacing.md),
+                        Text(
+                          'Join a slot and unlock a better discount with\nevery passing day.',
+                          style: TextStyle(
+                            color: AppColors.goldPale,
+                            fontSize: compact ? 10 : 13,
+                            height: compact ? 1.15 : 1.5,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  child: Icon(
-                    AppIcons.groups,
-                    size: compact ? (narrow ? 23 : 28) : 42,
-                    color: AppColors.gold,
+                  SizedBox(width: compact ? AppSpacing.sm : AppSpacing.md),
+                  Container(
+                    width: illustrationSize,
+                    height: illustrationSize,
+                    decoration: BoxDecoration(
+                      color: AppColors.gold.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.gold.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Icon(
+                      AppIcons.groups,
+                      size: compact ? (narrow ? 30 : 34) : 42,
+                      color: AppColors.gold,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -809,7 +763,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 crossAxisCount: 4,
                 crossAxisSpacing: 4,
                 mainAxisSpacing: 6,
-                mainAxisExtent: 92,
+                mainAxisExtent: AppDimensions.homeFeatureCardHeight,
               ),
               itemBuilder: (context, index) =>
                   _categoryCard(shopCategories[index], compact: true),
@@ -871,6 +825,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         'Category';
     final iconSize = compact ? 28.0 : 42.0;
     return AppCard(
+      key: ValueKey('home-category-$slug'),
       padding: EdgeInsets.all(compact ? 4 : AppSpacing.md),
       onTap: () => Navigator.pushNamed(
         context,
