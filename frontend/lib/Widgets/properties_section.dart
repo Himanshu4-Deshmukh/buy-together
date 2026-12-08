@@ -20,12 +20,12 @@ class PropertiesSection extends StatelessWidget {
     if (properties.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 2, 18, 12),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
             child: Row(
               children: [
                 const Flexible(
@@ -66,7 +66,7 @@ class PropertiesSection extends StatelessWidget {
             height: _tileHeight(context),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: properties.length,
               separatorBuilder: (_, __) => const SizedBox(width: 10),
               itemBuilder: (context, index) => _PropertyTile(

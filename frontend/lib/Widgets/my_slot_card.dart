@@ -55,12 +55,16 @@ class MySlotCard extends StatelessWidget {
     required this.now,
     required this.onTap,
     this.horizontal = false,
+    this.cardWidth,
+    this.compact = false,
   });
 
   final Map<String, dynamic> slot;
   final DateTime now;
   final VoidCallback onTap;
   final bool horizontal;
+  final double? cardWidth;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -78,23 +82,27 @@ class MySlotCard extends StatelessWidget {
           slot['productName']?.toString() ?? 'Group slot',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontWeight: FontWeight.w800, color: foreground),
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: compact ? 13 : 14,
+            color: foreground,
+          ),
         ),
-        const SizedBox(height: 2),
+        SizedBox(height: compact ? 1 : 2),
         Text(
           slot['city']?.toString() ?? '',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12, color: secondary),
+          style: TextStyle(fontSize: compact ? 11 : 12, color: secondary),
         ),
-        const SizedBox(height: 9),
+        SizedBox(height: compact ? 5 : 9),
         if (status == 'OPEN') ...[
           Text(
             '${((slot['currentDiscountPercent'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}% today',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.primaryGreenColor,
               fontWeight: FontWeight.w800,
-              fontSize: 13,
+              fontSize: compact ? 12 : 13,
             ),
           ),
           Text(
@@ -102,13 +110,13 @@ class MySlotCard extends StatelessWidget {
               DateTime.tryParse(slot['deadline']?.toString() ?? ''),
               now,
             ),
-            style: TextStyle(fontSize: 12, color: secondary),
+            style: TextStyle(fontSize: compact ? 11 : 12, color: secondary),
           ),
         ] else if (status == 'CLOSED') ...[
           Text('Buying period ended',
               style: TextStyle(color: foreground, fontWeight: FontWeight.w700)),
           Text('Final discount in My Bookings',
-              style: TextStyle(fontSize: 12, color: secondary)),
+              style: TextStyle(fontSize: compact ? 11 : 12, color: secondary)),
         ] else ...[
           Text('Cancelled',
               style: TextStyle(color: foreground, fontWeight: FontWeight.w700)),
@@ -117,14 +125,14 @@ class MySlotCard extends StatelessWidget {
               slot['cancelReason'].toString(),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: secondary),
+              style: TextStyle(fontSize: compact ? 11 : 12, color: secondary),
             ),
         ],
       ],
     );
 
     return SizedBox(
-      width: horizontal ? 226 : double.infinity,
+      width: cardWidth ?? (horizontal ? 226 : double.infinity),
       child: Card(
         margin: EdgeInsets.zero,
         color: cancelled ? const Color(0xffECEEEC) : Colors.white,
@@ -133,7 +141,7 @@ class MySlotCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(13),
+            padding: EdgeInsets.all(compact ? 9 : 13),
             child: content,
           ),
         ),

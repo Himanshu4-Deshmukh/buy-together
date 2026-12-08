@@ -127,28 +127,33 @@ class _MySlotsSectionState extends State<MySlotsSection> {
     super.dispose();
   }
 
-  Widget _skeleton() => Padding(
-        padding: const EdgeInsets.only(bottom: 18),
+  Widget _skeleton({required bool compact, required double itemWidth}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 2, 18, 12),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: Text('My slots',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  style: TextStyle(
+                      fontSize: compact ? 16 : 18,
+                      fontWeight: FontWeight.w800)),
             ),
             SizedBox(
-              height: 152,
+              height: compact ? 108 : 152,
               child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 scrollDirection: Axis.horizontal,
                 itemCount: 2,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (_, __) => Container(
-                  width: 226,
-                  decoration: BoxDecoration(
-                    color: const Color(0xffE9EEE9),
-                    borderRadius: BorderRadius.circular(12),
+                separatorBuilder: (_, __) => SizedBox(width: compact ? 8 : 10),
+                itemBuilder: (_, __) => SizedBox(
+                  width: itemWidth,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xffE9EEE9),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ),
@@ -160,58 +165,77 @@ class _MySlotsSectionState extends State<MySlotsSection> {
   @override
   Widget build(BuildContext context) {
     if (!widget.isLoggedIn) return const SizedBox.shrink();
-    if (_loading && _slots.isEmpty) return _skeleton();
-    if (_failed || _slots.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 600;
+        final itemWidth = compact ? (constraints.maxWidth - 40) / 2 : 226.0;
+        if (_loading && _slots.isEmpty) {
+          return _skeleton(compact: compact, itemWidth: itemWidth);
+        }
+        if (_failed || _slots.isEmpty) return const SizedBox.shrink();
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 2, 18, 12),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text('My slots',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pushNamed(context, '/slots/mine'),
-                  style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8)),
-                  child: const Text(
-                    'See all',
-                    style: TextStyle(
-                      color: AppColors.primaryGreenColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'My slots',
+                        style: TextStyle(
+                          fontSize: compact ? 16 : 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                  ),
+                    TextButton(
+                      onPressed: () =>
+                          Navigator.pushNamed(context, '/slots/mine'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'See all',
+                        style: TextStyle(
+                          color: AppColors.primaryGreenColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              SizedBox(
+                height: compact ? 108 : 152,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _slots.take(5).length,
+                  separatorBuilder: (_, __) =>
+                      SizedBox(width: compact ? 8 : 10),
+                  itemBuilder: (context, index) {
+                    final slot = _slots[index];
+                    return MySlotCard(
+                      slot: slot,
+                      now: _clockNow.add(_serverOffset),
+                      horizontal: !compact,
+                      compact: compact,
+                      cardWidth: itemWidth,
+                      onTap: () => openMySlot(context, slot),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-          SizedBox(
-            height: 152,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              scrollDirection: Axis.horizontal,
-              itemCount: _slots.take(5).length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final slot = _slots[index];
-                return MySlotCard(
-                  slot: slot,
-                  now: _clockNow.add(_serverOffset),
-                  horizontal: true,
-                  onTap: () => openMySlot(context, slot),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

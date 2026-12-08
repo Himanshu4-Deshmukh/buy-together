@@ -5,7 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// Android emulator with `--dart-define=API_BASE_URL=http://<host>:3001`
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'http://localhost:3001',
+  defaultValue: 'https://buy-together-6x2l.onrender.com',
 );
 
 class ApiClient {
