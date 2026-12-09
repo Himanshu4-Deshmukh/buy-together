@@ -50,6 +50,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('fits landscape and portrait images consistently on mobile', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const properties = [
+      PropertyAd(
+        id: 'landscape',
+        type: 'flat',
+        title: 'Landscape property',
+        locality: 'Nagpur',
+        areaSqFt: 1050,
+        shortDescription: 'Landscape image',
+        description: 'Landscape image listing.',
+        imageUrl: 'https://example.test/landscape.jpg',
+      ),
+      PropertyAd(
+        id: 'portrait',
+        type: 'plot',
+        title: 'Portrait property',
+        locality: 'Nagpur',
+        areaSqFt: 1500,
+        shortDescription: 'Portrait image',
+        description: 'Portrait image listing.',
+        imageUrl: 'https://example.test/portrait.jpg',
+      ),
+    ];
+
+    for (final width in [320.0, 360.0, 390.0, 430.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpWidget(
+        _host(const PropertiesSection(properties: properties)),
+      );
+
+      for (final id in ['landscape', 'portrait']) {
+        final frame = find.byKey(ValueKey('featured-property-image-$id'));
+        final imageFinder = find.descendant(
+          of: frame,
+          matching: find.byType(Image),
+        );
+        final image = tester.widget<Image>(imageFinder);
+        expect(image.fit, BoxFit.cover, reason: '$id at $width dp');
+        expect(image.alignment, Alignment.center, reason: '$id at $width dp');
+        expect(tester.getSize(frame), const Size(84, 84));
+      }
+      expect(tester.takeException(), isNull, reason: 'width: $width');
+    }
+  });
+
   testWidgets('opens the full listing and sample note when a tile is tapped', (
     tester,
   ) async {

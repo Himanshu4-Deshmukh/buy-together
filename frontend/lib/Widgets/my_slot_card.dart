@@ -132,6 +132,13 @@ class MySlotCard extends StatelessWidget {
         ],
       ],
     );
+    final cardContent = compact && cardHeight != null
+        ? FittedBox(
+            alignment: Alignment.topLeft,
+            fit: BoxFit.scaleDown,
+            child: content,
+          )
+        : content;
 
     return SizedBox(
       width: cardWidth ?? (horizontal ? 226 : double.infinity),
@@ -145,7 +152,7 @@ class MySlotCard extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: EdgeInsets.all(compact ? 7 : 13),
-            child: content,
+            child: cardContent,
           ),
         ),
       ),

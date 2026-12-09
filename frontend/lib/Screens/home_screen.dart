@@ -759,7 +759,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ],
               ),
-            ),0
+            ),
           );
         },
       );
@@ -795,6 +795,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       builder: (context, constraints) {
         if (constraints.maxWidth < 600) {
           final categoryCardSize = (constraints.maxWidth - 36) / 4;
+          const categoryLabelHeight = 24.0;
+          const categoryImageLabelGap = 3.0;
           return Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, AppSpacing.md),
             child: GridView.builder(
@@ -805,10 +807,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 crossAxisCount: 4,
                 crossAxisSpacing: 4,
                 mainAxisSpacing: 6,
-                mainAxisExtent: categoryCardSize,
+                mainAxisExtent: categoryCardSize +
+                    categoryImageLabelGap +
+                    categoryLabelHeight,
               ),
-              itemBuilder: (context, index) =>
-                  _categoryCard(shopCategories[index], compact: true),
+              itemBuilder: (context, index) => _categoryCard(
+                shopCategories[index],
+                compact: true,
+                imageSize: categoryCardSize,
+                labelHeight: categoryLabelHeight,
+                imageLabelGap: categoryImageLabelGap,
+              ),
             ),
           );
         }
@@ -826,7 +835,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
             itemBuilder: (context, index) => SizedBox(
               width: 104,
-              child: _categoryCard(shopCategories[index], compact: false),
+              child: _categoryCard(
+                shopCategories[index],
+                compact: false,
+                imageSize: 72,
+                labelHeight: 26,
+                imageLabelGap: 4,
+              ),
             ),
           ),
         );
@@ -857,6 +872,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _categoryCard(
     Map<String, dynamic> item, {
     required bool compact,
+    required double imageSize,
+    required double labelHeight,
+    required double imageLabelGap,
   }) {
     final slug = (item['slug'] ?? '').toString().trim().toLowerCase();
     final name = {
@@ -865,51 +883,70 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }[slug] ??
         item['name']?.toString() ??
         'Category';
-    final iconSize = compact ? 28.0 : 42.0;
-    return AppCard(
-      key: ValueKey('home-category-$slug'),
-      padding: EdgeInsets.all(compact ? 4 : AppSpacing.md),
-      onTap: () => Navigator.pushNamed(
-        context,
-        slug == 'construction-material' ? '/construction/materials' : '/slots',
-        arguments: {
-          '_id': item['_id'],
-          'categoryId': item['_id'],
-          'name': name,
-        },
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: iconSize,
-            height: iconSize,
-            decoration: BoxDecoration(
-              color: AppColors.goldSoft,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.goldHairline),
+    final imageAsset = switch (slug) {
+      'automobile' => 'Assets/category/automobile.png',
+      'property-buying' => 'Assets/category/properties.png',
+      'electronics-gadgets' => 'Assets/category/electronics.png',
+      'construction-material' => 'Assets/category/construction_material.png',
+      _ => null,
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox.square(
+          key: ValueKey('home-category-$slug'),
+          dimension: imageSize,
+          child: AppCard(
+            padding: const EdgeInsets.all(4),
+            onTap: () => Navigator.pushNamed(
+              context,
+              slug == 'construction-material'
+                  ? '/construction/materials'
+                  : '/slots',
+              arguments: {
+                '_id': item['_id'],
+                'categoryId': item['_id'],
+                'name': name,
+              },
             ),
-            child: Icon(
-              _categoryIcon(item['slug']?.toString() ?? ''),
-              color: AppColors.emerald,
-              size: compact ? 17 : 21,
+            child: Center(
+              child: imageAsset == null
+                  ? Icon(
+                      _categoryIcon(slug),
+                      color: AppColors.emerald,
+                      size: compact ? 24 : 36,
+                    )
+                  : Image.asset(
+                      imageAsset,
+                      key: ValueKey('home-category-image-$slug'),
+                      width: double.infinity,
+                      height: double.infinity,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.center,
+                    ),
             ),
           ),
-          SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
-          Text(
-            name,
-            maxLines: 2,
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: compact ? 9 : 11,
-              height: 1.15,
-              fontWeight: FontWeight.w700,
-              color: AppColors.headingColor,
+        ),
+        SizedBox(height: imageLabelGap),
+        SizedBox(
+          height: labelHeight,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Text(
+              name,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: compact ? 10 : 11,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.headingColor,
+              ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

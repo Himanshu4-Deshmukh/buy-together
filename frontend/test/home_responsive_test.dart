@@ -108,7 +108,7 @@ void main() {
     });
 
     for (final width in [320.0, 360.0, 390.0, 430.0]) {
-      await tester.binding.setSurfaceSize(Size(width, 820));
+      await tester.binding.setSurfaceSize(Size(width, 800));
       await tester.pumpWidget(
         ChangeNotifierProvider.value(
           value: auth,
@@ -161,7 +161,7 @@ void main() {
       expect(categoryCardSize.height, categoryCardSize.width);
       expect(
         tester.getSize(find.byKey(const ValueKey('my-slot-slot-1'))).height,
-        sharedCardHeight,
+        100,
       );
       expect(
         tester
@@ -219,9 +219,10 @@ void main() {
       final bottomNavigationTop =
           tester.getRect(find.byType(BottomNavigationBar)).top;
       expect(
-        slotCardBottom,
+        slotCardBottom + 4,
         lessThanOrEqualTo(bottomNavigationTop),
-        reason: 'My Slots cards stay above bottom navigation at $width dp',
+        reason:
+            'My Slots cards keep their bottom corners and shadow above navigation at $width dp',
       );
 
       final categoryGrid = find.byType(GridView);
@@ -237,6 +238,34 @@ void main() {
           findsOneWidget,
           reason: 'Category $name is visible at width: $width',
         );
+      }
+      const categoryImages = {
+        'automobile': 'Assets/category/automobile.png',
+        'property-buying': 'Assets/category/properties.png',
+        'electronics-gadgets': 'Assets/category/electronics.png',
+        'construction-material': 'Assets/category/construction_material.png',
+      };
+      const categoryLabels = {
+        'automobile': 'Automobile',
+        'property-buying': 'Properties',
+        'electronics-gadgets': 'Electronics',
+        'construction-material': 'Construction Material',
+      };
+      for (final entry in categoryImages.entries) {
+        final card = find.byKey(ValueKey('home-category-${entry.key}'));
+        final cardRect = tester.getRect(card);
+        expect(cardRect.height, cardRect.width);
+        final label = find.descendant(
+          of: categoryGrid,
+          matching: find.text(categoryLabels[entry.key]!),
+        );
+        expect(tester.getTopLeft(label).dy, greaterThan(cardRect.bottom));
+        final image = tester.widget<Image>(
+          find.byKey(ValueKey('home-category-image-${entry.key}')),
+        );
+        expect((image.image as AssetImage).assetName, entry.value);
+        expect(image.fit, BoxFit.contain);
+        expect(image.alignment, Alignment.center);
       }
 
       final categoryTops = [

@@ -305,7 +305,7 @@ class _PropertyTile extends StatelessWidget {
                     height: 84,
                     child: _PropertyImage(
                       property: property,
-                      fit: BoxFit.contain,
+                      fit: BoxFit.cover,
                     ),
                   ),
                 ),

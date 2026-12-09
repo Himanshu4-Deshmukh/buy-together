@@ -34,11 +34,13 @@ dev_dependencies:
 
 flutter_native_splash:
   color: "#0F3D2E"
+  image: Assets/brand_logo/buy_together_logo.png
   ios: true
   web: false
   android_12:
     color: "#0F3D2E"
     icon_background_color: "#0F3D2E"
+    image: Assets/brand_logo/buy_together_logo.png
 
 
 flutter:
@@ -50,6 +52,11 @@ flutter:
     - Assets/SubCategories/
     - Assets/Products/
     - Assets/Images/
+    - Assets/brand_logo/buy_together_logo.png
+    - Assets/category/automobile.png
+    - Assets/category/properties.png
+    - Assets/category/electronics.png
+    - Assets/category/construction_material.png
 
 
   fonts:

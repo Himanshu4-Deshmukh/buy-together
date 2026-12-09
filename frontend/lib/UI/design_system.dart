@@ -146,24 +146,20 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: AppMotion.normal,
+    return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.emerald, AppColors.emeraldLight],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
         borderRadius: BorderRadius.circular(size * 0.28),
-        border: Border.all(color: AppColors.goldHairline, width: 1),
         boxShadow: showShadow ? AppElevation.soft : null,
       ),
-      child: Icon(
-        AppIcons.handshake,
-        color: AppColors.gold,
-        size: size * 0.52,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.28),
+        child: Image.asset(
+          'Assets/brand_logo/buy_together_logo.png',
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+        ),
       ),
     );
   }

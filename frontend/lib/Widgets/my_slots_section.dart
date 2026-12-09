@@ -5,13 +5,15 @@ import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../core/my_slots_refresh.dart';
 import '../core/network/api_client.dart';
-import '../ui/design_system.dart' show AppDimensions;
 import 'my_slot_card.dart';
 
 typedef MySlotsFetcher = Future<Map<String, dynamic>> Function({
   String? cursor,
   int? limit,
 });
+
+const double _compactSlotCardHeight = 100;
+const double _compactSlotViewportHeight = _compactSlotCardHeight + 8;
 
 Future<Map<String, dynamic>> fetchMySlotsPage(
     {String? cursor, int? limit}) async {
@@ -142,7 +144,7 @@ class _MySlotsSectionState extends State<MySlotsSection> {
                       fontWeight: FontWeight.w800)),
             ),
             SizedBox(
-              height: compact ? AppDimensions.homeFeatureCardHeight : 152,
+              height: compact ? _compactSlotViewportHeight : 152,
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 scrollDirection: Axis.horizontal,
@@ -213,7 +215,7 @@ class _MySlotsSectionState extends State<MySlotsSection> {
                 ),
               ),
               SizedBox(
-                height: compact ? AppDimensions.homeFeatureCardHeight : 152,
+                height: compact ? _compactSlotViewportHeight : 152,
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
@@ -222,16 +224,18 @@ class _MySlotsSectionState extends State<MySlotsSection> {
                       SizedBox(width: compact ? 8 : 10),
                   itemBuilder: (context, index) {
                     final slot = _slots[index];
-                    return MySlotCard(
-                      key: ValueKey('my-slot-${slot['_id'] ?? index}'),
-                      slot: slot,
-                      now: _clockNow.add(_serverOffset),
-                      horizontal: !compact,
-                      compact: compact,
-                      cardWidth: itemWidth,
-                      cardHeight:
-                          compact ? AppDimensions.homeFeatureCardHeight : null,
-                      onTap: () => openMySlot(context, slot),
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: MySlotCard(
+                        key: ValueKey('my-slot-${slot['_id'] ?? index}'),
+                        slot: slot,
+                        now: _clockNow.add(_serverOffset),
+                        horizontal: !compact,
+                        compact: compact,
+                        cardWidth: itemWidth,
+                        cardHeight: compact ? _compactSlotCardHeight : null,
+                        onTap: () => openMySlot(context, slot),
+                      ),
                     );
                   },
                 ),
