@@ -25,9 +25,7 @@ class PropertiesSection extends StatelessWidget {
         final tileHeight =
             compact ? AppDimensions.homeFeatureCardHeight : 100.0;
         final tileWidth = compact
-            ? (constraints.maxWidth < 360
-                ? constraints.maxWidth - 118
-                : 242.0)
+            ? (constraints.maxWidth < 360 ? constraints.maxWidth - 119 : 241.0)
             : 268.0;
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -305,7 +303,10 @@ class _PropertyTile extends StatelessWidget {
                     key: ValueKey('featured-property-image-${property.id}'),
                     width: 84,
                     height: 84,
-                    child: _PropertyImage(property: property),
+                    child: _PropertyImage(
+                      property: property,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -357,10 +358,15 @@ class _PropertyTile extends StatelessWidget {
 }
 
 class _PropertyImage extends StatelessWidget {
-  const _PropertyImage({required this.property, this.placeholderIconSize = 28});
+  const _PropertyImage({
+    required this.property,
+    this.placeholderIconSize = 28,
+    this.fit = BoxFit.cover,
+  });
 
   final PropertyAd property;
   final double placeholderIconSize;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -369,7 +375,7 @@ class _PropertyImage extends StatelessWidget {
       final uri = Uri.parse(apiBaseUrl).resolve(imageUrl);
       return Image.network(
         uri.toString(),
-        fit: BoxFit.cover,
+        fit: fit,
         errorBuilder: (_, __, ___) => _placeholder(),
       );
     }
@@ -377,7 +383,7 @@ class _PropertyImage extends StatelessWidget {
     if (asset == null || asset.isEmpty) return _placeholder();
     return Image.asset(
       asset,
-      fit: BoxFit.cover,
+      fit: fit,
       errorBuilder: (_, __, ___) => _placeholder(),
     );
   }

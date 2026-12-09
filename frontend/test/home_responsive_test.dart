@@ -156,12 +156,9 @@ void main() {
         sharedCardHeight,
         reason: 'Featured property card matches the shared mobile height',
       );
-      expect(
-        tester
-            .getSize(find.byKey(const ValueKey('home-category-automobile')))
-            .height,
-        sharedCardHeight,
-      );
+      final categoryCardSize = tester
+          .getSize(find.byKey(const ValueKey('home-category-automobile')));
+      expect(categoryCardSize.height, categoryCardSize.width);
       expect(
         tester.getSize(find.byKey(const ValueKey('my-slot-slot-1'))).height,
         sharedCardHeight,
@@ -170,7 +167,7 @@ void main() {
         tester
             .getSize(find.byKey(const ValueKey('featured-property-property-1')))
             .width,
-        width < 360 ? width - 118 : 242,
+        width < 360 ? width - 119 : 241,
       );
       final secondImageRect = tester.getRect(
         find.byKey(const ValueKey('featured-property-image-property-2')),
@@ -216,6 +213,15 @@ void main() {
         tester.getTopLeft(firstSlot).dy,
         closeTo(tester.getTopLeft(secondSlot).dy, 1),
         reason: 'Two slot cards share a row at $width dp',
+      );
+      final slotCardBottom =
+          tester.getRect(find.byKey(const ValueKey('my-slot-slot-1'))).bottom;
+      final bottomNavigationTop =
+          tester.getRect(find.byType(BottomNavigationBar)).top;
+      expect(
+        slotCardBottom,
+        lessThanOrEqualTo(bottomNavigationTop),
+        reason: 'My Slots cards stay above bottom navigation at $width dp',
       );
 
       final categoryGrid = find.byType(GridView);

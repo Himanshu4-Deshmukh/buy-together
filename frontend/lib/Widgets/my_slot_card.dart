@@ -97,7 +97,7 @@ class MySlotCard extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: compact ? 11 : 12, color: secondary),
         ),
-        SizedBox(height: compact ? 5 : 9),
+        SizedBox(height: compact ? 4 : 9),
         if (status == 'OPEN') ...[
           Text(
             '${((slot['currentDiscountPercent'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}% today',
@@ -144,7 +144,7 @@ class MySlotCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: Padding(
-            padding: EdgeInsets.all(compact ? 9 : 13),
+            padding: EdgeInsets.all(compact ? 7 : 13),
             child: content,
           ),
         ),

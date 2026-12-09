@@ -623,9 +623,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           final compact = constraints.maxWidth < 600;
           final narrow = constraints.maxWidth < 380;
           final ultraNarrow = constraints.maxWidth < 260;
-          final horizontalPadding = compact ? (ultraNarrow ? 8.0 : 12.0) : AppSpacing.xl;
+          final horizontalPadding =
+              compact ? (ultraNarrow ? 8.0 : 12.0) : AppSpacing.xl;
           final illustrationSize = compact
-              ? (ultraNarrow ? 34.0 : narrow ? 52.0 : 60.0)
+              ? (ultraNarrow
+                  ? 34.0
+                  : narrow
+                      ? 52.0
+                      : 60.0)
               : 88.0;
           return Padding(
             padding: EdgeInsets.fromLTRB(
@@ -674,7 +679,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
-                        SizedBox(height: compact ? (ultraNarrow ? 2 : 3) : AppSpacing.md),
+                        SizedBox(
+                            height: compact
+                                ? (ultraNarrow ? 2 : 3)
+                                : AppSpacing.md),
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
@@ -695,17 +703,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                               : 21)
                                   : 32,
                               fontWeight: FontWeight.w600,
-                              fontVariations: const [FontVariation('wght', 600)],
+                              fontVariations: const [
+                                FontVariation('wght', 600)
+                              ],
                               height: 1.05,
                               letterSpacing: compact ? -0.55 : -0.8,
                             ),
                           ),
                         ),
-                        SizedBox(height: compact ? (ultraNarrow ? 2 : 3) : AppSpacing.md),
+                        SizedBox(
+                            height: compact
+                                ? (ultraNarrow ? 2 : 3)
+                                : AppSpacing.md),
                         Text(
                           'Join a slot and unlock a better discount with\nevery passing day.',
                           maxLines: ultraNarrow ? 3 : null,
-                          overflow: ultraNarrow ? TextOverflow.ellipsis : TextOverflow.clip,
+                          overflow: ultraNarrow
+                              ? TextOverflow.ellipsis
+                              : TextOverflow.clip,
                           style: TextStyle(
                             color: AppColors.goldPale,
                             fontSize: compact ? (ultraNarrow ? 9 : 10) : 13,
@@ -733,14 +748,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     child: Icon(
                       AppIcons.groups,
                       size: compact
-                          ? (ultraNarrow ? 22 : narrow ? 30 : 34)
+                          ? (ultraNarrow
+                              ? 22
+                              : narrow
+                                  ? 30
+                                  : 34)
                           : 42,
                       color: AppColors.gold,
                     ),
                   ),
                 ],
               ),
-            ),
+            ),0
           );
         },
       );
@@ -775,17 +794,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 600) {
+          final categoryCardSize = (constraints.maxWidth - 36) / 4;
           return Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, AppSpacing.md),
             child: GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: shopCategories.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 4,
                 crossAxisSpacing: 4,
                 mainAxisSpacing: 6,
-                mainAxisExtent: AppDimensions.homeFeatureCardHeight,
+                mainAxisExtent: categoryCardSize,
               ),
               itemBuilder: (context, index) =>
                   _categoryCard(shopCategories[index], compact: true),
