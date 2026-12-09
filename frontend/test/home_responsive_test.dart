@@ -107,7 +107,7 @@ void main() {
       tester.binding.setSurfaceSize(null);
     });
 
-    for (final width in [360.0, 390.0, 430.0]) {
+    for (final width in [320.0, 360.0, 390.0, 430.0]) {
       await tester.binding.setSurfaceSize(Size(width, 820));
       await tester.pumpWidget(
         ChangeNotifierProvider.value(
@@ -170,12 +170,18 @@ void main() {
         tester
             .getSize(find.byKey(const ValueKey('featured-property-property-1')))
             .width,
-        250,
+        width < 360 ? width - 118 : 242,
       );
       final secondImageRect = tester.getRect(
         find.byKey(const ValueKey('featured-property-image-property-2')),
       );
       expect(secondImageRect.left, lessThan(width));
+      expect(
+        secondImageRect.right,
+        lessThanOrEqualTo(width - 8),
+        reason:
+            'The full second property image has an 8dp edge margin at $width dp',
+      );
       expect(
         secondImageRect.right.clamp(0, width) - secondImageRect.left,
         greaterThan(40),

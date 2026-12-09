@@ -24,7 +24,11 @@ class PropertiesSection extends StatelessWidget {
         final compact = constraints.maxWidth < 600;
         final tileHeight =
             compact ? AppDimensions.homeFeatureCardHeight : 100.0;
-        final tileWidth = compact ? 250.0 : 268.0;
+        final tileWidth = compact
+            ? (constraints.maxWidth < 360
+                ? constraints.maxWidth - 118
+                : 242.0)
+            : 268.0;
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Column(
@@ -72,7 +76,15 @@ class PropertiesSection extends StatelessWidget {
                 height: tileHeight,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+                  padding: EdgeInsets.fromLTRB(
+                    compact ? 8 : 16,
+                    0,
+                    16,
+                    0,
+                  ),
                   itemCount: properties.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 10),
                   itemBuilder: (context, index) => _PropertyTile(

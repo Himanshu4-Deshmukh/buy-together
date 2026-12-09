@@ -1379,13 +1379,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   IconData _categoryIcon(String slug) {
     switch (slug) {
       case 'automobile':
-        return AppIcons.mapPin;
+        return AppIcons.car;
       case 'electronics-gadgets':
-        return AppIcons.sparkles;
+        return AppIcons.smartphone;
       case 'machinery':
         return AppIcons.package;
       case 'construction-material':
-        return AppIcons.tag;
+        return AppIcons.buildingMaterials;
       case 'property-buying':
         return AppIcons.home;
       case 'flat':

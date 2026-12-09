@@ -12,17 +12,15 @@ import { Model } from 'mongoose';
 import { Namespace, Socket } from 'socket.io';
 import { User } from '../database/schemas/marketplace.schemas';
 import { WorkflowRealtimeService } from './workflow-realtime.service';
+import { createCorsOptions } from '../cors-options';
 
 @Injectable()
 @WebSocketGateway({
   namespace: '/workflow',
-  cors: {
-    origin: (process.env.FRONTEND_URL ?? '')
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean),
-    credentials: true,
-  },
+  cors: createCorsOptions(
+    process.env.FRONTEND_URL,
+    process.env.CORS_ALLOW_LOCALHOST?.toLowerCase() === 'true',
+  ),
 })
 export class WorkflowGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect

@@ -77,6 +77,9 @@ class AppIcons {
   static const IconData search = LucideIcons.search;
   static const IconData filter = LucideIcons.slidersHorizontal;
   static const IconData mapPin = LucideIcons.mapPin;
+  static const IconData car = LucideIcons.carFront;
+  static const IconData smartphone = LucideIcons.smartphone;
+  static const IconData buildingMaterials = LucideIcons.brickWall;
   static const IconData clock = LucideIcons.clock3;
   static const IconData calendar = LucideIcons.calendarDays;
   static const IconData sparkles = LucideIcons.sparkles;
