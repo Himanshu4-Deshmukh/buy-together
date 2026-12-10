@@ -13,7 +13,9 @@ import 'Screens/admin/admin_slot_detail_screen.dart';
 import 'Screens/admin/admin_bookings_screen.dart';
 import 'Screens/admin/admin_activity_screen.dart';
 import 'Screens/admin/admin_token_payments_screen.dart';
+import 'Screens/admin/automobile_admin_screen.dart';
 import 'Screens/admin/access_screen.dart';
+import 'Screens/automobile_booking_flow_screen.dart';
 import 'Screens/bookings_screen.dart';
 import 'Screens/token_payments_screen.dart';
 import 'Screens/construction_materials_screen.dart';
@@ -38,6 +40,27 @@ import 'ui/design_system.dart';
 class AppRouter {
   static Route<dynamic> generateRoute(RouteSettings settings) {
     final args = settings.arguments;
+    final automobileBookingRoute = RegExp(
+      r'^/bookings/([^/]+)/auto(?:/(\d+))?$',
+    ).firstMatch(settings.name ?? '');
+    if (automobileBookingRoute != null) {
+      return _page(
+        settings,
+        AutomobileBookingFlowScreen(
+          bookingId: automobileBookingRoute.group(1)!,
+          stepIndex: int.tryParse(automobileBookingRoute.group(2) ?? ''),
+        ),
+      );
+    }
+    final automobileAdminRoute = RegExp(
+      r'^/admin/automobile-bookings(?:/([^/]+))?$',
+    ).firstMatch(settings.name ?? '');
+    if (automobileAdminRoute != null) {
+      return _page(
+        settings,
+        AutomobileAdminScreen(bookingId: automobileAdminRoute.group(1)),
+      );
+    }
     switch (settings.name) {
       case '/onboarding':
         return _page(settings, const OnboardingScreen());

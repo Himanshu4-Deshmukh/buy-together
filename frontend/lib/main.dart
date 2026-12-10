@@ -11,6 +11,7 @@ import 'package:ecom/app_theme.dart';
 import 'package:ecom/route_generator.dart';
 import 'package:ecom/Services/Providers/auth.provider.dart';
 import 'package:ecom/core/deep_links/slot_deep_link.dart';
+import 'package:ecom/core/automobile_flow.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -113,7 +114,10 @@ class _MainAppState extends State<MainApp> {
           ? '/'
           : widget.authProvider.isAdmin
               ? '/admin'
-              : '/home',
+              : automobileBuyingFlowEnabled &&
+                      widget.authProvider.canManageAutomobileBookings
+                  ? '/admin/automobile-bookings'
+                  : '/home',
       theme: AppTheme.appTHeme,
       darkTheme: AppTheme.appTHeme,
       themeMode: ThemeMode.light,

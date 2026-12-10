@@ -47,10 +47,6 @@ flutter:
   uses-material-design: true
   assets:
     - Assets/
-    - Assets/cimgs/
-    - Assets/Categories/
-    - Assets/SubCategories/
-    - Assets/Products/
     - Assets/Images/
     - Assets/brand_logo/buy_together_logo.png
     - Assets/category/automobile.png

@@ -8,12 +8,14 @@ import { currentDiscountPercent, effectiveFinalDiscountPercent, formatDiscountPe
 import { lastJoinDateFromDeadline, normalizeSlotDeadline } from './deadline.util';
 import { presentSlot } from './slot-public.util';
 import { WorkflowRealtimeService } from '../realtime/workflow-realtime.service';
+import { automobileBuyingFlowEnabled, CATEGORY_FLOWS } from '../automobile/automobile.config';
 
 @Injectable()
 export class SlotsService {
   private readonly baseDiscountPercent: number;
   private readonly configuredFinalDiscountPercent: number;
   private readonly discountRevealDelayDays: number;
+  private readonly automobileFlowEnabled: boolean;
 
   constructor(
     @InjectModel(Slot.name) private readonly slots: Model<Slot>,
@@ -28,6 +30,7 @@ export class SlotsService {
     this.baseDiscountPercent = this.configPercent(config, 'BASE_DISCOUNT_PERCENT', 1);
     this.configuredFinalDiscountPercent = this.configPercent(config, 'FINAL_DISCOUNT_PERCENT', 1.5);
     this.discountRevealDelayDays = this.configDays(config, 'DISCOUNT_REVEAL_DELAY_DAYS', 7);
+    this.automobileFlowEnabled = automobileBuyingFlowEnabled(config.get<string>('AUTOMOBILE_BUYING_FLOW'));
   }
 
   async list(categoryId?: string, city?: string, userId?: string) {
@@ -290,24 +293,31 @@ export class SlotsService {
     return { processed };
   }
 
-  async closeOne(slotId: string, now = new Date()) {
+  async closeAndFinalize(slotId: string, finalDiscount?: number, now = new Date()) {
+    const didProcess = await this.closeOne(slotId, now, { requireExpired: false, finalDiscount, rejectClosed: true });
+    return { closed: didProcess };
+  }
+
+  async closeOne(slotId: string, now = new Date(), options: { requireExpired?: boolean; finalDiscount?: number; rejectClosed?: boolean } = {}) {
     const session = await this.slots.db.startSession();
     try {
       let didProcess = false;
       await this.inTransactionOrFallback(session, async (activeSession) => {
-        const options: any = activeSession ? { new: true, session } : { new: true };
-        const due: any = await this.slots.findOne({ _id: slotId, status: SlotStatus.OPEN, deadline: { $lte: now } }).session(activeSession ?? null).lean();
+        const updateOptions: any = activeSession ? { new: true, session: activeSession } : { new: true };
+        const dueFilter: any = { _id: slotId, status: SlotStatus.OPEN };
+        if (options.requireExpired !== false) dueFilter.deadline = { $lte: now };
+        const due: any = await this.slots.findOne(dueFilter).session(activeSession ?? null).lean();
         let slot: any;
         let members: any[] | undefined;
         if (due) {
           members = await this.members.find({ slotId }).session(activeSession ?? null).lean();
           const minimum = Number(due.minParticipants ?? 1);
-          if (members.length < minimum) {
+          if (options.requireExpired !== false && members.length < minimum) {
             const cancelReason = `Minimum of ${minimum} participants was not reached during the buying period.`;
             slot = await this.slots.findOneAndUpdate(
-              { _id: slotId, status: SlotStatus.OPEN, deadline: { $lte: now } },
+              dueFilter,
               { $set: { status: SlotStatus.CANCELLED, cancelReason, cancelledAt: now, participantCount: members.length } },
-              options,
+              updateOptions,
             );
             if (!slot) return;
             await this.notifyCancelledMembers(slot, members, activeSession);
@@ -321,17 +331,37 @@ export class SlotsService {
           }
           const product = await this.getProduct(due, activeSession);
           const propertyWorkflow = await this.isPropertyWorkflow(due.categoryId, activeSession);
-          const lockedDiscountPercent = this.effectiveFinal(product?.maxDiscountPercent, due.discountTargetPercent);
+          const maxAllowed = Number(product?.maxDiscountPercent ?? due.discountTargetPercent ?? 100);
+          if (options.finalDiscount !== undefined && options.finalDiscount > maxAllowed) {
+            throw new BadRequestException(`Final discount cannot exceed ${maxAllowed}%`);
+          }
+          const lockedDiscountPercent = options.finalDiscount ?? (options.requireExpired === false
+            ? currentDiscountPercent(now, due.createdAt, due.deadline, this.baseDiscountPercent, this.effectiveFinal(product?.maxDiscountPercent, due.discountTargetPercent))
+            : this.effectiveFinal(product?.maxDiscountPercent, due.discountTargetPercent));
           slot = await this.slots.findOneAndUpdate(
-            { _id: slotId, status: SlotStatus.OPEN, deadline: { $lte: now } },
+            dueFilter,
             { $set: {
               status: SlotStatus.CLOSED,
               closedAt: now,
               discountRevealAt: this.discountRevealAt(now),
               lockedDiscountPercent,
-            } }, options,
+            } }, updateOptions,
           );
+          if (!slot && options.rejectClosed) {
+            const existing = await this.slots.findById(slotId).session(activeSession ?? null).lean();
+            if (!existing) throw new NotFoundException('Slot not found');
+            if (existing.status === SlotStatus.CLOSED) throw new ConflictException('Slot is already CLOSED');
+            if (existing.status === SlotStatus.CANCELLED) throw new ConflictException('Slot is already CANCELLED');
+            throw new ConflictException('Slot is not OPEN');
+          }
         } else {
+          if (options.rejectClosed) {
+            const existing = await this.slots.findById(slotId).session(activeSession ?? null).lean();
+            if (!existing) throw new NotFoundException('Slot not found');
+            if (existing.status === SlotStatus.CLOSED) throw new ConflictException('Slot is already CLOSED');
+            if (existing.status === SlotStatus.CANCELLED) throw new ConflictException('Slot is already CANCELLED');
+            throw new ConflictException('Slot is not OPEN');
+          }
           slot = await this.slots.findOne({ _id: slotId, status: SlotStatus.CLOSED, bookingsCreatedAt: { $exists: false } }).session(activeSession ?? null).lean();
           if (!slot) {
             slot = await this.slots.findOne({ _id: slotId, status: SlotStatus.CANCELLED, cancellationNotifiedAt: { $exists: false } }).session(activeSession ?? null).lean();
@@ -361,7 +391,7 @@ export class SlotsService {
         const count = members.length;
         const propertyWorkflow = await this.isPropertyWorkflow(slot.categoryId, activeSession);
         const product = await this.getProduct(slot, activeSession);
-        const lockedDiscountPercent = slot.lockedDiscountPercent ?? this.effectiveFinal(product?.maxDiscountPercent, slot.discountTargetPercent);
+        const lockedDiscountPercent = slot.lockedDiscountPercent ?? options.finalDiscount ?? this.effectiveFinal(product?.maxDiscountPercent, slot.discountTargetPercent);
         const bookingFields = (member: any) => {
           const originalPrice = slot.unitPrice ?? (product?.regularPrice == null ? undefined : Number(product.regularPrice));
           const finalPrice = originalPrice == null ? undefined : originalPrice * member.quantityPerUser * (1 - lockedDiscountPercent / 100);
@@ -399,12 +429,20 @@ export class SlotsService {
 
   private async enrich(slot: any, now: Date) {
     const product = await this.getProduct(slot);
+    const automobileFlowKey = slot.categoryId?.slug === 'automobile'
+      ? CATEGORY_FLOWS.automobile
+      : undefined;
     const finalPercent = slot.lockedDiscountPercent ?? this.effectiveFinal(product?.maxDiscountPercent, slot.discountTargetPercent);
     const currentPercent = slot.status === SlotStatus.OPEN
       ? currentDiscountPercent(now, slot.createdAt, slot.deadline, this.baseDiscountPercent, finalPercent)
       : null;
     return {
       ...presentSlot(slot),
+      ...(this.automobileFlowEnabled &&
+          automobileFlowKey && {
+            automobileFlowEnabled: true,
+            automobileFlowKey,
+          }),
       lastJoinDate: slot.lastJoinDate ?? lastJoinDateFromDeadline(slot.deadline),
       participantCount: Number(slot.participantCount ?? 0),
       minParticipants: Number(slot.minParticipants ?? 1),

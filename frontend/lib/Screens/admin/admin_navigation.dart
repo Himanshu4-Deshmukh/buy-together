@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../Services/Providers/auth.provider.dart';
+import '../../core/automobile_flow.dart';
 import '../../ui/design_system.dart';
 
 class AdminNavigation extends StatelessWidget {
@@ -27,6 +30,22 @@ class AdminNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final entries = <(IconData, String, String, int)>[];
+    if (auth.isAdmin) {
+      for (var index = 0; index < _items.length; index++) {
+        entries.add((_items[index].$1, _items[index].$2, _routes[index], index));
+      }
+    }
+    if (automobileBuyingFlowEnabled && auth.canManageAutomobileBookings) {
+      entries.add((
+        Icons.directions_car_outlined,
+        'Automobile',
+        '/admin/automobile-bookings',
+        7,
+      ));
+    }
+    if (entries.isEmpty) return const SizedBox.shrink();
     return SafeArea(
       top: false,
       child: Container(
@@ -44,8 +63,8 @@ class AdminNavigation extends StatelessWidget {
             if (constraints.maxWidth >= 720) {
               return Row(
                 children: [
-                  for (var index = 0; index < _items.length; index++)
-                    Expanded(child: _destination(context, index)),
+                  for (final entry in entries)
+                    Expanded(child: _destination(context, entry)),
                 ],
               );
             }
@@ -53,8 +72,8 @@ class AdminNavigation extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (var index = 0; index < _items.length; index++)
-                    SizedBox(width: 94, child: _destination(context, index)),
+                  for (final entry in entries)
+                    SizedBox(width: 94, child: _destination(context, entry)),
                 ],
               ),
             );
@@ -64,19 +83,19 @@ class AdminNavigation extends StatelessWidget {
     );
   }
 
-  Widget _destination(BuildContext context, int index) {
-    final selected = index == currentIndex;
+  Widget _destination(BuildContext context, (IconData, String, String, int) entry) {
+    final selected = entry.$4 == currentIndex;
     return Semantics(
       button: true,
       selected: selected,
-      label: _items[index].$2,
+      label: entry.$2,
       child: Tooltip(
-        message: _items[index].$2,
+        message: entry.$2,
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.md),
           onTap: selected
               ? null
-              : () => Navigator.pushReplacementNamed(context, _routes[index]),
+              : () => Navigator.pushReplacementNamed(context, entry.$3),
           child: AnimatedContainer(
             duration: AppMotion.fast,
             curve: AppMotion.curve,
@@ -91,13 +110,13 @@ class AdminNavigation extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  _items[index].$1,
+                  entry.$1,
                   size: 20,
                   color: selected ? AppColors.emerald : AppColors.captionColor,
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  _items[index].$2,
+                  entry.$2,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(

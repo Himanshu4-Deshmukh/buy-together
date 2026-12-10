@@ -1,6 +1,7 @@
 import 'package:ecom/Screens/slot_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 Map<String, dynamic> slotData({
   String status = 'OPEN',
@@ -62,6 +63,10 @@ Future<void> pumpSlot(WidgetTester tester, Map<String, dynamic> slot,
 }
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('en_IN');
+  });
+
   testWidgets('not joined open slot shows Join slot', (tester) async {
     await pumpSlot(tester, slotData());
     expect(find.text('Join slot'), findsOneWidget);
@@ -86,6 +91,7 @@ void main() {
       (tester) async {
     await pumpSlot(tester,
         slotData(status: 'CLOSED', isMember: false, myBookingId: 'booking-1'));
+    expect(find.text('What happens next'), findsNothing);
     expect(find.text('View my booking'), findsOneWidget);
     expect(find.text('Join slot'), findsNothing);
     expect(
@@ -93,6 +99,19 @@ void main() {
             'Buying period ended. Your final discount will appear in My Bookings by'),
         findsOneWidget);
     expect(find.textContaining('1.50%'), findsNothing);
+  });
+
+  testWidgets('automobile slot shows the dedicated next-steps overview',
+      (tester) async {
+    final slot = slotData(status: 'CLOSED', myBookingId: 'booking-1')
+      ..['categoryId'] = {'name': 'Automobile', 'slug': 'automobile'}
+      ..['automobileFlowEnabled'] = true;
+    await pumpSlot(tester, slot);
+
+    expect(find.text('What happens next'), findsOneWidget);
+    expect(find.text('Booking received'), findsOneWidget);
+    expect(find.text('Delivery'), findsOneWidget);
+    expect(find.text('Your discount today'), findsOneWidget);
   });
 
   testWidgets('cancelled slot shows its reason and no join action',

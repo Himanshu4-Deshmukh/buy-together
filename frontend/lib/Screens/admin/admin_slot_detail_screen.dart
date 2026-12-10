@@ -92,6 +92,29 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
     );
   }
 
+  Future<void> _closeAndFinalize() async {
+    final values = await showDialog<Map<String, double>?>(
+      context: context,
+      builder: (_) => _CloseSlotDialog(
+        currentDiscount:
+            (_slot['currentDiscountPercent'] as num?)?.toDouble() ?? 0,
+        maxAllowed:
+            ((_slot['productId'] as Map?)?['maxDiscountPercent'] as num?)
+                    ?.toDouble() ??
+                (_slot['discountTargetPercent'] as num?)?.toDouble() ??
+                100,
+      ),
+    );
+    if (values == null) return;
+    await _performAction(
+      () => widget.api.post(
+        '/admin/slots/${widget.slotId}/close',
+        data: values,
+      ),
+      'Slot closed and bookings finalized.',
+    );
+  }
+
   Future<void> _setFinalDiscount() async {
     final percent = await showDialog<double>(
       context: context,
@@ -356,6 +379,15 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
                           ),
                         if (_slot['status'] == 'OPEN') ...[
                           const SizedBox(height: AppSpacing.md),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Theme.of(context).colorScheme.primary,
+                            ),
+                            onPressed: _busy ? null : _closeAndFinalize,
+                            icon: const Icon(Icons.check_circle_outline),
+                            label: const Text('Close & Finalize'),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
                           FilledButton.tonalIcon(
                             onPressed: _busy ? null : _cancelSlot,
                             icon: const Icon(Icons.cancel_outlined),
@@ -445,6 +477,88 @@ class _AdminSlotDetailContentState extends State<_AdminSlotDetailContent> {
                       ],
                     ),
                   ),
+      );
+}
+
+class _CloseSlotDialog extends StatefulWidget {
+  const _CloseSlotDialog({
+    required this.currentDiscount,
+    required this.maxAllowed,
+  });
+  final double currentDiscount;
+  final double maxAllowed;
+
+  @override
+  State<_CloseSlotDialog> createState() => _CloseSlotDialogState();
+}
+
+class _CloseSlotDialogState extends State<_CloseSlotDialog> {
+  late final TextEditingController _controller;
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Close & finalize slot?'),
+        content: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Current discount: ${widget.currentDiscount.toStringAsFixed(2)}%',
+              ),
+              TextFormField(
+                controller: _controller,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Final discount % (optional)',
+                ),
+                validator: (value) {
+                  if ((value ?? '').trim().isEmpty) return null;
+                  final parsed = double.tryParse(value!.trim());
+                  if (parsed == null ||
+                      parsed < 0 ||
+                      parsed > widget.maxAllowed) {
+                    return 'Enter a number from 0 to ${widget.maxAllowed}.';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep open'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!_formKey.currentState!.validate()) return;
+              final value = _controller.text.trim();
+              Navigator.pop(
+                context,
+                value.isEmpty
+                    ? <String, double>{}
+                    : {'finalDiscount': double.parse(value)},
+              );
+            },
+            child: const Text('Close & Finalize'),
+          ),
+        ],
       );
 }
 

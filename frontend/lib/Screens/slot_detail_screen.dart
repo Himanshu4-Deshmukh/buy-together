@@ -8,6 +8,7 @@ import 'bookings_screen.dart';
 import '../core/network/api_client.dart';
 import '../core/construction_materials.dart';
 import '../core/my_slots_refresh.dart';
+import '../core/automobile_flow.dart';
 import '../core/utils/deadline_format.dart';
 import '../ui/design_system.dart';
 
@@ -318,10 +319,54 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
   Future<void> _openBooking() async {
     final category = _slot?['categoryId'];
     final categoryName = category is Map ? category['name']?.toString() : null;
+    final bookingId = _slot?['myBookingId']?.toString();
+    if (automobileBuyingFlowEnabled &&
+        _slot?['automobileFlowEnabled'] == true &&
+        isAutomobileCategory(category) &&
+        bookingId != null &&
+        bookingId.isNotEmpty) {
+      await Navigator.pushNamed(context, '/bookings/$bookingId/auto');
+      return;
+    }
     final route =
         BookingsScreen.routeForCategoryName(categoryName) ?? '/bookings';
     await Navigator.pushNamed(context, route,
-        arguments: _slot?['myBookingId']?.toString());
+        arguments: bookingId);
+  }
+
+  Widget _automobileNextSteps(Map<String, dynamic> slot) {
+    final closed = slot['status'] == 'CLOSED';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'What happens next',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            const Text(
+              'Once the buying period ends, follow your plan, vehicle, finance, paperwork and delivery updates in one place.',
+            ),
+            if (closed) ...[
+              const SizedBox(height: AppSpacing.md),
+              for (var index = 0; index < automobileFlowLabels.length; index++)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    radius: 13,
+                    child: Text('${index + 1}'),
+                  ),
+                  title: Text(automobileFlowLabels[index]),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _joinOrConfirm(Map<String, dynamic> slot) async {
@@ -668,6 +713,9 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
     final categoryName =
         category is Map ? category['name']?.toString().trim() : null;
     final status = slot?['status']?.toString();
+    final showAutomobileFlow = automobileBuyingFlowEnabled &&
+        slot?['automobileFlowEnabled'] == true &&
+        isAutomobileCategory(category);
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -796,6 +844,10 @@ class _SlotDetailScreenState extends State<SlotDetailScreen> {
                           if (status == 'CLOSED') ...[
                             const SizedBox(height: AppSpacing.md),
                             _closedPeriodInfo(slot),
+                          ],
+                          if (showAutomobileFlow) ...[
+                            const SizedBox(height: AppSpacing.md),
+                            _automobileNextSteps(slot),
                           ],
                           if (slot['isMember'] == true &&
                               slot['status'] == 'OPEN') ...[

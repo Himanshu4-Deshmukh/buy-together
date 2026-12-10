@@ -27,6 +27,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         UserRole.superAdmin => Colors.purple,
         UserRole.admin => Colors.red,
         UserRole.seller => Colors.orange,
+        UserRole.automobileAdmin => Colors.indigo,
+        UserRole.automobileDealer => Colors.teal,
         UserRole.customer => Colors.green,
       };
 

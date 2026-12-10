@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/network/workflow_realtime_client.dart';
 import '../core/construction_materials.dart';
+import '../core/automobile_flow.dart';
 import '../core/utils/deadline_format.dart';
 import '../ui/design_system.dart';
 
@@ -219,6 +220,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
         ? categoryData['name']?.toString() ?? 'Group booking'
         : 'Group booking';
     final bookingName = booking['productName']?.toString() ?? 'Booking';
+    final automobile = booking['automobile'];
+    if (automobileBuyingFlowEnabled &&
+        categoryFlows.containsKey('automobile') &&
+        isAutomobileCategory(categoryData) &&
+        automobile is Map &&
+        automobile['flowKey'] == categoryFlows['automobile']) {
+      return _automobileBookingCard(booking, Map<String, dynamic>.from(automobile));
+    }
     final slot = booking['slotId'];
     final material = slot is Map
         ? ConstructionMaterial.byKey(slot['materialKey']?.toString())
@@ -387,6 +396,61 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         child: const Text('Request site visit'),
                       )),
               ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _automobileBookingCard(
+    Map<String, dynamic> booking,
+    Map<String, dynamic> automobile,
+  ) {
+    final status = automobile['status']?.toString();
+    final statusIndex = automobileFlowStatuses.indexOf(status ?? '');
+    final step = statusIndex < 0 ? 0 : statusIndex;
+    final bookingId = booking['_id']?.toString() ?? '';
+    return Semantics(
+      button: true,
+      label: 'View automobile booking progress for ${booking['productName']}',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: bookingId.isEmpty
+            ? null
+            : () => Navigator.pushNamed(
+                  context,
+                  '/bookings/$bookingId/auto',
+                ),
+        child: AppCard(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                booking['productName']?.toString() ?? 'Automobile booking',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              const Text('Automobile · 13-step buying journey'),
+              const SizedBox(height: AppSpacing.sm),
+              LinearProgressIndicator(
+                value: (step + 1) / automobileFlowStatuses.length,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text('Step ${step + 1} of 13 · ${automobileFlowLabels[step]}'),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: bookingId.isEmpty
+                      ? null
+                      : () => Navigator.pushNamed(
+                            context,
+                            '/bookings/$bookingId/auto',
+                          ),
+                  child: const Text('View progress'),
+                ),
+              ),
             ],
           ),
         ),

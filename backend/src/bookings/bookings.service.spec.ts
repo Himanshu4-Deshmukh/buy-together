@@ -36,10 +36,15 @@ function setup(booking: any, updates: any[] = []) {
   const realtime = {
     notification: jest.fn(), toUser: jest.fn(), toAdmins: jest.fn(),
   };
+  const automobileBookings = {
+    bulkWrite: jest.fn().mockResolvedValue({}),
+    find: jest.fn().mockReturnValue(query([])),
+    findOne: jest.fn().mockReturnValue(query(null)),
+  };
   const config = { get: jest.fn((key: string) => key === 'RAZORPAY_WEBHOOK_SECRET' ? 'webhook-secret' : undefined) };
   const service = new BookingsService(
     bookings as any, slots as any, categories as any, users as any,
-    notifications as any, config as any, realtime as any,
+    notifications as any, config as any, realtime as any, automobileBookings as any,
   );
   jest.spyOn(service, 'get').mockResolvedValue({ _id: booking._id } as any);
   return { service, bookings, slots, categories, users, notifications, realtime };

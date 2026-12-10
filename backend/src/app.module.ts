@@ -13,6 +13,7 @@ import { SlotsModule } from './slots/slots.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { ConstructionOrdersModule } from './construction-orders/construction-orders.module';
 import { PropertiesModule } from './properties/properties.module';
+import { AutomobileModule } from './automobile/automobile.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -37,6 +38,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
     BookingsModule,
     ConstructionOrdersModule,
     PropertiesModule,
+    AutomobileModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

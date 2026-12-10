@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import mongoose from 'mongoose';
-import { Booking, BookingSchema, Category, CategorySchema, Notification, NotificationSchema, Product, ProductSchema, Slot, SlotMember, SlotMemberSchema, SlotSchema, User, UserSchema } from '../database/schemas/marketplace.schemas';
+import { AutomobileBooking, AutomobileBookingSchema, Booking, BookingSchema, Category, CategorySchema, Notification, NotificationSchema, Product, ProductSchema, Slot, SlotMember, SlotMemberSchema, SlotSchema, User, UserSchema } from '../database/schemas/marketplace.schemas';
 import { SlotsService } from './slots.service';
 import { lastJoinDateFromDeadline } from './deadline.util';
 import { BookingsService } from '../bookings/bookings.service';
@@ -19,6 +19,7 @@ integration('slot booking integration', () => {
   let products: any;
   let categories: any;
   let notifications: any;
+  let automobileBookings: any;
   let categoryId: Types.ObjectId;
   const prefix = `slot_it_${Date.now()}`;
 
@@ -36,6 +37,7 @@ integration('slot booking integration', () => {
     products = connection.model(Product.name, useCollection(ProductSchema, 'products'));
     categories = connection.model(Category.name, useCollection(CategorySchema, 'categories'));
     notifications = connection.model(Notification.name, useCollection(NotificationSchema, 'notifications'));
+    automobileBookings = connection.model(AutomobileBooking.name, useCollection(AutomobileBookingSchema, 'automobile_bookings'));
     connection.model(User.name, useCollection(UserSchema, 'users'));
     service = new SlotsService(slots, members, bookings, products, categories, notifications, { get: (_key: string, fallback: number) => fallback } as any, { toUser: jest.fn(), toAdmins: jest.fn(), notification: jest.fn() } as any);
     categoryId = new Types.ObjectId();
@@ -44,7 +46,7 @@ integration('slot booking integration', () => {
 
   afterAll(async () => {
     if (connection) {
-      for (const model of [slots, members, bookings, products, categories, notifications]) if (model) await model.deleteMany({});
+      for (const model of [slots, members, bookings, products, categories, notifications, automobileBookings]) if (model) await model.deleteMany({});
       await connection.close();
     }
   });
@@ -252,6 +254,25 @@ integration('slot booking integration', () => {
     expect(await notifications.countDocuments({ type: 'BOOKING_CONFIRMED', 'data.slotId': String(slot.slot._id) })).toBe(5);
   }, 30000);
 
+  it('admin close finalizes joined users with the chosen discount and rejects a second close', async () => {
+    const created: any = await createSlot();
+    const participant = new Types.ObjectId().toString();
+    await service.join(String(created.slot._id), participant);
+    await service.closeAndFinalize(String(created.slot._id), 4.25);
+    expect(await bookings.countDocuments({ slotId: created.slot._id })).toBe(2);
+    expect(await bookings.countDocuments({ slotId: created.slot._id, fulfillmentStatus: 'PENDING', lockedDiscountPercent: 4.25 })).toBe(2);
+    expect(await notifications.countDocuments({ type: 'BOOKING_CONFIRMED', 'data.slotId': String(created.slot._id) })).toBe(2);
+    await expect(service.closeAndFinalize(String(created.slot._id))).rejects.toThrow('already CLOSED');
+    expect(await bookings.countDocuments({ slotId: created.slot._id })).toBe(2);
+  }, 30000);
+
+  it('rejects admin close for a cancelled slot', async () => {
+    const created: any = await createSlot();
+    await slots.updateOne({ _id: created.slot._id }, { $set: { status: 'CANCELLED' } });
+    await expect(service.closeAndFinalize(String(created.slot._id))).rejects.toThrow('already CANCELLED');
+    expect(await bookings.countDocuments({ slotId: created.slot._id })).toBe(0);
+  }, 30000);
+
   it('hides booking discounts until reveal and sends one reveal notification across repeated cron runs', async () => {
     const owner = new Types.ObjectId().toString();
     const productId = new Types.ObjectId();
@@ -262,7 +283,7 @@ integration('slot booking integration', () => {
     const raw = await bookings.findOne({ slotId: created.slot._id }).lean();
     expect(raw.discountVisible).toBe(false);
     expect(raw.lockedDiscountPercent).toBe(1.5);
-    const api = new BookingsService(bookings, slots, categories, connection.model(User.name) as any, notifications, {} as any, { toUser: jest.fn(), toAdmins: jest.fn(), notification: jest.fn() } as any);
+    const api = new BookingsService(bookings, slots, categories, connection.model(User.name) as any, notifications, {} as any, { toUser: jest.fn(), toAdmins: jest.fn(), notification: jest.fn() } as any, automobileBookings);
     const beforeList: any[] = await api.mine(owner);
     const before = beforeList[0];
     expect(before.discountStatus).toBe('BEING_FINALISED');

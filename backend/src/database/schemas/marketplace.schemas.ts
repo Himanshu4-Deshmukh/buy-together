@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 
 export type UserDocument = HydratedDocument<User>;
-export enum Role { CUSTOMER = 'CUSTOMER', SELLER = 'SELLER', ADMIN = 'ADMIN', SUPER_ADMIN = 'SUPER_ADMIN' }
+export enum Role { CUSTOMER = 'CUSTOMER', SELLER = 'SELLER', ADMIN = 'ADMIN', SUPER_ADMIN = 'SUPER_ADMIN', AUTOMOBILE_ADMIN = 'AUTOMOBILE_ADMIN', AUTOMOBILE_DEALER = 'AUTOMOBILE_DEALER' }
 export enum CategoryKind { SLOT = 'SLOT', LISTING = 'LISTING' }
 export enum PropertyType { FLAT = 'FLAT', PLOT = 'PLOT' }
 export enum PropertyStatus { DRAFT = 'DRAFT', PUBLISHED = 'PUBLISHED', SOLD = 'SOLD' }
@@ -176,6 +176,38 @@ export const BookingSchema = SchemaFactory.createForClass(Booking);
 BookingSchema.index({ slotId: 1, userId: 1 }, { unique: true });
 BookingSchema.index({ discountVisible: 1, discountRevealAt: 1 });
 
+export enum AutomobileBookingStatus {
+  BOOKING_RECEIVED = 'BOOKING_RECEIVED',
+  PLAN_SELECTED = 'PLAN_SELECTED',
+  CAR_CONFIGURED = 'CAR_CONFIGURED',
+  ON_ROAD_PRICE_SET = 'ON_ROAD_PRICE_SET',
+  LOAN_APPLIED = 'LOAN_APPLIED',
+  BANK_APPROVED = 'BANK_APPROVED',
+  PAPERWORK_VERIFIED = 'PAPERWORK_VERIFIED',
+  TOKEN_CONFIRMED = 'TOKEN_CONFIRMED',
+  INSURANCE_COMPLETED = 'INSURANCE_COMPLETED',
+  RTO_COMPLETED = 'RTO_COMPLETED',
+  VEHICLE_ALLOTTED = 'VEHICLE_ALLOTTED',
+  PDI_COMPLETED = 'PDI_COMPLETED',
+  DELIVERED = 'DELIVERED',
+}
+
+@Schema({ timestamps: true, collection: 'automobile_bookings' })
+export class AutomobileBooking {
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Booking.name, required: true, unique: true, index: true }) bookingId: Types.ObjectId;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true, index: true }) userId: Types.ObjectId;
+  @Prop({ enum: AutomobileBookingStatus, default: AutomobileBookingStatus.BOOKING_RECEIVED, index: true }) status: AutomobileBookingStatus;
+  @Prop({ trim: true, maxlength: 120 }) plan?: string;
+  @Prop({ trim: true, maxlength: 120 }) bank?: string;
+  @Prop({ trim: true, maxlength: 120 }) tokenUtr?: string;
+  @Prop({ min: 0 }) onRoadPrice?: number;
+  @Prop({ type: MongooseSchema.Types.Mixed }) car?: Record<string, unknown>;
+  @Prop({ type: MongooseSchema.Types.Mixed }) loan?: Record<string, unknown>;
+  @Prop({ type: MongooseSchema.Types.Mixed }) paperwork?: Record<string, unknown>;
+  @Prop({ type: MongooseSchema.Types.Mixed }) deliveryChecklist?: Record<string, unknown>;
+}
+export const AutomobileBookingSchema = SchemaFactory.createForClass(AutomobileBooking);
+
 export enum ConstructionOrderStatus {
   GROUP_BUILDING = 'GROUP_BUILDING',
   FINAL_PRICE_READY = 'FINAL_PRICE_READY',
@@ -324,7 +356,7 @@ export const MARKETPLACE_SCHEMAS = [
   { name: Category.name, schema: CategorySchema }, { name: Product.name, schema: ProductSchema },
   { name: Property.name, schema: PropertySchema },
   { name: Slot.name, schema: SlotSchema }, { name: SlotMember.name, schema: SlotMemberSchema },
-  { name: Booking.name, schema: BookingSchema },
+  { name: Booking.name, schema: BookingSchema }, { name: AutomobileBooking.name, schema: AutomobileBookingSchema },
   { name: ConstructionOrder.name, schema: ConstructionOrderSchema },
   { name: CementBrandPrice.name, schema: CementBrandPriceSchema },
   { name: SteelBrand.name, schema: SteelBrandSchema },

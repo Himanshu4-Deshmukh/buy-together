@@ -49,6 +49,10 @@ export class FinalDiscountDto {
   @Type(() => Number) @IsNumber() @Min(0) @Max(100) percent: number;
 }
 
+export class CloseSlotDto {
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(100) finalDiscount?: number;
+}
+
 export class UpdateAdminPropertySlotDto {
   @IsOptional() @IsIn(['REQUESTED', 'SCHEDULED', 'COMPLETED']) siteVisitStatus?: 'REQUESTED' | 'SCHEDULED' | 'COMPLETED';
   @IsOptional() @IsString() siteVisitAt?: string;

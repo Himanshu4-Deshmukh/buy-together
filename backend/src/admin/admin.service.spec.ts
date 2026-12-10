@@ -3,12 +3,13 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { Types } from 'mongoose';
 import { AdminService } from './admin.service';
-import { CancelSlotDto, FinalDiscountDto, UpdateAdminBookingDto } from './admin.dto';
+import { CancelSlotDto, CloseSlotDto, FinalDiscountDto, UpdateAdminBookingDto } from './admin.dto';
+import { RolesGuard } from '../common/roles.guard';
 
 const lean = (value: any) => ({ lean: jest.fn().mockResolvedValue(value) });
 
 function setup(overrides: Record<string, any> = {}) {
-  const models = {
+  const models: any = {
     users: {}, slots: {}, bookings: {}, properties: {},
     categories: {
       findById: jest.fn().mockReturnValue({
@@ -29,6 +30,7 @@ function setup(overrides: Record<string, any> = {}) {
     models.notifications as any,
     models.audit as any,
     models.realtime as any,
+    models.slotLifecycle ?? { closeAndFinalize: jest.fn().mockResolvedValue({ closed: true }), get: jest.fn() },
   );
   return { models, service };
 }
@@ -36,6 +38,15 @@ function setup(overrides: Record<string, any> = {}) {
 describe('AdminService sensitive actions', () => {
   const id = new Types.ObjectId().toString();
   const adminId = new Types.ObjectId().toString();
+
+  it('delegates slot close to the shared slot lifecycle and audits it', async () => {
+    const slotLifecycle = { closeAndFinalize: jest.fn().mockResolvedValue({ closed: true }), get: jest.fn() };
+    const audit = { write: jest.fn().mockResolvedValue({}) };
+    const { service } = setup({ slotLifecycle, audit });
+    await expect(service.closeSlot(id, 4, adminId)).resolves.toEqual({ closed: true });
+    expect(slotLifecycle.closeAndFinalize).toHaveBeenCalledWith(id, 4);
+    expect(audit.write).toHaveBeenCalledWith(adminId, 'SLOT_CLOSED_AND_FINALIZED', 'SLOT', id, 'Final discount: 4%');
+  });
 
   it('cancels an open slot, notifies members once, creates no bookings, and audits', async () => {
     const slot = { _id: new Types.ObjectId(id), status: 'CANCELLED', cancelReason: 'Admin cancellation' };
@@ -156,6 +167,18 @@ describe('AdminService sensitive actions', () => {
   });
 });
 
+describe('Admin route authorization', () => {
+  it('denies non-admin access to admin routes', () => {
+    const reflector = { getAllAndOverride: jest.fn().mockReturnValue(['ADMIN', 'SUPER_ADMIN']) };
+    const guard = new RolesGuard(reflector as any);
+    const context: any = {
+      getHandler: () => ({}), getClass: () => ({}),
+      switchToHttp: () => ({ getRequest: () => ({ user: { roles: ['CUSTOMER'] } }) }),
+    };
+    expect(guard.canActivate(context)).toBe(false);
+  });
+});
+
 describe('admin DTO validation', () => {
   it('rejects cancel reasons outside 5 to 200 characters', async () => {
     const dto = plainToInstance(CancelSlotDto, { reason: 'bad', ignored: true });
@@ -166,6 +189,13 @@ describe('admin DTO validation', () => {
   it('rejects a final discount outside 0 to 100', async () => {
     const dto = plainToInstance(FinalDiscountDto, { percent: 101 });
     await expect(validate(dto)).resolves.not.toHaveLength(0);
+  });
+
+  it('accepts an omitted final discount and rejects invalid close discounts', async () => {
+    const omitted = plainToInstance(CloseSlotDto, {});
+    const invalid = plainToInstance(CloseSlotDto, { finalDiscount: 101 });
+    await expect(validate(omitted)).resolves.toHaveLength(0);
+    await expect(validate(invalid)).resolves.not.toHaveLength(0);
   });
 
   it('rejects unsupported booking status values', async () => {

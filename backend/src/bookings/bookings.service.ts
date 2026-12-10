@@ -3,9 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { Model } from 'mongoose';
-import { Booking, Category, Notification, Slot, User } from '../database/schemas/marketplace.schemas';
+import { AutomobileBooking, AutomobileBookingStatus, Booking, Category, Notification, Slot, User } from '../database/schemas/marketplace.schemas';
 import { WorkflowRealtimeService } from '../realtime/workflow-realtime.service';
 import { presentBooking } from './booking-public.util';
+import { automobileBuyingFlowEnabled, CATEGORY_FLOWS } from '../automobile/automobile.config';
 
 @Injectable()
 export class BookingsService {
@@ -17,17 +18,59 @@ export class BookingsService {
     @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
     private readonly config: ConfigService,
     private readonly realtime: WorkflowRealtimeService,
+    @InjectModel(AutomobileBooking.name) private readonly automobileBookings: Model<AutomobileBooking>,
   ) {}
   async mine(userId: string) {
     const rows = await this.bookings.find({ userId }).sort({ createdAt: -1 }).populate('categoryId', 'name slug').populate('slotId', 'city deadline status productName brandModel materialKey unitPrice siteVisitStatus siteVisitAt tokenAmount sellerName sellerPhone sellerPaymentDetails').lean();
-    return rows.map(presentBooking);
+    if (!automobileBuyingFlowEnabled(this.config.get<string>('AUTOMOBILE_BUYING_FLOW'))) {
+      return rows.map(presentBooking);
+    }
+    const automobileRows = rows.filter((booking: any) => booking.categoryId?.slug === 'automobile');
+    await this.ensureAutomobileRows(automobileRows);
+    const flowRows = automobileRows.length
+      ? await this.automobileBookings.find({ bookingId: { $in: automobileRows.map((booking: any) => booking._id) } }).lean()
+      : [];
+    const byBookingId = new Map(flowRows.map((flow: any) => [String(flow.bookingId), flow]));
+    return rows.map((booking: any) => {
+      const flow = byBookingId.get(String(booking._id));
+      return presentBooking({
+        ...booking,
+        ...(flow && { automobile: { ...flow, flowKey: CATEGORY_FLOWS.automobile } }),
+      });
+    });
   }
   async get(id: string, userId: string) {
-    const booking = await this.bookings.findById(id).populate('categoryId', 'name slug').populate('slotId', 'city deadline status productName brandModel siteVisitStatus siteVisitAt tokenAmount sellerName sellerPhone sellerPaymentDetails').lean();
+    const booking: any = await this.bookings.findById(id).populate('categoryId', 'name slug').populate('slotId', 'city deadline status productName brandModel siteVisitStatus siteVisitAt tokenAmount sellerName sellerPhone sellerPaymentDetails').lean();
     if (!booking) throw new NotFoundException('Booking not found');
     if (String(booking.userId) !== userId) throw new ForbiddenException();
     // Future payment endpoints must open only after discountVisible is true.
+    if (
+      automobileBuyingFlowEnabled(this.config.get<string>('AUTOMOBILE_BUYING_FLOW')) &&
+      booking.categoryId?.slug === 'automobile'
+    ) {
+      await this.ensureAutomobileRows([booking]);
+      const automobile = await this.automobileBookings.findOne({ bookingId: booking._id }).lean();
+      return presentBooking({
+        ...booking,
+        ...(automobile && { automobile: { ...automobile, flowKey: CATEGORY_FLOWS.automobile } }),
+      });
+    }
     return presentBooking(booking);
+  }
+
+  private async ensureAutomobileRows(bookings: any[]) {
+    if (!bookings.length) return;
+    await this.automobileBookings.bulkWrite(bookings.map((booking) => ({
+      updateOne: {
+        filter: { bookingId: booking._id },
+        update: { $setOnInsert: {
+          bookingId: booking._id,
+          userId: booking.userId,
+          status: AutomobileBookingStatus.BOOKING_RECEIVED,
+        } },
+        upsert: true,
+      },
+    })), { ordered: false });
   }
 
   async respondToFinalOffer(id: string, userId: string, response: 'ACCEPTED' | 'REJECTED') {

@@ -28,6 +28,7 @@ import {
 } from './admin.dto';
 import { presentSlot } from '../slots/slot-public.util';
 import { WorkflowRealtimeService } from '../realtime/workflow-realtime.service';
+import { SlotsService } from '../slots/slots.service';
 
 @Injectable()
 export class AdminService {
@@ -41,6 +42,7 @@ export class AdminService {
     @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
     private readonly audit: AdminAuditService,
     private readonly realtime: WorkflowRealtimeService,
+    private readonly slotLifecycle: SlotsService,
   ) {}
 
   async dashboard() {
@@ -131,7 +133,7 @@ export class AdminService {
     const slot: any = await this.slots.findById(slotId)
       .populate('categoryId', 'name slug kind')
       .populate('creatorId', 'fullName email')
-      .populate('productId', 'name regularPrice')
+      .populate('productId', 'name regularPrice maxDiscountPercent')
       .lean();
     if (!slot) throw new NotFoundException('Slot not found');
     const [members, bookings] = await Promise.all([
@@ -163,7 +165,8 @@ export class AdminService {
     const categoryName = slot.categoryId?.slug === 'property-buying'
       ? 'Properties'
       : slot.categoryId?.name;
-    return { slot: { ...slot, categoryName }, participants, bookings: bookingSummaries };
+    const liveDetails = slot.status === 'OPEN' ? await this.slotLifecycle.get(id) : null;
+    return { slot: { ...slot, categoryName, ...(liveDetails && { currentDiscountPercent: liveDetails.currentDiscountPercent }) }, participants, bookings: bookingSummaries };
   }
 
   async cancelSlot(id: string, reason: string, adminId: string) {
@@ -201,6 +204,13 @@ export class AdminService {
     await this.slots.updateOne({ _id: slotId, status: 'CANCELLED', cancellationNotifiedAt: { $exists: false } }, { $set: { cancellationNotifiedAt: now } });
     await this.audit.write(adminId, 'SLOT_CANCELLED', 'SLOT', String(slotId), reason.trim());
     return { slot, alreadyCancelled: false };
+  }
+
+  async closeSlot(id: string, finalDiscount: number | undefined, adminId: string) {
+    const slotId = objectId(id, 'Slot not found');
+    const result = await this.slotLifecycle.closeAndFinalize(String(slotId), finalDiscount);
+    await this.audit.write(adminId, 'SLOT_CLOSED_AND_FINALIZED', 'SLOT', String(slotId), `Final discount: ${finalDiscount ?? 'current running discount'}%`);
+    return result;
   }
 
   async setFinalDiscount(id: string, percent: number, adminId: string) {

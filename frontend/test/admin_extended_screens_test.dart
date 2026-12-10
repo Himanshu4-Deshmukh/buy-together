@@ -133,6 +133,26 @@ void main() {
     expect(api.posts.single.$2, {'reason': 'Admin decision'});
   });
 
+  testWidgets('close and finalize confirms the current discount and sends optional override', (tester) async {
+    final api = FakeAdminApi()
+      ..responses['/admin/slots/slot-close'] = {
+        'slot': {'productName': 'KTM 400CC', 'city': 'Nagpur', 'status': 'OPEN', 'currentDiscountPercent': 3.25},
+        'participants': [],
+        'bookings': [],
+      };
+    await _pump(tester, AdminSlotDetailScreen(slotId: 'slot-close', api: api));
+    await tester.pumpAndSettle();
+    expect(find.text('Close & Finalize'), findsOneWidget);
+    await tester.tap(find.text('Close & Finalize'));
+    await tester.pumpAndSettle();
+    expect(find.text('Current discount: 3.25%'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '4.5');
+    await tester.tap(find.text('Close & Finalize').last);
+    await tester.pumpAndSettle();
+    expect(api.posts.single.$1, '/admin/slots/slot-close/close');
+    expect(api.posts.single.$2, {'finalDiscount': 4.5});
+  });
+
   testWidgets(
     'slot detail shows loading then reveals actions for an unrevealed booking',
     (tester) async {

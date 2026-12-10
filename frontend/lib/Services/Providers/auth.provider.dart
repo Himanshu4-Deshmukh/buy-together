@@ -6,7 +6,14 @@ import 'package:provider/provider.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/workflow_realtime_client.dart';
 
-enum UserRole { customer, seller, admin, superAdmin }
+enum UserRole {
+  customer,
+  seller,
+  admin,
+  superAdmin,
+  automobileAdmin,
+  automobileDealer,
+}
 
 extension UserRoleExtension on UserRole {
   String get label {
@@ -14,6 +21,8 @@ extension UserRoleExtension on UserRole {
       UserRole.superAdmin => 'SUPER ADMIN',
       UserRole.admin => 'ADMIN',
       UserRole.seller => 'SELLER',
+      UserRole.automobileAdmin => 'AUTOMOBILE ADMIN',
+      UserRole.automobileDealer => 'AUTOMOBILE DEALER',
       UserRole.customer => 'MEMBER',
     };
   }
@@ -42,6 +51,12 @@ class AuthProvider extends ChangeNotifier {
   String get roleLabel => _role?.label ?? 'MEMBER';
   bool get isAdmin => role?.isAdmin ?? false;
   bool get isSeller => role?.isSeller ?? false;
+  bool get canManageAutomobileBookings {
+    final roles = _userProfile?['roles'];
+    return roles is List &&
+        (roles.contains('AUTOMOBILE_ADMIN') ||
+            roles.contains('AUTOMOBILE_DEALER'));
+  }
 
   void _handleSessionExpired() {
     WorkflowRealtimeClient.instance.disconnect();
@@ -143,6 +158,8 @@ class AuthProvider extends ChangeNotifier {
     final roles = profile?['roles'] as List<dynamic>? ?? const [];
     if (roles.contains('SUPER_ADMIN')) return UserRole.superAdmin;
     if (roles.contains('ADMIN')) return UserRole.admin;
+    if (roles.contains('AUTOMOBILE_ADMIN')) return UserRole.automobileAdmin;
+    if (roles.contains('AUTOMOBILE_DEALER')) return UserRole.automobileDealer;
     if (roles.contains('SELLER')) return UserRole.seller;
     if (roles.contains('CUSTOMER')) return UserRole.customer;
     return null;

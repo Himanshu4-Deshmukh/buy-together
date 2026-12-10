@@ -15,6 +15,7 @@ import {
   AdminUserStatusDto,
   UpdateAdminPropertySlotDto,
   AdminTokenPaymentListDto,
+  CloseSlotDto,
 } from './admin.dto';
 
 @ApiTags('Admin')
@@ -37,6 +38,9 @@ export class AdminController {
   }
   @Post('slots/:id/cancel') cancelSlot(@Param('id') id: string, @Body() dto: CancelSlotDto, @Req() req: any) {
     return this.admin.cancelSlot(id, dto.reason, req.user.userId);
+  }
+  @Post('slots/:id/close') closeSlot(@Param('id') id: string, @Body() dto: CloseSlotDto, @Req() req: any) {
+    return this.admin.closeSlot(id, dto.finalDiscount, req.user.userId);
   }
   @Post('slots/:id/final-discount') setFinalDiscount(@Param('id') id: string, @Body() dto: FinalDiscountDto, @Req() req: any) {
     return this.admin.setFinalDiscount(id, dto.percent, req.user.userId);
