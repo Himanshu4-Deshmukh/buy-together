@@ -4,12 +4,14 @@ import { FilterQuery, Model, Types } from 'mongoose';
 import { Property, PropertyStatus, PropertyType } from '../database/schemas/marketplace.schemas';
 import { AdminPropertyListQueryDto, CreatePropertyDto, PropertyListQueryDto, UpdatePropertyDto } from './dto/property.dto';
 import { AdminAuditService } from '../admin/admin-audit.service';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
 
 @Injectable()
 export class PropertiesService {
   constructor(
     @InjectModel(Property.name) private readonly properties: Model<Property>,
     private readonly audit: AdminAuditService,
+    private readonly cloudinary: CloudinaryService,
   ) {}
 
   async listPublic(query: PropertyListQueryDto) {
@@ -17,9 +19,9 @@ export class PropertiesService {
     const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
     const filter: FilterQuery<Property> = { status: PropertyStatus.PUBLISHED };
     if (query.type) filter.type = query.type;
-    if (query.city?.trim()) filter.city = new RegExp(`^${escapeRegex(query.city.trim())}$`, 'i');
+    if (query.city?.trim()) filter.city = new RegExp(`^${this.escapeRegex(query.city.trim())}$`, 'i');
     if (query.q?.trim()) {
-      const search = new RegExp(escapeRegex(query.q.trim()), 'i');
+      const search = new RegExp(this.escapeRegex(query.q.trim()), 'i');
       filter.$or = [{ title: search }, { locality: search }];
     }
     if (query.featured === true) filter.isFeatured = true;
@@ -27,7 +29,7 @@ export class PropertiesService {
   }
 
   async getPublic(id: string) {
-    const property = await this.properties.findOne({ _id: validId(id), status: PropertyStatus.PUBLISHED }).select('-priceInr').lean();
+    const property = await this.properties.findOne({ _id: this.validId(id), status: PropertyStatus.PUBLISHED }).lean();
     if (!property) throw new NotFoundException('Properties listing not found');
     return property;
   }
@@ -38,9 +40,9 @@ export class PropertiesService {
     const filter: FilterQuery<Property> = {};
     if (query.status) filter.status = query.status;
     if (query.type) filter.type = query.type;
-    if (query.city?.trim()) filter.city = new RegExp(`^${escapeRegex(query.city.trim())}$`, 'i');
+    if (query.city?.trim()) filter.city = new RegExp(`^${this.escapeRegex(query.city.trim())}$`, 'i');
     if (query.q?.trim()) {
-      const search = new RegExp(escapeRegex(query.q.trim()), 'i');
+      const search = new RegExp(this.escapeRegex(query.q.trim()), 'i');
       filter.$or = [{ title: search }, { locality: search }];
     }
     return this.paginate(filter, page, limit, { createdAt: -1, _id: -1 });
@@ -52,7 +54,7 @@ export class PropertiesService {
   }
 
   async update(id: string, dto: UpdatePropertyDto) {
-    const property = await this.properties.findById(validId(id));
+    const property = await this.properties.findById(this.validId(id));
     if (!property) throw new NotFoundException('Properties listing not found');
     const type = dto.type ?? property.type;
     this.validateBedrooms(type, dto.bedrooms);
@@ -67,20 +69,21 @@ export class PropertiesService {
   }
 
   async delete(id: string, adminId: string) {
-    const property = await this.properties.findByIdAndDelete(validId(id)).select('-priceInr').lean();
+    const property = await this.properties.findByIdAndDelete(this.validId(id)).select('-priceInr').lean();
     if (!property) throw new NotFoundException('Properties listing not found');
     await this.audit.write(adminId, 'PROPERTY_DELETED', 'PROPERTY', String(property._id), property.title);
+    await Promise.all((property.publicIds ?? []).map((pubId) => this.cloudinary.deleteImage(pubId)));
     return property;
   }
 
-  async addImage(id: string, imageUrl: string) {
-    const propertyId = validId(id);
+  async addImage(id: string, imageUrl: string, publicId: string) {
+    const propertyId = this.validId(id);
     const updated = await this.properties.findOneAndUpdate(
       {
         _id: propertyId,
         $expr: { $lt: [{ $size: { $ifNull: ['$images', []] } }, 5] },
       },
-      { $push: { images: imageUrl } },
+      { $push: { images: imageUrl, publicIds: publicId } },
       { new: true, runValidators: true },
     ).select('-priceInr').lean();
     if (updated) return updated;
@@ -90,12 +93,18 @@ export class PropertiesService {
 
   async removeImage(id: string, imageUrl: string) {
     const updated = await this.properties.findOneAndUpdate(
-      { _id: validId(id), images: imageUrl },
+      { _id: this.validId(id) },
       { $pull: { images: imageUrl } },
       { new: true },
     ).select('-priceInr').lean();
+    if (!updated) {
+      await this.properties.updateOne(
+        { _id: this.validId(id) },
+        { $pull: { publicIds: imageUrl } },
+      );
+    }
     if (updated) return updated;
-    if (!(await this.properties.exists({ _id: validId(id) }))) throw new NotFoundException('Properties listing not found');
+    if (!(await this.properties.exists({ _id: this.validId(id) }))) throw new NotFoundException('Properties listing not found');
     throw new NotFoundException('Properties listing image not found');
   }
 
@@ -113,13 +122,13 @@ export class PropertiesService {
       throw new BadRequestException('Bedrooms can only be set for flat listings');
     }
   }
-}
 
-function validId(id: string) {
-  if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Properties listing not found');
-  return new Types.ObjectId(id);
-}
+  private validId(id: string) {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Properties listing not found');
+    return new Types.ObjectId(id);
+  }
 
-function escapeRegex(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  private escapeRegex(value: string) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
 }

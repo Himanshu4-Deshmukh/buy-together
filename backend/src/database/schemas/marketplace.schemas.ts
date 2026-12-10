@@ -19,6 +19,7 @@ export class User {
   @Prop({ enum: ['ACTIVE', 'SUSPENDED'], default: 'ACTIVE' }) status: string;
   @Prop() phone?: string;
   @Prop() profileImage?: string;
+  @Prop() profileImagePublicId?: string;
   @Prop({ type: [{ type: MongooseSchema.Types.ObjectId, ref: 'Product' }], default: [] }) wishlist: Types.ObjectId[];
 }
 export const UserSchema = SchemaFactory.createForClass(User);
@@ -60,6 +61,7 @@ export class Property {
   @Prop({ min: 1, max: 20 }) bedrooms?: number;
   @Prop({ required: true, trim: true, minlength: 10, maxlength: 1500 }) description: string;
   @Prop({ type: [String], default: [], validate: [(images: string[]) => images.length <= 5, 'A property can have at most 5 images'] }) images: string[];
+  @Prop({ default: [] }) publicIds: string[];
   @Prop({ trim: true, maxlength: 40 }) reraNumber?: string;
   @Prop({ trim: true, match: /^\+?\d{10,15}$/ }) contactPhone?: string;
   @Prop({ default: false, index: true }) isFeatured: boolean;

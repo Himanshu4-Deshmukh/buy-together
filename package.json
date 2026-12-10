@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "next-cloudinary": "^7.1.1"
+  }
+}

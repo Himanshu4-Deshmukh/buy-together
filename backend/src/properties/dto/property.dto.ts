@@ -7,7 +7,7 @@ import {
 } from 'class-validator';
 import { PropertyStatus, PropertyType } from '../../database/schemas/marketplace.schemas';
 
-const relativeImagePath = /^\/uploads\/properties\/[a-zA-Z0-9_-]+\.(?:jpe?g|png|webp)$/i;
+const cloudinaryImagePath = /^https?:\/\/.+\.cloudinary\.com\/image\/upload\/[^\s]+(?:\?\S*)?$/;
 
 export class CreatePropertyDto {
   @ApiProperty({ enum: PropertyType }) @IsEnum(PropertyType) type: PropertyType;
@@ -17,7 +17,7 @@ export class CreatePropertyDto {
   @ApiProperty() @Type(() => Number) @IsInt() @Min(1) @Max(10000000) areaSqFt: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(20) bedrooms?: number;
   @ApiProperty() @IsString() @Length(10, 1500) description: string;
-  @ApiPropertyOptional({ type: [String], maxItems: 5 }) @IsOptional() @IsArray() @ArrayMaxSize(5) @IsString({ each: true }) @Matches(relativeImagePath, { each: true }) images?: string[];
+  @ApiPropertyOptional({ type: [String], maxItems: 5 }) @IsOptional() @IsArray() @ArrayMaxSize(5) @IsString({ each: true }) @Matches(cloudinaryImagePath, { each: true }) images?: string[];
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) reraNumber?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @Matches(/^\+?\d{10,15}$/) contactPhone?: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isFeatured?: boolean;
@@ -42,7 +42,8 @@ export class AdminPropertyListQueryDto extends PropertyListQueryDto {
 }
 
 export class RemovePropertyImageDto {
-  @ApiProperty() @IsString() @Matches(relativeImagePath) imageUrl: string;
+  @ApiProperty() @IsString() imageUrl: string;
+  @ApiProperty() @IsString() publicId: string;
 }
 
-export const PROPERTY_IMAGE_PATH_PATTERN = relativeImagePath;
+export const PROPERTY_IMAGE_PATH_PATTERN = cloudinaryImagePath;

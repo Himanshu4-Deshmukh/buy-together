@@ -46,3 +46,6 @@ app.*.map.json
 
 # Add Env File
 .env
+# Node.js
+node_modules/
+**/node_modules/
