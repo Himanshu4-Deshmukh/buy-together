@@ -29,6 +29,11 @@ export class CloudinaryService {
     const folderPath = folder;
 
     return new Promise((resolve, reject) => {
+      console.log('=== CLOUDINARY UPLOAD DEBUG ===');
+      console.log('file.buffer exists:', !!file?.buffer);
+      console.log('file.buffer length:', file?.buffer?.length);
+      console.log('file.mimetype:', file?.mimetype);
+      console.log('file.size:', file?.size);
       const uploadStream = cloudinary.v2.uploader.upload_stream(
         {
           folder: folderPath,
@@ -42,6 +47,8 @@ export class CloudinaryService {
           ],
         },
         (error: any, result: any) => {
+          console.log('cloudinary upload result - error:', error);
+          console.log('cloudinary upload result - result:', result);
           if (error) {
             reject(new InternalServerErrorException('Cloudinary upload failed'));
             return;
@@ -52,6 +59,7 @@ export class CloudinaryService {
           });
         },
       );
+      console.log('about to pipe stream, buffer length:', file?.buffer?.length);
       streamifier.createReadStream(file.buffer).pipe(uploadStream);
     });
   }

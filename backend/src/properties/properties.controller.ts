@@ -83,10 +83,20 @@ export class AdminPropertiesController {
   async uploadImage(@Param('id') id: string, @UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new BadRequestException('An image file is required');
     try {
+      console.log('=== UPLOAD DEBUG ===');
+      console.log('file exists:', !!file);
+      console.log('file.buffer exists:', !!file?.buffer);
+      console.log('file.mimetype:', file?.mimetype);
+      console.log('file.size:', file?.size);
       const result = await this.cloudinary.uploadImage(file, 'buy-together/properties');
+      console.log('cloudinary result:', result);
+      console.log('cloudinary secure_url:', result.secure_url);
+      console.log('cloudinary public_id:', result.public_id);
       const imageUrl = result.secure_url;
+      console.log('about to call addImage with imageUrl:', imageUrl, 'publicId:', result.public_id);
       return await this.properties.addImage(id, imageUrl, result.public_id);
     } catch (error) {
+      console.log('upload catch error:', error);
       if (error instanceof HttpException) throw error;
       throw error;
     }
