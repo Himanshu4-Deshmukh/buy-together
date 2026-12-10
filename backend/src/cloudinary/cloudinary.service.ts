@@ -1,6 +1,7 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import * as cloudinary from 'cloudinary';
 import { Express } from 'express';
+import * as streamifier from 'streamifier';
 
 @Injectable()
 export class CloudinaryService {
@@ -28,8 +29,7 @@ export class CloudinaryService {
     const folderPath = folder;
 
     return new Promise((resolve, reject) => {
-      cloudinary.v2.uploader.upload(
-        file.path,
+      const uploadStream = cloudinary.v2.uploader.upload_stream(
         {
           folder: folderPath,
           timestamp,
@@ -52,6 +52,7 @@ export class CloudinaryService {
           });
         },
       );
+      streamifier.createReadStream(file.buffer).pipe(uploadStream);
     });
   }
 
