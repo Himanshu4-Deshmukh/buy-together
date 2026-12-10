@@ -1,11 +1,12 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, HttpException,
+  BadRequestException, Body, Controller, Delete, Get, HttpException, InternalServerErrorException,
   Param, Patch, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
+import { randomUUID } from 'crypto';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { Roles } from '../common/roles.decorator';
 import { RolesGuard } from '../common/roles.guard';
@@ -80,26 +81,41 @@ export class AdminPropertiesController {
       }
     },
   }))
-  async uploadImage(@Param('id') id: string, @UploadedFile() file?: Express.Multer.File) {
-    if (!file) throw new BadRequestException('An image file is required');
+  async uploadImage(@Param('id') id: string, @Req() req: any, @UploadedFile() file?: Express.Multer.File) {
+    const requestId = this.getRequestId(req);
+    console.info(`[property-image-upload] requestId=${requestId} endpoint=reached propertyId=${id}`);
     try {
-      console.log('=== UPLOAD DEBUG ===');
-      console.log('file exists:', !!file);
-      console.log('file.buffer exists:', !!file?.buffer);
-      console.log('file.mimetype:', file?.mimetype);
-      console.log('file.size:', file?.size);
+      if (!file) throw new BadRequestException('An image file is required');
+      const bufferLength = Buffer.isBuffer(file.buffer) ? file.buffer.length : 0;
+      console.info(`[property-image-upload] requestId=${requestId} fileReceived=true bufferExists=${bufferLength > 0} fileSize=${file.size} bufferSize=${bufferLength} mimetype=${file.mimetype}`);
+      if (bufferLength === 0) throw new BadRequestException('The uploaded image is empty');
+
+      console.info(`[property-image-upload] requestId=${requestId} cloudinary=started folder=buy-together/properties`);
       const result = await this.cloudinary.uploadImage(file, 'buy-together/properties');
-      console.log('cloudinary result:', result);
-      console.log('cloudinary secure_url:', result.secure_url);
-      console.log('cloudinary public_id:', result.public_id);
-      const imageUrl = result.secure_url;
-      console.log('about to call addImage with imageUrl:', imageUrl, 'publicId:', result.public_id);
-      return await this.properties.addImage(id, imageUrl, result.public_id);
+      console.info(`[property-image-upload] requestId=${requestId} cloudinary=success secure_url=${result.secure_url} public_id=${result.public_id}`);
+
+      const updated = await this.properties.addImage(id, result.secure_url, result.public_id);
+      console.info(`[property-image-upload] requestId=${requestId} mongodb=update_success propertyId=${id}`);
+      return updated;
     } catch (error) {
-      console.log('upload catch error:', error);
+      const message = this.safeErrorMessage(error);
+      console.error(`[property-image-upload] requestId=${requestId} failed=${message}`);
       if (error instanceof HttpException) throw error;
-      throw error;
+      throw new InternalServerErrorException(`Property image upload failed (request ${requestId})`);
     }
+  }
+
+  private getRequestId(req: any): string {
+    const supplied = req?.headers?.['x-request-id'];
+    if (typeof supplied === 'string' && /^[a-zA-Z0-9._-]{1,80}$/.test(supplied)) return supplied;
+    return randomUUID();
+  }
+
+  private safeErrorMessage(error: unknown): string {
+    const raw = error instanceof Error ? error.message : String(error);
+    return [process.env.CLOUDINARY_API_SECRET, process.env.CLOUDINARY_API_KEY]
+      .filter((secret): secret is string => Boolean(secret))
+      .reduce((message, secret) => message.split(secret).join('[REDACTED]'), raw);
   }
 
   @Delete(':id/images')

@@ -19,7 +19,7 @@ describe('PropertiesService', () => {
       find: jest.fn().mockReturnValue(query),
       countDocuments: jest.fn().mockResolvedValue(1),
     };
-    const service = new PropertiesService(model as any, { write: jest.fn() } as any);
+    const service = new PropertiesService(model as any, { write: jest.fn() } as any, { uploadImage: jest.fn() } as any);
 
     const page = await service.listPublic({} as any);
 
@@ -28,7 +28,7 @@ describe('PropertiesService', () => {
   });
 
   it('rejects plot listings with bedrooms', async () => {
-    const service = new PropertiesService({} as any, { write: jest.fn() } as any);
+    const service = new PropertiesService({} as any, { write: jest.fn() } as any, { uploadImage: jest.fn() } as any);
     await expect(service.create({ type: 'PLOT', bedrooms: 2 } as any, 'user-id'))
       .rejects.toThrow('Bedrooms can only be set for flat listings');
   });

@@ -6,10 +6,22 @@ import * as streamifier from 'streamifier';
 @Injectable()
 export class CloudinaryService {
   constructor() {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const apiKey = process.env.CLOUDINARY_API_KEY;
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    const missing = [
+      !cloudName && 'CLOUDINARY_CLOUD_NAME',
+      !apiKey && 'CLOUDINARY_API_KEY',
+      !apiSecret && 'CLOUDINARY_API_SECRET',
+    ].filter(Boolean);
+    if (missing.length > 0) {
+      throw new Error(`Missing required Cloudinary environment variables: ${missing.join(', ')}`);
+    }
+
     cloudinary.v2.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
+      cloud_name: cloudName,
+      api_key: apiKey,
+      api_secret: apiSecret,
     });
   }
 
@@ -24,43 +36,52 @@ export class CloudinaryService {
     if (file.size > 5 * 1024 * 1024) {
       throw new Error('File size must be under 5MB');
     }
-
-    const timestamp = Math.round(new Date().getTime() / 1000);
-    const folderPath = folder;
+    if (!Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
+      throw new InternalServerErrorException('Uploaded image buffer is missing or empty');
+    }
 
     return new Promise((resolve, reject) => {
-      console.log('=== CLOUDINARY UPLOAD DEBUG ===');
-      console.log('file.buffer exists:', !!file?.buffer);
-      console.log('file.buffer length:', file?.buffer?.length);
-      console.log('file.mimetype:', file?.mimetype);
-      console.log('file.size:', file?.size);
-      const uploadStream = cloudinary.v2.uploader.upload_stream(
-        {
-          folder: folderPath,
-          timestamp,
-          resource_type: 'image',
-          format: file.mimetype.split('/')[1],
-          transformation: [
-            { width: 2000, height: 2000, crop: 'limit' },
-            { quality: 'auto' },
-            { fetch_format: 'auto' },
-          ],
-        },
-        (error: any, result: any) => {
-          console.log('cloudinary upload result - error:', error);
-          console.log('cloudinary upload result - result:', result);
-          if (error) {
-            reject(new InternalServerErrorException('Cloudinary upload failed'));
-            return;
-          }
-          resolve({
-            secure_url: result.secure_url,
-            public_id: result.public_id,
-          });
-        },
-      );
-      console.log('about to pipe stream, buffer length:', file?.buffer?.length);
-      streamifier.createReadStream(file.buffer).pipe(uploadStream);
+      let settled = false;
+      const fail = (error: unknown) => {
+        if (settled) return;
+        settled = true;
+        const message = error instanceof Error ? error.message : String(error);
+        reject(new InternalServerErrorException(`Cloudinary upload failed: ${message}`));
+      };
+
+      try {
+        const uploadStream = cloudinary.v2.uploader.upload_stream(
+          {
+            folder,
+            resource_type: 'image',
+            format: file.mimetype.split('/')[1],
+            transformation: [
+              { width: 2000, height: 2000, crop: 'limit' },
+              { quality: 'auto' },
+              { fetch_format: 'auto' },
+            ],
+          },
+          (error: any, result: any) => {
+            if (error) {
+              fail(error);
+              return;
+            }
+            if (!result?.secure_url || !result?.public_id) {
+              fail(new Error('Cloudinary returned no secure_url or public_id'));
+              return;
+            }
+            if (settled) return;
+            settled = true;
+            resolve({ secure_url: result.secure_url, public_id: result.public_id });
+          },
+        );
+        uploadStream.on('error', fail);
+        const input = streamifier.createReadStream(file.buffer);
+        input.on('error', fail);
+        input.pipe(uploadStream);
+      } catch (error) {
+        fail(error);
+      }
     });
   }
 

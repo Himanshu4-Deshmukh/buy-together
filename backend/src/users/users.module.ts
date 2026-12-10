@@ -4,6 +4,7 @@ import { Booking, BookingSchema, Product, ProductSchema, User, UserSchema } from
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { SlotsModule } from '../slots/slots.module';
+import { CloudinaryModule } from '../cloudinary/cloudinary.module';
 
-@Module({ imports: [SlotsModule, MongooseModule.forFeature([{ name: User.name, schema: UserSchema }, { name: Booking.name, schema: BookingSchema }, { name: Product.name, schema: ProductSchema }])], controllers: [UsersController], providers: [UsersService] })
+@Module({ imports: [SlotsModule, CloudinaryModule, MongooseModule.forFeature([{ name: User.name, schema: UserSchema }, { name: Booking.name, schema: BookingSchema }, { name: Product.name, schema: ProductSchema }])], controllers: [UsersController], providers: [UsersService] })
 export class UsersModule {}
