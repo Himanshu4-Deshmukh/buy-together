@@ -59,6 +59,9 @@ export class UpdateAdminPropertySlotDto {
 }
 
 export class UpdateAdminBookingDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(7)
+  vehicleBookingStep?: number;
+
   @IsOptional() @IsIn(['PENDING', 'CONFIRMED', 'PAID_TO_SELLER', 'DISPATCHED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'])
   fulfillmentStatus?: 'PENDING' | 'CONFIRMED' | 'PAID_TO_SELLER' | 'DISPATCHED' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 

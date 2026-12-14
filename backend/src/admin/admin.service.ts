@@ -364,18 +364,32 @@ export class AdminService {
   async updateBooking(id: string, patch: UpdateAdminBookingDto, adminId: string) {
     const bookingId = objectId(id, 'Booking not found');
     const propertyPatch = ['propertyStatus', 'tokenPaymentReference'].some((key) => (patch as any)[key] !== undefined);
-    if (patch.fulfillmentStatus === undefined && patch.adminNote === undefined && !propertyPatch) throw new BadRequestException('Provide a booking update');
+    if (patch.fulfillmentStatus === undefined && patch.adminNote === undefined && patch.vehicleBookingStep === undefined && !propertyPatch) throw new BadRequestException('Provide a booking update');
     const booking: any = await this.bookings.findById(bookingId).lean();
     if (!booking) throw new NotFoundException('Booking not found');
     if (patch.fulfillmentStatus === 'CANCELLED' && !patch.adminNote?.trim()) {
       throw new BadRequestException('A note is required when cancelling a booking');
     }
     const statusChanged = patch.fulfillmentStatus !== undefined && patch.fulfillmentStatus !== (booking.fulfillmentStatus ?? 'PENDING');
+    let vehicleProgressChanged = patch.vehicleBookingStep !== undefined && patch.vehicleBookingStep !== (booking.vehicleBookingStep ?? 0);
     const update: any = {};
     if (patch.fulfillmentStatus !== undefined) update.fulfillmentStatus = patch.fulfillmentStatus;
     if (patch.adminNote !== undefined) update.adminNote = patch.adminNote.trim();
     const slot: any = await this.slots.findById(booking.slotId).select('categoryId productName city tokenAmount').lean();
     const category = slot ? await this.categories.findById(slot.categoryId).select('slug name').lean() : null;
+    if (patch.vehicleBookingStep !== undefined) {
+      if (category?.slug !== 'automobile') throw new BadRequestException('Vehicle progress is only available for Automobile bookings');
+      const completedAt = [...(booking.vehicleBookingCompletedAt ?? [])];
+      const now = new Date();
+      for (let step = 0; step < patch.vehicleBookingStep; step += 1) {
+        if (completedAt[step] == null) {
+          completedAt[step] = now;
+          vehicleProgressChanged = true;
+        }
+      }
+      update.vehicleBookingStep = patch.vehicleBookingStep;
+      update.vehicleBookingCompletedAt = completedAt;
+    }
     const tokenNewlyReceived = category?.slug === 'property-buying' && !booking.tokenPaidAt && !!patch.tokenPaymentReference?.trim();
     if (category?.slug === 'property-buying') {
       if (patch.propertyStatus !== undefined) update.fulfillmentStatus = patch.propertyStatus;
@@ -410,6 +424,18 @@ export class AdminService {
       await this.audit.write(adminId, 'BOOKING_STATUS_CHANGED', 'BOOKING', String(bookingId), patch.adminNote?.trim() || booking.adminNote || status);
     } else if (patch.adminNote !== undefined) {
       await this.audit.write(adminId, 'BOOKING_NOTE_UPDATED', 'BOOKING', String(bookingId), patch.adminNote.trim());
+    }
+    if (vehicleProgressChanged) {
+      await this.audit.write(adminId, 'VEHICLE_BOOKING_PROGRESS_UPDATED', 'BOOKING', String(bookingId), `Completed ${patch.vehicleBookingStep} of 7 vehicle booking steps`);
+      this.realtime.toUser(String(booking.userId), 'vehicle-booking:progress-updated', {
+        bookingId: String(bookingId),
+        vehicleBookingStep: updated.vehicleBookingStep ?? 0,
+        vehicleBookingCompletedAt: updated.vehicleBookingCompletedAt ?? [],
+      });
+      this.realtime.toAdmins('vehicle-booking:progress-updated', {
+        bookingId: String(bookingId),
+        vehicleBookingStep: updated.vehicleBookingStep ?? 0,
+      });
     }
     return this.getBooking(String(bookingId));
   }

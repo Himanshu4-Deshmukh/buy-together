@@ -154,6 +154,48 @@ describe('AdminService sensitive actions', () => {
     expect(realtime.notification).toHaveBeenCalledWith(String(booking.userId), savedNotice);
     expect(realtime.toUser).toHaveBeenCalledWith(String(booking.userId), 'property:offer-ready', expect.objectContaining({ discountPercent: 4 }));
   });
+
+  it('backfills missing automobile milestone dates and emits the tracker update', async () => {
+    const userId = new Types.ObjectId();
+    const booking = {
+      _id: new Types.ObjectId(id), userId, slotId: new Types.ObjectId(),
+      vehicleBookingStep: 2, vehicleBookingCompletedAt: [],
+    };
+    const updated = { ...booking, vehicleBookingStep: 2, vehicleBookingCompletedAt: [new Date(), new Date()] };
+    const slots = {
+      findById: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue(lean({ categoryId: new Types.ObjectId() })),
+      }),
+    };
+    const categories = {
+      findById: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue(lean({ slug: 'automobile' })),
+      }),
+    };
+    const bookings = {
+      findById: jest.fn().mockReturnValue(lean(booking)),
+      findByIdAndUpdate: jest.fn().mockReturnValue(lean(updated)),
+    };
+    const realtime = { toUser: jest.fn(), toAdmins: jest.fn() };
+    const { service } = setup({ slots, categories, bookings, realtime });
+    jest.spyOn(service, 'getBooking').mockResolvedValue(updated as any);
+
+    await service.updateBooking(id, { vehicleBookingStep: 2 }, adminId);
+
+    const savedProgress = bookings.findByIdAndUpdate.mock.calls[0][1].$set;
+    expect(bookings.findByIdAndUpdate).toHaveBeenCalledWith(
+      new Types.ObjectId(id),
+      { $set: expect.objectContaining({ vehicleBookingStep: 2, vehicleBookingCompletedAt: expect.any(Array) }) },
+      { new: true, runValidators: true },
+    );
+    expect(savedProgress.vehicleBookingCompletedAt).toHaveLength(2);
+    expect(savedProgress.vehicleBookingCompletedAt.every((date: unknown) => date instanceof Date)).toBe(true);
+    expect(realtime.toUser).toHaveBeenCalledWith(
+      String(userId),
+      'vehicle-booking:progress-updated',
+      expect.objectContaining({ bookingId: id, vehicleBookingStep: 2 }),
+    );
+  });
 });
 
 describe('admin DTO validation', () => {
@@ -171,5 +213,12 @@ describe('admin DTO validation', () => {
   it('rejects unsupported booking status values', async () => {
     const dto = plainToInstance(UpdateAdminBookingDto, { fulfillmentStatus: 'SHIPPED' });
     await expect(validate(dto)).resolves.not.toHaveLength(0);
+  });
+
+  it('accepts vehicle progress counts from zero through seven and rejects larger values', async () => {
+    const valid = plainToInstance(UpdateAdminBookingDto, { vehicleBookingStep: 7 });
+    const invalid = plainToInstance(UpdateAdminBookingDto, { vehicleBookingStep: 8 });
+    await expect(validate(valid)).resolves.toHaveLength(0);
+    await expect(validate(invalid)).resolves.not.toHaveLength(0);
   });
 });
