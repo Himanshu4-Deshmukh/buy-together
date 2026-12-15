@@ -15,6 +15,7 @@ class WorkflowRealtimeClient {
     'property:offer-response',
     'property:discount-revealed',
     'token-payment:updated',
+    'vehicle-booking:progress-updated',
   ];
 
   final StreamController<Map<String, dynamic>> _controller =

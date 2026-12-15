@@ -2,12 +2,23 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/utils/deadline_format.dart';
 import '../../core/network/workflow_realtime_client.dart';
 import '../../ui/design_system.dart';
 import 'admin_api.dart';
 import 'admin_error.dart';
 import 'admin_guard.dart';
 import 'admin_navigation.dart';
+
+const _vehicleBookingMilestones = [
+  'Order Confirmed',
+  'Documents Submission',
+  'Token Payment',
+  'Showroom Visit',
+  'Down Payment',
+  'Paperwork & Documentation',
+  'Vehicle Delivery',
+];
 
 class AdminBookingsScreen extends StatelessWidget {
   const AdminBookingsScreen({super.key, this.api});
@@ -282,8 +293,10 @@ class _BookingDetailState extends State<_BookingDetail> {
   final _tokenReference = TextEditingController();
   bool _loading = true;
   bool _saving = false;
+  bool _savingVehicleProgress = false;
   String? _error;
   String _status = 'PENDING';
+  int _vehicleBookingStep = 0;
   Map<String, dynamic> _booking = {};
 
   @override
@@ -294,7 +307,8 @@ class _BookingDetailState extends State<_BookingDetail> {
         WorkflowRealtimeClient.instance.events.listen((event) {
       final data = event['data'];
       if ((event['event'] == 'property:offer-response' ||
-              event['event'] == 'token-payment:updated') &&
+              event['event'] == 'token-payment:updated' ||
+              event['event'] == 'vehicle-booking:progress-updated') &&
           data is Map &&
           data['bookingId']?.toString() == widget.bookingId) {
         _load();
@@ -324,6 +338,7 @@ class _BookingDetailState extends State<_BookingDetail> {
       setState(() {
         _booking = booking;
         _status = booking['fulfillmentStatus']?.toString() ?? 'PENDING';
+        _vehicleBookingStep = int.tryParse(booking['vehicleBookingStep']?.toString() ?? '') ?? 0;
         _note.text = booking['adminNote']?.toString() ?? '';
         _tokenReference.text =
             booking['tokenPaymentReference']?.toString() ?? '';
@@ -374,6 +389,30 @@ class _BookingDetailState extends State<_BookingDetail> {
     }
   }
 
+  Future<void> _saveVehicleProgress() async {
+    setState(() => _savingVehicleProgress = true);
+    try {
+      await widget.api.patch(
+        '/admin/bookings/${widget.bookingId}',
+        data: {'vehicleBookingStep': _vehicleBookingStep},
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Booking progress updated.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(adminErrorMessage(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingVehicleProgress = false);
+    }
+  }
+
   bool get _isProperty {
     final category = _booking['categoryId'];
     final name =
@@ -381,6 +420,14 @@ class _BookingDetailState extends State<_BookingDetail> {
     return (name?.contains('propert') ?? false) ||
         (name?.contains('flat') ?? false) ||
         (name?.contains('plot') ?? false);
+  }
+
+  bool get _isAutomobile {
+    final category = _booking['categoryId'];
+    final name = category is Map
+        ? '${category['slug'] ?? ''} ${category['name'] ?? ''}'.toLowerCase()
+        : '';
+    return name.contains('automobile');
   }
 
   @override
@@ -431,6 +478,85 @@ class _BookingDetailState extends State<_BookingDetail> {
                           decoration: const InputDecoration(
                               labelText:
                                   'Token reference (enter after receipt)')),
+                    ],
+                    if (_isAutomobile) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      AppCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('Booking Progress',
+                                style: Theme.of(context).textTheme.titleMedium),
+                            const SizedBox(height: AppSpacing.xs),
+                            const Text(
+                              'Choose the current milestone. Previous milestones are saved with their completion dates.',
+                              style: TextStyle(color: AppColors.captionColor),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            DropdownButtonFormField<int>(
+                              value: _vehicleBookingStep,
+                              decoration: const InputDecoration(
+                                labelText: 'Current milestone',
+                              ),
+                              items: [
+                                for (var index = 0;
+                                    index < _vehicleBookingMilestones.length;
+                                    index++)
+                                  DropdownMenuItem(
+                                    value: index,
+                                    child: Text(_vehicleBookingMilestones[index]),
+                                  ),
+                                const DropdownMenuItem(
+                                  value: 7,
+                                  child: Text('All milestones complete'),
+                                ),
+                              ],
+                              onChanged: _savingVehicleProgress
+                                  ? null
+                                  : (value) => setState(
+                                      () => _vehicleBookingStep = value ?? 0,
+                                    ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            for (var index = 0;
+                                index < _vehicleBookingMilestones.length;
+                                index++)
+                              _VehicleMilestoneStatus(
+                                title: _vehicleBookingMilestones[index],
+                                completed: index < _vehicleBookingStep,
+                                current: index == _vehicleBookingStep &&
+                                    _vehicleBookingStep <
+                                        _vehicleBookingMilestones.length,
+                                completedAt: _booking['vehicleBookingCompletedAt']
+                                        is List &&
+                                    index <
+                                        (_booking['vehicleBookingCompletedAt']
+                                                as List)
+                                            .length
+                                    ? (_booking['vehicleBookingCompletedAt']
+                                        as List)[index]
+                                    : null,
+                              ),
+                            const SizedBox(height: AppSpacing.md),
+                            FilledButton.icon(
+                              onPressed: _savingVehicleProgress
+                                  ? null
+                                  : _saveVehicleProgress,
+                              icon: _savingVehicleProgress
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.save_outlined),
+                              label: Text(_savingVehicleProgress
+                                  ? 'Updating…'
+                                  : 'Save / Update Booking Progress'),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                     const SizedBox(height: AppSpacing.lg),
                     DropdownButtonFormField<String>(
@@ -488,6 +614,71 @@ class _BookingDetailState extends State<_BookingDetail> {
                     ),
                   ],
                 ),
+    );
+  }
+}
+
+class _VehicleMilestoneStatus extends StatelessWidget {
+  const _VehicleMilestoneStatus({
+    required this.title,
+    required this.completed,
+    required this.current,
+    required this.completedAt,
+  });
+
+  final String title;
+  final bool completed;
+  final bool current;
+  final dynamic completedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final rawDate = completedAt?.toString();
+    final String status;
+    if (completed) {
+      status = DateTime.tryParse(rawDate ?? '') == null
+          ? 'Completed · Date not recorded yet; save progress to add it'
+          : 'Completed · ${formatIstInstantDate(rawDate)}';
+    } else if (current) {
+      status = 'In progress · Completion date pending';
+    } else {
+      status = 'Upcoming · Not completed';
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          Icon(
+            completed
+                ? Icons.check_circle_rounded
+                : current
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.circle_outlined,
+            size: 20,
+            color: completed
+                ? AppColors.success
+                : current
+                    ? AppColors.emerald
+                    : AppColors.captionColor,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                  status,
+                  style: const TextStyle(
+                    color: AppColors.captionColor,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

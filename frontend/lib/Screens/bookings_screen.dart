@@ -517,7 +517,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         );
                       },
                       icon: const Icon(Icons.local_shipping_outlined),
-                      label: const Text('Track your order'),
+                      label: Text(category.toLowerCase().contains('automobile')
+                          ? 'Vehicle booking progress'
+                          : 'Track your order'),
                     ),
                   ],
                 )

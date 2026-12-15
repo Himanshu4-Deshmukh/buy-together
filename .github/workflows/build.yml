@@ -31,11 +31,4 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build APK
-        run: flutter build apk --release
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: buytogether-android-apk
-          path: frontend/build/app/outputs/flutter-apk/app-release.apk
+      
