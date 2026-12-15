@@ -1,12 +1,18 @@
-import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Param, Post, Req, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Param, Post, Req, Res, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
+import type { Response } from 'express';
 import { BookingsService } from './bookings.service';
-import { IsIn } from 'class-validator';
+import { IsIn, IsString, Length } from 'class-validator';
 
 class DemoTokenPaymentDto { @IsIn(['UPI', 'CARD', 'BANK_TRANSFER']) paymentMethod: 'UPI' | 'CARD' | 'BANK_TRANSFER'; }
+class VerifyTokenPaymentDto {
+  @IsString() @Length(1, 100) razorpay_order_id: string;
+  @IsString() @Length(1, 100) razorpay_payment_id: string;
+  @IsString() @Length(64, 64) razorpay_signature: string;
+}
 class FinalOfferResponseDto { @IsIn(['ACCEPTED', 'REJECTED']) response: 'ACCEPTED' | 'REJECTED'; }
 class BookingDocumentsDto { @IsIn(['BUSINESS', 'JOB']) incomeType: 'BUSINESS' | 'JOB'; }
 
@@ -23,6 +29,28 @@ export class BookingsController {
   constructor(private readonly bookings: BookingsService) {}
   @Get(['', 'me']) mine(@Req() req: any) { return this.bookings.mine(req.user.userId); }
   @Get(':id') get(@Param('id') id: string, @Req() req: any) { return this.bookings.get(id, req.user.userId); }
+  @Post(':id/token-payment/order')
+  createTokenPaymentOrder(@Param('id') id: string, @Req() req: any) {
+    return this.bookings.createTokenPaymentOrder(id, req.user.userId);
+  }
+  @Post(':id/token-payment/verify')
+  verifyTokenPayment(@Param('id') id: string, @Req() req: any, @Body() dto: VerifyTokenPaymentDto) {
+    return this.bookings.verifyTokenPayment(id, req.user.userId, dto);
+  }
+  @Get(':id/receipt')
+  receipt(@Param('id') id: string, @Req() req: any) {
+    return this.bookings.getTokenReceipt(id, req.user.userId);
+  }
+  @Get(':id/receipt/pdf')
+  async receiptPdf(@Param('id') id: string, @Req() req: any, @Res() response: Response) {
+    const pdf = await this.bookings.getTokenReceiptPdf(id, req.user.userId);
+    response.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="token-receipt-${id}.pdf"`,
+      'Content-Length': pdf.length,
+    });
+    response.send(pdf);
+  }
   @Post(':id/documents')
   @UseInterceptors(FileFieldsInterceptor(
     documentFields.map((name) => ({ name, maxCount: 1 })),
@@ -61,5 +89,11 @@ export class RazorpayWebhookController {
   @HttpCode(200)
   receive(@Req() req: any, @Headers('x-razorpay-signature') signature?: string) {
     return this.bookings.receiveRazorpayWebhook(req.rawBody, signature);
+  }
+
+  @Post('token-payment')
+  @HttpCode(200)
+  receiveTokenPayment(@Req() req: any, @Headers('x-razorpay-signature') signature?: string) {
+    return this.bookings.receiveTokenPaymentWebhook(req.rawBody, signature);
   }
 }

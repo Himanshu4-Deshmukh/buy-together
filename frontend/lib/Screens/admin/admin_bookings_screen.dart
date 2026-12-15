@@ -291,8 +291,11 @@ class _BookingDetailState extends State<_BookingDetail> {
   StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
   final _note = TextEditingController();
   final _tokenReference = TextEditingController();
+  final _tokenAmount = TextEditingController();
   bool _loading = true;
   bool _saving = false;
+  bool _savingTokenAmount = false;
+  bool _recoveringTokenAmount = false;
   bool _savingVehicleProgress = false;
   String? _error;
   String _status = 'PENDING';
@@ -322,6 +325,7 @@ class _BookingDetailState extends State<_BookingDetail> {
     _realtimeSubscription?.cancel();
     _note.dispose();
     _tokenReference.dispose();
+    _tokenAmount.dispose();
     super.dispose();
   }
 
@@ -342,6 +346,15 @@ class _BookingDetailState extends State<_BookingDetail> {
         _note.text = booking['adminNote']?.toString() ?? '';
         _tokenReference.text =
             booking['tokenPaymentReference']?.toString() ?? '';
+        final slot = booking['slotId'];
+        final slotTokenAmount =
+            slot is Map ? slot['tokenAmount'] : null;
+        _tokenAmount.text =
+            (booking['tokenAmount'] ??
+                    booking['tokenPaymentAmount'] ??
+                    slotTokenAmount)
+                ?.toString() ??
+            '';
         _loading = false;
       });
     } catch (error) {
@@ -413,6 +426,61 @@ class _BookingDetailState extends State<_BookingDetail> {
     }
   }
 
+  Future<void> _saveTokenAmount() async {
+    final amount = double.tryParse(_tokenAmount.text.trim());
+    if (amount == null || !amount.isFinite || amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Enter a token amount greater than zero.')),
+      );
+      return;
+    }
+    setState(() => _savingTokenAmount = true);
+    try {
+      await widget.api.patch(
+        '/admin/bookings/${widget.bookingId}/token-amount',
+        data: {'tokenAmount': amount},
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Token amount saved.')),
+        );
+      }
+      await _load();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(adminErrorMessage(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingTokenAmount = false);
+    }
+  }
+
+  Future<void> _recoverTokenAmount() async {
+    setState(() => _recoveringTokenAmount = true);
+    try {
+      await widget.api.post(
+        '/admin/bookings/${widget.bookingId}/token-amount/recover',
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Token amount recovered from payment.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(adminErrorMessage(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _recoveringTokenAmount = false);
+    }
+  }
+
   bool get _isProperty {
     final category = _booking['categoryId'];
     final name =
@@ -438,6 +506,14 @@ class _BookingDetailState extends State<_BookingDetail> {
     final slot = _booking['slotId'] is Map
         ? Map<String, dynamic>.from(_booking['slotId'])
         : const <String, dynamic>{};
+    final tokenAmountLocked = _booking['tokenPaidAt'] != null ||
+        _booking['tokenPaymentOrderId'] != null;
+    final tokenOrderId = _booking['tokenPaymentOrderId']?.toString();
+    final canRecoverTokenAmount = _booking['tokenAmount'] == null &&
+        ((tokenOrderId != null &&
+                tokenOrderId.isNotEmpty &&
+                tokenOrderId != 'TOKEN_ORDER_CREATING') ||
+            (_booking['tokenPaymentId']?.toString().isNotEmpty ?? false));
     return Scaffold(
       appBar: AppBar(title: const Text('Booking details')),
       bottomNavigationBar: const AdminNavigation(currentIndex: 4),
@@ -480,7 +556,67 @@ class _BookingDetailState extends State<_BookingDetail> {
                                   'Token reference (enter after receipt)')),
                     ],
                     if (_isAutomobile) ...[
-                      const SizedBox(height: AppSpacing.lg),
+                      AppCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('Token amount',
+                                style: Theme.of(context).textTheme.titleMedium),
+                            const SizedBox(height: AppSpacing.sm),
+                            TextField(
+                              controller: _tokenAmount,
+                              enabled: !_savingTokenAmount &&
+                                  !tokenAmountLocked,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
+                              decoration: const InputDecoration(
+                                labelText: 'Amount',
+                                prefixText: '₹ ',
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            FilledButton.icon(
+                              onPressed: _savingTokenAmount
+                                  ? null
+                                  : _saveTokenAmount,
+                              icon: _savingTokenAmount
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.save_outlined),
+                              label: const Text('Save token amount'),
+                            ),
+                            if (tokenAmountLocked)
+                              const Padding(
+                                padding: EdgeInsets.only(top: AppSpacing.xs),
+                                child: Text(
+                                  'Amount is fixed after an order or payment. Save confirms the existing amount.',
+                                  style: TextStyle(color: AppColors.captionColor),
+                                ),
+                              ),
+                            if (tokenAmountLocked && canRecoverTokenAmount)
+                              OutlinedButton.icon(
+                                onPressed: _recoveringTokenAmount
+                                    ? null
+                                    : _recoverTokenAmount,
+                                icon: _recoveringTokenAmount
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2),
+                                      )
+                                    : const Icon(Icons.sync),
+                                label: const Text('Recover amount from order'),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
                       AppCard(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -494,7 +630,7 @@ class _BookingDetailState extends State<_BookingDetail> {
                             ),
                             const SizedBox(height: AppSpacing.md),
                             DropdownButtonFormField<int>(
-                              value: _vehicleBookingStep,
+                              initialValue: _vehicleBookingStep,
                               decoration: const InputDecoration(
                                 labelText: 'Current milestone',
                               ),

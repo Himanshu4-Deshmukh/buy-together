@@ -412,10 +412,20 @@ class _BookingsScreenState extends State<BookingsScreen> {
   }
 
   void _openVehicleBookingProgress(Map<String, dynamic> booking) {
+    final bookingId = booking['_id']?.toString() ??
+        booking['id']?.toString() ??
+        booking['bookingId']?.toString() ??
+        '';
+    if (bookingId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This booking could not be identified.')),
+      );
+      return;
+    }
     Navigator.pushNamed(
       context,
       '/bookings/track-order',
-      arguments: booking['_id']?.toString(),
+      arguments: bookingId,
     );
   }
 

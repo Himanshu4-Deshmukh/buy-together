@@ -28,6 +28,7 @@ import {
 } from './admin.dto';
 import { presentSlot } from '../slots/slot-public.util';
 import { WorkflowRealtimeService } from '../realtime/workflow-realtime.service';
+import { BookingsService } from '../bookings/bookings.service';
 
 @Injectable()
 export class AdminService {
@@ -41,6 +42,7 @@ export class AdminService {
     @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
     private readonly audit: AdminAuditService,
     private readonly realtime: WorkflowRealtimeService,
+    private readonly bookingsService: BookingsService,
   ) {}
 
   async dashboard() {
@@ -361,6 +363,67 @@ export class AdminService {
     return this.adminBooking(booking);
   }
 
+  async setBookingTokenAmount(id: string, tokenAmount: number, adminId: string) {
+    const bookingId = objectId(id, 'Booking not found');
+    const booking: any = await this.bookings.findById(bookingId).lean();
+    if (!booking) throw new NotFoundException('Booking not found');
+    const category: any = await this.categories.findById(booking.categoryId).select('slug').lean();
+    if (category?.slug !== 'automobile') {
+      throw new BadRequestException('Token amounts can only be set for Automobile bookings');
+    }
+    if (booking.tokenPaidAt || booking.tokenPaymentOrderId) {
+      const recovered = await this.bookingsService.recoverTokenAmountFromOrder(
+        String(bookingId),
+        tokenAmount,
+      );
+      await this.audit.write(
+        adminId,
+        'BOOKING_TOKEN_AMOUNT_CONFIRMED',
+        'BOOKING',
+        String(bookingId),
+        `Existing token amount confirmed as ${recovered.tokenAmount}`,
+      );
+      return this.getBooking(String(bookingId));
+    }
+    const updated = await this.bookings.findOneAndUpdate(
+      {
+        _id: bookingId,
+        tokenPaidAt: { $in: [null, undefined] },
+        tokenPaymentOrderId: { $in: [null, undefined] },
+      },
+      { $set: { tokenAmount } },
+      { new: true, runValidators: true },
+    ).lean();
+    if (!updated) throw new ConflictException('The token amount cannot be changed after a payment order is created');
+    await this.audit.write(
+      adminId,
+      'BOOKING_TOKEN_AMOUNT_UPDATED',
+      'BOOKING',
+      String(bookingId),
+      `Token amount set to ${tokenAmount}`,
+    );
+    return this.getBooking(String(bookingId));
+  }
+
+  async recoverBookingTokenAmount(id: string, adminId: string) {
+    const bookingId = objectId(id, 'Booking not found');
+    const booking: any = await this.bookings.findById(bookingId).lean();
+    if (!booking) throw new NotFoundException('Booking not found');
+    const category: any = await this.categories.findById(booking.categoryId).select('slug').lean();
+    if (category?.slug !== 'automobile') {
+      throw new BadRequestException('Token amounts can only be recovered for Automobile bookings');
+    }
+    const { tokenAmount } = await this.bookingsService.recoverTokenAmountFromOrder(String(bookingId));
+    await this.audit.write(
+      adminId,
+      'BOOKING_TOKEN_AMOUNT_RECOVERED',
+      'BOOKING',
+      String(bookingId),
+      `Token amount recovered as ${tokenAmount}`,
+    );
+    return this.getBooking(String(bookingId));
+  }
+
   async updateBooking(id: string, patch: UpdateAdminBookingDto, adminId: string) {
     const bookingId = objectId(id, 'Booking not found');
     const propertyPatch = ['propertyStatus', 'tokenPaymentReference'].some((key) => (patch as any)[key] !== undefined);
@@ -463,6 +526,7 @@ export class AdminService {
       discountStatus: booking.discountVisible ? 'READY' : 'BEING_FINALISED',
       discountVisible: booking.discountVisible === true,
       offerResponse: booking.offerResponse ?? (booking.tokenPaidAt ? 'ACCEPTED' : 'PENDING'),
+      tokenAmount: booking.tokenAmount ?? booking.tokenPaymentAmount ?? null,
     };
   }
 

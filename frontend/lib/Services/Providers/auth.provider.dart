@@ -62,6 +62,7 @@ class AuthProvider extends ChangeNotifier {
     _authToken = accessToken;
     _userProfile = userProfile;
     _role = role ?? _roleFromProfile(userProfile) ?? _role;
+    await ApiClient.instance.rememberCurrentApiForSession();
     await _secureStorage.write(key: 'accessToken', value: accessToken);
     await _secureStorage.write(key: 'refreshToken', value: refreshToken);
     await refreshProfile();
@@ -88,6 +89,7 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
+      await ApiClient.instance.prepareSessionForCurrentApi();
       _authToken = await _secureStorage.read(key: 'accessToken') ??
           await _secureStorage.read(key: 'authToken');
     } catch (_) {

@@ -15,6 +15,7 @@ import {
   AdminUserStatusDto,
   UpdateAdminPropertySlotDto,
   AdminTokenPaymentListDto,
+  SetBookingTokenAmountDto,
 } from './admin.dto';
 
 @ApiTags('Admin')
@@ -47,6 +48,12 @@ export class AdminController {
   @Get('bookings') bookings(@Query() query: AdminBookingListDto) { return this.admin.listBookings(query); }
   @Get('token-payments') tokenPayments(@Query() query: AdminTokenPaymentListDto) { return this.admin.listTokenPayments(query); }
   @Get('bookings/:id') booking(@Param('id') id: string) { return this.admin.getBooking(id); }
+  @Patch('bookings/:id/token-amount') setBookingTokenAmount(@Param('id') id: string, @Body() dto: SetBookingTokenAmountDto, @Req() req: any) {
+    return this.admin.setBookingTokenAmount(id, dto.tokenAmount, req.user.userId);
+  }
+  @Post('bookings/:id/token-amount/recover') recoverBookingTokenAmount(@Param('id') id: string, @Req() req: any) {
+    return this.admin.recoverBookingTokenAmount(id, req.user.userId);
+  }
   @Patch('bookings/:id') updateBooking(@Param('id') id: string, @Body() dto: UpdateAdminBookingDto, @Req() req: any) {
     return this.admin.updateBooking(id, dto, req.user.userId);
   }
