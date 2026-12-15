@@ -18,7 +18,7 @@ class OrderTrackingScreen extends StatefulWidget {
 
 class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   static const _vehicleSteps = [
-    'Order Confirmed',
+    'Final Discount',
     'Documents Submission',
     'Token Payment',
     'Showroom Visit',
@@ -109,8 +109,24 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     final slot = booking['slotId'] is Map
         ? Map<String, dynamic>.from(booking['slotId'] as Map)
         : const <String, dynamic>{};
-    final completedCount = (int.tryParse(booking['vehicleBookingStep']?.toString() ?? '') ?? 0)
-        .clamp(0, _vehicleSteps.length);
+    final discountFinalized = booking['discountVisible'] == true ||
+        booking['discountStatus'] == 'READY';
+    final discountPercent =
+        (booking['lockedDiscountPercent'] as num?)?.toDouble();
+    final firstStepTitle = !discountFinalized
+        ? 'Waiting for final discount'
+        : discountPercent == null
+            ? 'Final Discount'
+            : 'Final Discount · ${discountPercent.toStringAsFixed(2)}%';
+    final savedCompletedCount =
+        (int.tryParse(booking['vehicleBookingStep']?.toString() ?? '') ?? 0)
+            .clamp(0, _vehicleSteps.length);
+    // The discount is completed by the offer workflow itself. Keep later
+    // vehicle steps pending until that discount is actually finalized.
+    final completedCount = !discountFinalized
+        ? 0
+        : savedCompletedCount.clamp(1, _vehicleSteps.length);
+    final steps = [..._vehicleSteps]..[0] = firstStepTitle;
     final completedAt = booking['vehicleBookingCompletedAt'] is List
         ? List<dynamic>.from(booking['vehicleBookingCompletedAt'] as List)
         : const <dynamic>[];
@@ -145,16 +161,21 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
           ]),
         ),
         const SizedBox(height: AppSpacing.lg),
-        for (var index = 0; index < _vehicleSteps.length; index++)
+        for (var index = 0; index < steps.length; index++)
           _VehicleTimelineStep(
-            title: _vehicleSteps[index],
+            title: steps[index],
             state: index < completedCount
                 ? _VehicleStepState.complete
                 : index == completedCount && completedCount < _vehicleSteps.length
                     ? _VehicleStepState.current
                     : _VehicleStepState.upcoming,
-            completedAt: index < completedAt.length ? completedAt[index] : null,
-            isLast: index == _vehicleSteps.length - 1,
+            completedAt: index == 0 && discountFinalized
+                ? booking['discountRevealAt'] ??
+                    (index < completedAt.length ? completedAt[index] : null)
+                : index < completedAt.length
+                    ? completedAt[index]
+                    : null,
+            isLast: index == steps.length - 1,
           ),
         const SizedBox(height: AppSpacing.md),
         Container(

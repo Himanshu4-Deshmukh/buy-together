@@ -218,6 +218,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
     final category = categoryData is Map
         ? categoryData['name']?.toString() ?? 'Group booking'
         : 'Group booking';
+    final categorySlug =
+        categoryData is Map ? categoryData['slug']?.toString() : null;
+    final isAutomobile = categorySlug?.toLowerCase() == 'automobile' ||
+        category.toLowerCase().contains('automobile');
     final bookingName = booking['productName']?.toString() ?? 'Booking';
     final slot = booking['slotId'];
     final material = slot is Map
@@ -237,8 +241,6 @@ class _BookingsScreenState extends State<BookingsScreen> {
       booking['discountRevealAt']?.toString(),
     );
     final pendingOrder = booking['isPendingOrder'] == true;
-    final categorySlug =
-        categoryData is Map ? categoryData['slug']?.toString() : null;
     final isProperty = categorySlug == 'property-buying' ||
         category.toLowerCase().contains('propert') ||
         category.toLowerCase().contains('flat') ||
@@ -255,10 +257,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
     return Semantics(
       button: true,
-      label: 'View booking details for $productName',
+      label: isAutomobile
+          ? 'View vehicle booking progress for $productName'
+          : 'View booking details for $productName',
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        onTap: () => _showBookingDetails(booking),
+        onTap: () => isAutomobile
+            ? _openVehicleBookingProgress(booking)
+            : _showBookingDetails(booking),
         child: AppCard(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
@@ -387,10 +393,29 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         child: const Text('Request site visit'),
                       )),
               ],
+              if (isAutomobile) ...[
+                const Divider(height: AppSpacing.lg),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => _openVehicleBookingProgress(booking),
+                    icon: const Icon(Icons.directions_car_outlined),
+                    label: const Text('Vehicle booking progress'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ),
+    );
+  }
+
+  void _openVehicleBookingProgress(Map<String, dynamic> booking) {
+    Navigator.pushNamed(
+      context,
+      '/bookings/track-order',
+      arguments: booking['_id']?.toString(),
     );
   }
 
@@ -517,9 +542,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         );
                       },
                       icon: const Icon(Icons.local_shipping_outlined),
-                      label: Text(category.toLowerCase().contains('automobile')
-                          ? 'Vehicle booking progress'
-                          : 'Track your order'),
+                      label: const Text('Track your order'),
                     ),
                   ],
                 )

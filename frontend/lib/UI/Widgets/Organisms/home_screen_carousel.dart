@@ -19,7 +19,7 @@ class HomeScreenCarousel extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10.0),
                   image: DecorationImage(
-                    image: AssetImage('Assets/cimgs/${index + 1}.jpg'),
+                    image: AssetImage(''),
                     fit: BoxFit.fitWidth,
                   ),
                 ),

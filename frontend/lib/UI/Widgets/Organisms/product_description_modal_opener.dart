@@ -24,55 +24,53 @@ Future<dynamic> openProductDescription(BuildContext context, int index) {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(10.0),
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.max,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                        child: Image.asset("Assets/Products/${index + 1}.png")),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          "Amul Milk",
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                        Text(
-                          "300gms",
-                          maxLines: 1,
-                          style: Theme.of(context).textTheme.displaySmall,
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              "₹ 100",
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 14,
-                              ),
-                            ),
-                            buildAddToCartButton()
-                          ],
-                        )
-                      ],
-                    ),
-                    const Text(
-                      'Products Details',
+              padding: const EdgeInsets.symmetric(horizontal: 20.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.max,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Center(
+                    child: Text(
+                      "Amul Milk",
+                      maxLines: 1,
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        fontSize: 18,
+                        fontSize: 15,
                       ),
                     ),
-                    const Text(productDetails),
-                  ],
-                ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        "300gms",
+                        maxLines: 1,
+                        style: Theme.of(context).textTheme.displaySmall,
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            "₹ 100",
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 14,
+                            ),
+                          ),
+                          buildAddToCartButton()
+                        ],
+                      )
+                    ],
+                  ),
+                  const Text(
+                    'Products Details',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  ),
+                  const Text(productDetails),
+                ],
               ),
             ),
           ],

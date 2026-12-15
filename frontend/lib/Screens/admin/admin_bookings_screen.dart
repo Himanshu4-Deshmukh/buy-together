@@ -11,7 +11,7 @@ import 'admin_guard.dart';
 import 'admin_navigation.dart';
 
 const _vehicleBookingMilestones = [
-  'Order Confirmed',
+  'Final Discount',
   'Documents Submission',
   'Token Payment',
   'Showroom Visit',

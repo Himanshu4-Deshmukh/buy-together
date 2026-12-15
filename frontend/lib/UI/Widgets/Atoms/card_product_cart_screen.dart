@@ -25,9 +25,10 @@ class CartProductCard extends StatelessWidget {
                       width: 1,
                       color: const Color.fromARGB(255, 223, 222, 222)),
                 ),
-                child: Image.asset(
-                  "Assets/Products/${index + 1}.png",
-                  height: 70,
+                child: const Icon(
+                  Icons.menu_book,
+                  size: 30,
+                  color: Colors.grey,
                 ),
               ),
               const SizedBox(
@@ -82,7 +83,7 @@ class CartProductCard extends StatelessWidget {
                   ),
                 )
               ],
-            ),
+            )
           )
         ],
       ),

@@ -43,10 +43,10 @@ Widget buildSubCategory() {
             CircleAvatar(
               radius: 20,
               backgroundColor: AppColors.ivory,
-              child: Image.asset(
-                "Assets/SubCategories/${index + 1}.png",
-                height: 45,
-                fit: BoxFit.fitWidth,
+              child: const Icon(
+                Icons.local_grocery_store,
+                color: Colors.black87,
+                size: 20,
               ),
             ),
             Text(

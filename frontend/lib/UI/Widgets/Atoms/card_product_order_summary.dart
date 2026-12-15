@@ -32,9 +32,10 @@ class OrderSummaryProductCard extends StatelessWidget {
                   ),
                 ),
                 height: 80,
-                child: Image.asset(
-                  "Assets/Products/${index + 1}.png",
-                  fit: BoxFit.fitHeight,
+                child: const Icon(
+                  Icons.menu_book,
+                  size: 30,
+                  color: Colors.grey,
                 ),
               ),
               const Padding(

@@ -27,7 +27,7 @@ class CategoryWidget extends StatelessWidget {
             ),
             padding: const EdgeInsets.symmetric(horizontal: 0),
             child: Image.asset(
-              'Assets/Categories/${index + 1}.png',
+              'Assets/category/${index + 1}.png',
               fit: BoxFit.cover,
             ),
           ),

@@ -32,8 +32,8 @@ class ProductCardForList extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.asset(
-                  "Assets/Products/${index + 1}.png",
+                child: const Image(
+                  image: AssetImage(''),
                   width: 100,
                 ),
               ),
