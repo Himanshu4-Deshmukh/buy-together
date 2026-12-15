@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHmac, timingSafeEqual } from 'crypto';
@@ -6,6 +6,7 @@ import { Model } from 'mongoose';
 import { Booking, Category, Notification, Slot, User } from '../database/schemas/marketplace.schemas';
 import { WorkflowRealtimeService } from '../realtime/workflow-realtime.service';
 import { presentBooking } from './booking-public.util';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
 
 @Injectable()
 export class BookingsService {
@@ -17,6 +18,7 @@ export class BookingsService {
     @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
     private readonly config: ConfigService,
     private readonly realtime: WorkflowRealtimeService,
+    @Optional() private readonly cloudinary?: CloudinaryService,
   ) {}
   async mine(userId: string) {
     const rows = await this.bookings.find({ userId }).sort({ createdAt: -1 }).populate('categoryId', 'name slug').populate('slotId', 'city deadline status productName brandModel materialKey unitPrice siteVisitStatus siteVisitAt tokenAmount sellerName sellerPhone sellerPaymentDetails').lean();
@@ -28,6 +30,99 @@ export class BookingsService {
     if (String(booking.userId) !== userId) throw new ForbiddenException();
     // Future payment endpoints must open only after discountVisible is true.
     return presentBooking(booking);
+  }
+
+  async submitDocuments(
+    id: string,
+    userId: string,
+    incomeType: 'BUSINESS' | 'JOB',
+    files: Record<string, Express.Multer.File[]>,
+  ) {
+    const booking: any = await this.bookings.findById(id).populate('categoryId', 'slug').lean();
+    if (!booking) throw new NotFoundException('Booking not found');
+    if (String(booking.userId) !== userId) throw new ForbiddenException();
+    if (booking.categoryId?.slug !== 'automobile') {
+      throw new ConflictException('Documents can only be submitted for automobile bookings');
+    }
+    if (booking.vehicleBookingStep !== 1) {
+      throw new ConflictException('Documents can only be submitted during the Documents Submission step');
+    }
+    const cloudinary = this.cloudinary;
+    if (!cloudinary) {
+      throw new ServiceUnavailableException('Document uploads are not configured');
+    }
+
+    const documentFields = [
+      ['aadhar', 'AADHAAR'],
+      ['pan', 'PAN'],
+      ['income', 'INCOME'],
+      ['bankPrep', 'BANK_PREP'],
+    ] as const;
+    for (const [field] of documentFields) {
+      const file = files?.[field]?.[0];
+      if (!file?.buffer?.length) throw new BadRequestException(`Upload the ${field} document`);
+    }
+
+    const uploads = await Promise.allSettled(
+      documentFields.map(async ([field, type]) => {
+        const file = files[field][0];
+        const stored = await cloudinary.uploadDocument(
+          file,
+          `automobile-bookings/${booking._id}/documents`,
+        );
+        return {
+          type,
+          fileName: file.originalname.slice(0, 150),
+          publicId: stored.public_id,
+          format: stored.format,
+          uploadedAt: new Date(),
+          status: 'PENDING',
+        };
+      }),
+    );
+    const rejected = uploads.find((result) => result.status === 'rejected');
+    if (rejected?.status === 'rejected') {
+      await Promise.allSettled(
+        uploads
+          .filter((result): result is PromiseFulfilledResult<any> => result.status === 'fulfilled')
+          .map((result) => cloudinary.deleteDocument(result.value.publicId)),
+      );
+      throw rejected.reason;
+    }
+    const documents = uploads.map((result) =>
+      (result as PromiseFulfilledResult<any>).value,
+    );
+
+    try {
+      const saved = await this.bookings.updateOne(
+        { _id: booking._id, userId, vehicleBookingStep: 1 },
+        {
+          $set: {
+            vehicleBookingDocuments: documents,
+            vehicleBookingIncomeType: incomeType,
+            vehicleBookingDocumentsSubmittedAt: new Date(),
+          },
+        },
+      );
+      if (!saved.matchedCount) {
+        throw new ConflictException('The booking step changed. Refresh and try again.');
+      }
+    } catch (error) {
+      await Promise.allSettled(
+        documents.map((document) => cloudinary.deleteDocument(document.publicId)),
+      );
+      throw error;
+    }
+    await Promise.allSettled(
+      (booking.vehicleBookingDocuments ?? [])
+        .filter((document: any) => document.publicId)
+        .map((document: any) => cloudinary.deleteDocument(document.publicId)),
+    );
+
+    return {
+      submitted: true,
+      documents: documents.map(({ type, fileName, uploadedAt }) => ({ type, fileName, uploadedAt })),
+    };
   }
 
   async respondToFinalOffer(id: string, userId: string, response: 'ACCEPTED' | 'REJECTED') {

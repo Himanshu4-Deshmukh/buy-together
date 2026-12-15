@@ -156,6 +156,9 @@ export class Booking {
   @Prop({ enum: ['PENDING', 'CONFIRMED', 'PAID_TO_SELLER', 'DISPATCHED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'], default: 'PENDING', index: true }) fulfillmentStatus: string;
   @Prop({ min: 0, max: 7, default: 0 }) vehicleBookingStep: number;
   @Prop({ type: [Date], default: [] }) vehicleBookingCompletedAt: Date[];
+  @Prop({ type: [MongooseSchema.Types.Mixed], default: [] }) vehicleBookingDocuments: Record<string, unknown>[];
+  @Prop({ enum: ['BUSINESS', 'JOB'] }) vehicleBookingIncomeType?: string;
+  @Prop() vehicleBookingDocumentsSubmittedAt?: Date;
   @Prop({ maxlength: 300 }) adminNote?: string;
   @Prop({ default: false }) manualDiscountReveal?: boolean;
   @Prop({ enum: ['PENDING', 'ACCEPTED', 'REJECTED'], default: 'PENDING', index: true }) offerResponse?: string;
