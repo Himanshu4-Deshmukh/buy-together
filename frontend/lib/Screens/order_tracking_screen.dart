@@ -58,13 +58,40 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
       final response = await ApiClient.instance.get<Map<String, dynamic>>(
         '/bookings/${widget.bookingId}',
       );
-      if (mounted) setState(() {
-        _booking = response.data;
-        _error = null;
-      });
+      if (mounted) {
+        setState(() {
+          _booking = response.data;
+          _error = null;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'Could not load booking progress.');
     }
+  }
+
+  Future<void> _openDocuments() async {
+    final submitted = await Navigator.of(context).pushNamed<dynamic>(
+      '/bookings/documents',
+      arguments: widget.bookingId,
+    );
+    if (submitted != true || !mounted) return;
+    await _load();
+  }
+
+  Future<void> _openTokenPayment() async {
+    await Navigator.of(context).pushNamed<dynamic>(
+      '/bookings/token-payment',
+      arguments: widget.bookingId,
+    );
+    if (!mounted) return;
+    await _load();
+  }
+
+  Future<void> _openReceipt() async {
+    await Navigator.of(context).pushNamed<dynamic>(
+      '/bookings/receipt',
+      arguments: widget.bookingId,
+    );
   }
 
   @override
@@ -161,6 +188,15 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
           ]),
         ),
         const SizedBox(height: AppSpacing.lg),
+        if (completedCount == 1) ...[
+          AppButton(
+            label: 'Submit documents',
+            icon: AppIcons.orders,
+            expanded: true,
+            onPressed: _openDocuments,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         for (var index = 0; index < steps.length; index++)
           _VehicleTimelineStep(
             title: steps[index],
@@ -176,6 +212,13 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                     ? completedAt[index]
                     : null,
             isLast: index == steps.length - 1,
+            onTap: index == 2
+                ? index < completedCount
+                    ? _openReceipt
+                    : index == completedCount
+                        ? _openTokenPayment
+                        : null
+                : null,
           ),
         const SizedBox(height: AppSpacing.md),
         Container(
@@ -233,11 +276,12 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
 enum _VehicleStepState { complete, current, upcoming }
 
 class _VehicleTimelineStep extends StatelessWidget {
-  const _VehicleTimelineStep({required this.title, required this.state, required this.completedAt, required this.isLast});
+  const _VehicleTimelineStep({required this.title, required this.state, required this.completedAt, required this.isLast, this.onTap});
   final String title;
   final _VehicleStepState state;
   final dynamic completedAt;
   final bool isLast;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -252,8 +296,11 @@ class _VehicleTimelineStep extends StatelessWidget {
         : current
             ? 'Completion date pending'
             : 'Not completed';
-    return IntrinsicHeight(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
           width: 42,
           child: Column(children: [
@@ -296,7 +343,8 @@ class _VehicleTimelineStep extends StatelessWidget {
             ]),
           ),
         ),
-      ]),
+        ]),
+      ),
     );
   }
 }

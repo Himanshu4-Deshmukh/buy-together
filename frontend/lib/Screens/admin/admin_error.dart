@@ -7,6 +7,14 @@ String adminErrorMessage(Object error) {
   if (status == 403) return 'You do not have access to this section';
   final data = error is DioException ? error.response?.data : null;
   final message = data is Map ? data['message'] : null;
+  if (status == 404 &&
+      error is DioException &&
+      error.requestOptions.method == 'PATCH' &&
+      error.requestOptions.path.endsWith('/token-amount') &&
+      message is String &&
+      message.startsWith('Cannot PATCH ')) {
+    return 'Token amount API is missing from the deployed backend. Deploy the backend update and try again.';
+  }
   if (message is List && message.isNotEmpty) return message.join('\n');
   if (message is String && message.trim().isNotEmpty) return message;
   if (status != null) return 'Request failed (HTTP $status).';

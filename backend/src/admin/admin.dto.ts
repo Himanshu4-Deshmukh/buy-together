@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsNumber,
+  IsPositive,
   IsMongoId,
   IsString,
   Length,
@@ -70,6 +71,10 @@ export class UpdateAdminBookingDto {
 
   @IsOptional() @IsIn(['CONFIRMED', 'DELIVERED']) propertyStatus?: 'CONFIRMED' | 'DELIVERED';
   @IsOptional() @IsString() @MaxLength(120) tokenPaymentReference?: string;
+}
+
+export class SetBookingTokenAmountDto {
+  @Type(() => Number) @IsNumber() @IsPositive() tokenAmount: number;
 }
 
 export class AdminUserStatusDto {

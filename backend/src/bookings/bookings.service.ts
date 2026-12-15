@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { Model } from 'mongoose';
-import { Booking, Category, Notification, Slot, User } from '../database/schemas/marketplace.schemas';
+import { Booking, Category, Notification, Slot, TokenReceiptCounter, User } from '../database/schemas/marketplace.schemas';
 import { WorkflowRealtimeService } from '../realtime/workflow-realtime.service';
 import { presentBooking } from './booking-public.util';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
@@ -18,6 +18,7 @@ export class BookingsService {
     @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
     private readonly config: ConfigService,
     private readonly realtime: WorkflowRealtimeService,
+    @Optional() @InjectModel(TokenReceiptCounter.name) private readonly receiptCounters?: Model<TokenReceiptCounter>,
     @Optional() private readonly cloudinary?: CloudinaryService,
   ) {}
   async mine(userId: string) {
@@ -32,6 +33,221 @@ export class BookingsService {
     return presentBooking(booking);
   }
 
+  async createTokenPaymentOrder(id: string, userId: string) {
+    const booking: any = await this.ownedBooking(id, userId);
+    await this.assertAutomobileTokenStep(booking);
+    if (booking.tokenPaidAt) {
+      return { alreadyPaid: true, booking: await this.get(id, userId) };
+    }
+    const amount = Number(booking.tokenAmount);
+    const amountInPaise = Math.round(amount * 100);
+    if (!Number.isFinite(amount) || !Number.isSafeInteger(amountInPaise) || amountInPaise <= 0) {
+      throw new ConflictException('The team has not set the token amount yet');
+    }
+    const keyId = this.config.get<string>('RAZORPAY_KEY_ID');
+    if (!keyId || !this.config.get<string>('RAZORPAY_KEY_SECRET')) {
+      throw new ServiceUnavailableException('Online token payments are not configured');
+    }
+    if (booking.tokenPaymentOrderId && booking.tokenPaymentOrderId !== 'TOKEN_ORDER_CREATING') {
+      const order = await this.razorpayRequest(`/orders/${encodeURIComponent(booking.tokenPaymentOrderId)}`, 'GET');
+      if (order.amount !== amountInPaise || order.currency !== 'INR') {
+        throw new ConflictException('The token amount changed. Contact the showroom team.');
+      }
+      if (order.status === 'paid') return { processing: true, orderId: order.id };
+      return { keyId, orderId: order.id, amount, amountInPaise, currency: 'INR' };
+    }
+    if (booking.tokenPaymentOrderId === 'TOKEN_ORDER_CREATING') {
+      throw new ConflictException('A token payment order is already being prepared');
+    }
+
+    const reservation = await this.bookings.updateOne(
+      {
+        _id: booking._id,
+        userId,
+        vehicleBookingStep: 2,
+        tokenAmount: booking.tokenAmount ?? null,
+        tokenPaidAt: { $in: [null, undefined] },
+        tokenPaymentOrderId: { $in: [null, undefined] },
+      },
+      { $set: { tokenPaymentOrderId: 'TOKEN_ORDER_CREATING' } },
+    );
+    if (!reservation.modifiedCount) {
+      throw new ConflictException('The token payment step changed. Refresh and try again.');
+    }
+    try {
+      const order = await this.razorpayRequest('/orders', 'POST', {
+        amount: amountInPaise,
+        currency: 'INR',
+        receipt: `token-${booking._id}-${Date.now().toString(36)}`,
+        notes: { booking_id: String(booking._id), user_id: userId },
+      });
+      if (!order.id || order.amount !== amountInPaise || order.currency !== 'INR') {
+        throw new ServiceUnavailableException('The payment provider returned an invalid order');
+      }
+      const saved = await this.bookings.updateOne(
+        { _id: booking._id, tokenPaymentOrderId: 'TOKEN_ORDER_CREATING', vehicleBookingStep: 2 },
+        { $set: { tokenPaymentOrderId: order.id } },
+      );
+      if (!saved.modifiedCount) throw new ConflictException('The token payment step changed. Refresh and try again.');
+      return { keyId, orderId: order.id, amount, amountInPaise, currency: 'INR' };
+    } catch (error) {
+      await this.bookings.updateOne(
+        { _id: booking._id, tokenPaymentOrderId: 'TOKEN_ORDER_CREATING' },
+        { $unset: { tokenPaymentOrderId: 1 } },
+      );
+      if (error instanceof ConflictException || error instanceof ServiceUnavailableException) throw error;
+      throw new ServiceUnavailableException('Could not create a token payment order');
+    }
+  }
+
+  async recoverTokenAmountFromOrder(id: string, expectedAmount?: number) {
+    const booking: any = await this.bookings.findById(id).lean();
+    if (!booking) throw new NotFoundException('Booking not found');
+    if (booking.tokenPaymentOrderId === 'TOKEN_ORDER_CREATING') {
+      throw new ConflictException('The payment order is still being prepared');
+    }
+    const category: any = await this.categories.findById(booking.categoryId).select('slug').lean();
+    if (category?.slug !== 'automobile') {
+      throw new ConflictException('Token amount recovery is only available for Automobile bookings');
+    }
+
+    let amount = booking.tokenPaymentAmount == null
+      ? null
+      : Number(booking.tokenPaymentAmount);
+    if (booking.tokenPaymentOrderId && booking.tokenPaymentOrderId !== 'TOKEN_ORDER_CREATING') {
+      const order = await this.razorpayRequest(
+        `/orders/${encodeURIComponent(booking.tokenPaymentOrderId)}`,
+        'GET',
+      );
+      if (
+        order.id !== booking.tokenPaymentOrderId ||
+        order.currency !== 'INR' ||
+        !Number.isSafeInteger(order.amount) ||
+        order.amount <= 0
+      ) {
+        throw new ConflictException('The payment order does not contain a valid INR amount');
+      }
+      const orderAmount = order.amount / 100;
+      if (amount != null && amount !== orderAmount) {
+        throw new ConflictException('The recorded payment amount does not match the payment order');
+      }
+      amount = orderAmount;
+    }
+    if (amount == null && booking.tokenPaymentId) {
+      const payment = await this.razorpayRequest(
+        `/payments/${encodeURIComponent(booking.tokenPaymentId)}`,
+        'GET',
+      );
+      if (
+        payment.id !== booking.tokenPaymentId ||
+        payment.status !== 'captured' ||
+        payment.currency !== 'INR' ||
+        !Number.isSafeInteger(payment.amount) ||
+        payment.amount <= 0 ||
+        (booking.tokenPaymentOrderId && payment.order_id !== booking.tokenPaymentOrderId) ||
+        !['upi', 'card', 'netbanking'].includes(String(payment.method ?? '').toLowerCase())
+      ) {
+        throw new ConflictException('The recorded payment does not contain a valid token amount');
+      }
+      amount = payment.amount / 100;
+    }
+    if (amount == null || !Number.isFinite(amount) || amount <= 0) {
+      throw new ConflictException('No payment order or recorded payment amount is available to recover');
+    }
+    if (expectedAmount !== undefined) {
+      const expectedAmountInPaise = Math.round(expectedAmount * 100);
+      if (
+        !Number.isSafeInteger(expectedAmountInPaise) ||
+        expectedAmountInPaise <= 0 ||
+        expectedAmountInPaise !== Math.round(amount * 100)
+      ) {
+        throw new ConflictException(`The existing payment amount is ₹${amount.toFixed(2)} and cannot be changed`);
+      }
+    }
+    if (booking.tokenAmount != null && Number(booking.tokenAmount) !== amount) {
+      throw new ConflictException('The saved token amount does not match the payment amount');
+    }
+
+    const saved = await this.bookings.updateOne(
+      {
+        _id: booking._id,
+        tokenAmount: { $in: [null, undefined] },
+        tokenPaymentOrderId: booking.tokenPaymentOrderId ?? { $in: [null, undefined] },
+      },
+      { $set: { tokenAmount: amount } },
+    );
+    if (!saved.modifiedCount) {
+      const current: any = await this.bookings.findById(booking._id).lean();
+      if (Number(current?.tokenAmount) !== amount) {
+        throw new ConflictException('The booking changed while recovering the token amount');
+      }
+    }
+    return { tokenAmount: amount };
+  }
+
+  async verifyTokenPayment(id: string, userId: string, payload: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) {
+    const booking: any = await this.ownedBooking(id, userId);
+    await this.assertAutomobileTokenStep(booking, booking.tokenPaidAt != null);
+    if (booking.tokenPaidAt) {
+      if (booking.tokenPaymentId === payload.razorpay_payment_id) return this.getTokenReceipt(id, userId);
+      throw new ConflictException('A different token payment has already been recorded');
+    }
+    const secret = this.config.get<string>('RAZORPAY_KEY_SECRET');
+    if (!secret || !this.validTokenPaymentSignature(
+      payload.razorpay_order_id,
+      payload.razorpay_payment_id,
+      payload.razorpay_signature,
+      secret,
+    )) {
+      throw new BadRequestException('Invalid payment signature');
+    }
+    if (!booking.tokenPaymentOrderId || booking.tokenPaymentOrderId !== payload.razorpay_order_id) {
+      throw new ConflictException('The payment order does not match this booking');
+    }
+    const payment = await this.razorpayRequest(
+      `/payments/${encodeURIComponent(payload.razorpay_payment_id)}`,
+      'GET',
+    );
+    this.assertCapturedTokenPayment(booking, payment, payload.razorpay_order_id);
+    return this.recordCapturedTokenPayment(booking, payment);
+  }
+
+  async getTokenReceipt(id: string, userId: string) {
+    const booking: any = await this.ownedBooking(id, userId);
+    if (!booking.tokenPaidAt || !booking.tokenReceiptNumber) {
+      throw new NotFoundException('Token receipt not found');
+    }
+    return {
+      bookingId: String(booking._id),
+      receiptNumber: booking.tokenReceiptNumber,
+      amount: booking.tokenPaymentAmount ?? booking.tokenAmount,
+      currency: 'INR',
+      productName: booking.productName,
+      paymentMethod: booking.tokenPaymentMethod,
+      transactionId: booking.tokenPaymentId ?? booking.tokenPaymentReference,
+      paidAt: booking.tokenPaidAt,
+    };
+  }
+
+  async getTokenReceiptPdf(id: string, userId: string) {
+    const receipt = await this.getTokenReceipt(id, userId);
+    const lines = [
+      'BUY TOGETHER - TOKEN PAYMENT RECEIPT',
+      `Receipt: ${receipt.receiptNumber}`,
+      `Vehicle: ${receipt.productName}`,
+      `Amount: INR ${Number(receipt.amount).toFixed(2)}`,
+      `Method: ${receipt.paymentMethod}`,
+      `Transaction ID: ${receipt.transactionId}`,
+      `Paid at: ${new Date(receipt.paidAt).toISOString()}`,
+      'Status: PAID',
+    ];
+    return createReceiptPdf(lines);
+  }
+
   async submitDocuments(
     id: string,
     userId: string,
@@ -44,8 +260,11 @@ export class BookingsService {
     if (booking.categoryId?.slug !== 'automobile') {
       throw new ConflictException('Documents can only be submitted for automobile bookings');
     }
-    if (booking.vehicleBookingStep !== 1) {
-      throw new ConflictException('Documents can only be submitted during the Documents Submission step');
+    const currentStep = Number(booking.vehicleBookingStep ?? 0);
+    if (currentStep !== 1) {
+      throw new ConflictException(
+        `Documents can only be submitted during the Documents Submission step (current step: ${currentStep})`,
+      );
     }
     const cloudinary = this.cloudinary;
     if (!cloudinary) {
@@ -92,15 +311,27 @@ export class BookingsService {
     const documents = uploads.map((result) =>
       (result as PromiseFulfilledResult<any>).value,
     );
+    const submittedAt = new Date();
+    const nextStep = 2;
+    const completedAt = [...(booking.vehicleBookingCompletedAt ?? [])];
+    for (let index = 0; index < nextStep; index += 1) {
+      if (!completedAt[index]) completedAt[index] = submittedAt;
+    }
 
     try {
       const saved = await this.bookings.updateOne(
-        { _id: booking._id, userId, vehicleBookingStep: 1 },
+        {
+          _id: booking._id,
+          userId,
+          vehicleBookingStep: 1,
+        },
         {
           $set: {
             vehicleBookingDocuments: documents,
             vehicleBookingIncomeType: incomeType,
-            vehicleBookingDocumentsSubmittedAt: new Date(),
+            vehicleBookingDocumentsSubmittedAt: submittedAt,
+            vehicleBookingStep: nextStep,
+            vehicleBookingCompletedAt: completedAt,
           },
         },
       );
@@ -118,9 +349,17 @@ export class BookingsService {
         .filter((document: any) => document.publicId)
         .map((document: any) => cloudinary.deleteDocument(document.publicId)),
     );
+    const progressUpdate = {
+      bookingId: String(booking._id),
+      vehicleBookingStep: nextStep,
+      vehicleBookingCompletedAt: completedAt,
+    };
+    this.realtime.toUser(userId, 'vehicle-booking:progress-updated', progressUpdate);
+    this.realtime.toAdmins('vehicle-booking:progress-updated', progressUpdate);
 
     return {
       submitted: true,
+      vehicleBookingStep: nextStep,
       documents: documents.map(({ type, fileName, uploadedAt }) => ({ type, fileName, uploadedAt })),
     };
   }
@@ -298,6 +537,33 @@ export class BookingsService {
     return { received: true, bookingId: String(booking._id) };
   }
 
+  async receiveTokenPaymentWebhook(rawBody: Buffer | undefined, signature: string | undefined) {
+    const webhookSecret = this.config.get<string>('RAZORPAY_WEBHOOK_SECRET');
+    if (!rawBody || !webhookSecret || !signature || !this.validWebhookSignature(rawBody, signature, webhookSecret)) {
+      throw new BadRequestException('Invalid payment webhook signature');
+    }
+    let event: any;
+    try {
+      event = JSON.parse(rawBody.toString('utf8'));
+    } catch {
+      throw new BadRequestException('Invalid payment webhook payload');
+    }
+    if (event.event !== 'payment.captured') return { received: true, ignored: true };
+    const payment = event.payload?.payment?.entity;
+    if (!payment?.id || !payment.order_id || payment.status !== 'captured') {
+      throw new BadRequestException('Payment is not captured');
+    }
+    const booking: any = await this.bookings.findOne({ tokenPaymentOrderId: payment.order_id }).lean();
+    if (!booking) throw new NotFoundException('Payment order does not match a booking');
+    if (booking.tokenPaidAt && booking.tokenPaymentId === payment.id) {
+      return { received: true, duplicate: true };
+    }
+    await this.assertAutomobileTokenStep(booking);
+    this.assertCapturedTokenPayment(booking, payment, payment.order_id);
+    const receipt = await this.recordCapturedTokenPayment(booking, payment);
+    return { received: true, bookingId: String(booking._id), receiptNumber: receipt.receiptNumber };
+  }
+
   async requestSiteVisit(id: string, userId: string) {
     const booking: any = await this.ownedBooking(id, userId);
     const slot: any = await this.slots.findById(booking.slotId).lean();
@@ -327,6 +593,151 @@ export class BookingsService {
     return this.get(id, userId);
   }
 
+  private async assertAutomobileTokenStep(booking: any, allowPaid = false) {
+    const category: any = await this.categories.findById(booking.categoryId).select('slug').lean();
+    if (category?.slug !== 'automobile') {
+      throw new ConflictException('Token checkout is only available for Automobile bookings');
+    }
+    if (booking.tokenPaidAt && allowPaid) return;
+    if (Number(booking.vehicleBookingStep ?? 0) !== 2) {
+      throw new ConflictException('Token checkout is only available during the Token Payment step');
+    }
+  }
+
+  private assertCapturedTokenPayment(booking: any, payment: any, orderId: string) {
+    const amountInPaise = Math.round(Number(booking.tokenAmount) * 100);
+    if (
+      payment.status !== 'captured' ||
+      payment.order_id !== orderId ||
+      !Number.isSafeInteger(amountInPaise) ||
+      amountInPaise <= 0 ||
+      payment.amount !== amountInPaise ||
+      payment.currency !== 'INR' ||
+      !['upi', 'card', 'netbanking'].includes(String(payment.method ?? '').toLowerCase())
+    ) {
+      throw new BadRequestException('Captured payment does not match the token amount or allowed payment methods');
+    }
+  }
+
+  private async recordCapturedTokenPayment(booking: any, payment: any) {
+    if (booking.tokenPaidAt) {
+      if (booking.tokenPaymentId === payment.id) {
+        return {
+          receiptNumber: booking.tokenReceiptNumber,
+          amount: booking.tokenPaymentAmount ?? booking.tokenAmount,
+        };
+      }
+      throw new ConflictException('A different token payment has already been recorded');
+    }
+    if (Number(booking.vehicleBookingStep ?? 0) !== 2) {
+      throw new ConflictException('Token checkout is only available during the Token Payment step');
+    }
+    const paidAt = new Date(Number(payment.created_at ?? Math.floor(Date.now() / 1000)) * 1000);
+    const receiptNumber = await this.nextTokenReceiptNumber(paidAt.getFullYear());
+    const completedAt = [...(booking.vehicleBookingCompletedAt ?? [])];
+    completedAt[2] ??= paidAt;
+    const paymentMethod = this.allowedTokenPaymentMethod(payment.method);
+    const amount = Number(booking.tokenAmount);
+    const saved = await this.bookings.updateOne(
+      {
+        _id: booking._id,
+        tokenPaymentOrderId: payment.order_id,
+        vehicleBookingStep: 2,
+        tokenPaidAt: { $in: [null, undefined] },
+      },
+      {
+        $set: {
+          tokenPaidAt: paidAt,
+          tokenPaymentId: payment.id,
+          tokenPaymentAmount: amount,
+          tokenPaymentReference: payment.id,
+          tokenReceiptNumber: receiptNumber,
+          tokenPaymentMode: 'RAZORPAY',
+          tokenPaymentMethod: paymentMethod,
+          vehicleBookingStep: 3,
+          vehicleBookingCompletedAt: completedAt,
+        },
+      },
+    );
+    if (!saved.modifiedCount) {
+      const current: any = await this.bookings.findById(booking._id).lean();
+      if (current?.tokenPaidAt && current.tokenPaymentId === payment.id) {
+        return {
+          receiptNumber: current.tokenReceiptNumber,
+          amount: current.tokenPaymentAmount ?? current.tokenAmount,
+        };
+      }
+      throw new ConflictException('The token payment could not be applied to this booking');
+    }
+
+    const paidBooking = {
+      ...booking,
+      tokenPaidAt: paidAt,
+      tokenPaymentId: payment.id,
+      tokenPaymentAmount: amount,
+      tokenReceiptNumber: receiptNumber,
+      tokenPaymentMethod: paymentMethod,
+      vehicleBookingStep: 3,
+      vehicleBookingCompletedAt: completedAt,
+    };
+    const slot: any = await this.slots.findById(booking.slotId).lean();
+    await this.notifyAdminsTokenReceived(
+      paidBooking,
+      slot ?? { _id: booking.slotId, productName: booking.productName },
+      paymentMethod,
+      receiptNumber,
+      paidAt,
+      'RAZORPAY',
+    );
+    const progress = {
+      bookingId: String(booking._id),
+      vehicleBookingStep: 3,
+      vehicleBookingCompletedAt: completedAt,
+    };
+    this.realtime.toUser(String(booking.userId), 'vehicle-booking:progress-updated', progress);
+    this.realtime.toAdmins('vehicle-booking:progress-updated', progress);
+    return { receiptNumber, amount };
+  }
+
+  private async nextTokenReceiptNumber(year: number) {
+    if (!this.receiptCounters) {
+      throw new ServiceUnavailableException('Token receipts are not configured');
+    }
+    let counter: any;
+    try {
+      counter = await this.receiptCounters.findOneAndUpdate(
+        { year },
+        { $inc: { sequence: 1 } },
+        { new: true, upsert: true, setDefaultsOnInsert: true },
+      ).lean();
+    } catch (error) {
+      if ((error as any)?.code !== 11000) throw error;
+      counter = await this.receiptCounters.findOneAndUpdate(
+        { year },
+        { $inc: { sequence: 1 } },
+        { new: true },
+      ).lean();
+    }
+    if (!counter) throw new ServiceUnavailableException('Could not allocate a token receipt number');
+    return `TKN-${year}-${String(counter.sequence).padStart(4, '0')}`;
+  }
+
+  private allowedTokenPaymentMethod(value: unknown): 'UPI' | 'CARD' | 'NETBANKING' {
+    switch (String(value ?? '').toLowerCase()) {
+      case 'upi': return 'UPI';
+      case 'card': return 'CARD';
+      case 'netbanking': return 'NETBANKING';
+      default: throw new BadRequestException('Only UPI, card, and net banking payments are accepted');
+    }
+  }
+
+  private validTokenPaymentSignature(orderId: string, paymentId: string, signature: string, secret: string) {
+    if (!/^[a-f0-9]{64}$/i.test(signature)) return false;
+    const expected = createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest();
+    const supplied = Buffer.from(signature, 'hex');
+    return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  }
+
   private async ownedBooking(id: string, userId: string) {
     const booking: any = await this.bookings.findById(id).lean();
     if (!booking) throw new NotFoundException('Booking not found');
@@ -345,7 +756,7 @@ export class BookingsService {
       this.users.findById(booking.userId).select('fullName email phone').lean(),
       this.categories.findById(booking.categoryId).select('name').lean(),
     ]);
-    const amount = Number(slot.tokenAmount ?? 0);
+    const amount = Number(booking.tokenPaymentAmount ?? booking.tokenAmount ?? slot.tokenAmount ?? 0);
     const customerName = customer?.fullName ?? 'Customer';
     const slotName = slot.productName ?? booking.productName;
     const receivedAt = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(paidAt);
@@ -448,4 +859,36 @@ export class BookingsService {
 function demoTokenPaymentsEnabled() {
   // Token collection is intentionally simulated until a real payment rollout.
   return true;
+}
+
+function createReceiptPdf(lines: string[]) {
+  const escape = (value: string) => value
+    .replace(/[^\x20-\x7e]/g, '?')
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)');
+  const commands = lines.map((line, index) =>
+    `${index === 0 ? '' : '0 -24 Td\n'}(${escape(line)}) Tj`,
+  ).join('\n');
+  const stream = `BT\n/F1 14 Tf\n50 780 Td\n${commands}\nET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${Buffer.byteLength(stream, 'ascii')} >>\nstream\n${stream}\nendstream`,
+  ];
+  let document = '%PDF-1.4\n';
+  const offsets = [0];
+  for (let index = 0; index < objects.length; index += 1) {
+    offsets.push(Buffer.byteLength(document, 'ascii'));
+    document += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(document, 'ascii');
+  document += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) {
+    document += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  }
+  document += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  return Buffer.from(document, 'ascii');
 }

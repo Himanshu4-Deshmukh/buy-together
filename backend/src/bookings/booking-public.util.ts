@@ -1,5 +1,6 @@
 export function presentBooking(booking: any) {
   const presented = { ...booking };
+  presented.tokenAmount ??= null;
   if (Array.isArray(presented.vehicleBookingDocuments)) {
     presented.vehicleBookingDocuments = presented.vehicleBookingDocuments.map((document: any) => ({
       type: document.type,

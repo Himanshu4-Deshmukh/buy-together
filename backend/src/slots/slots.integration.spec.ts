@@ -125,6 +125,17 @@ integration('slot booking integration', () => {
     expect(await bookings.exists({ slotId: slot.slot._id, userId: guest })).toBeFalsy();
   }, 30000);
 
+  it('copies the slot token amount onto bookings when the buying period closes', async () => {
+    const owner = new Types.ObjectId().toString();
+    const created: any = await createSlot(owner);
+    await slots.updateOne({ _id: created.slot._id }, { $set: { tokenAmount: 5000 } });
+
+    await service.closeOne(String(created.slot._id));
+
+    const booking = await bookings.findOne({ slotId: created.slot._id, userId: owner }).lean();
+    expect(booking.tokenAmount).toBe(5000);
+  }, 30000);
+
   it('omits private discount fields from every slot response shape', async () => {
     const owner = new Types.ObjectId().toString();
     const guest = new Types.ObjectId().toString();

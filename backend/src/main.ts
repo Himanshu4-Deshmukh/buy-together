@@ -12,7 +12,8 @@ async function bootstrap() {
   const config = app.get(ConfigService);
   app.setGlobalPrefix('api/v1');
   const allowLocalhostCors =
-    config.get<string>('CORS_ALLOW_LOCALHOST')?.toLowerCase() === 'true';
+    config.get<string>('CORS_ALLOW_LOCALHOST')?.toLowerCase() === 'true' ||
+    config.get<string>('NODE_ENV') !== 'production';
   app.enableCors(
     createCorsOptions(config.get<string>('FRONTEND_URL'), allowLocalhostCors),
   );

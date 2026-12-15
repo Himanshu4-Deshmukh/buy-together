@@ -17,6 +17,7 @@ function setup(overrides: Record<string, any> = {}) {
     },
     members: {}, notifications: {}, audit: { write: jest.fn().mockResolvedValue({}) },
     realtime: { toUser: jest.fn(), toAdmins: jest.fn(), notification: jest.fn() },
+    bookingsService: { recoverTokenAmountFromOrder: jest.fn() },
     ...overrides,
   };
   const service = new AdminService(
@@ -29,6 +30,7 @@ function setup(overrides: Record<string, any> = {}) {
     models.notifications as any,
     models.audit as any,
     models.realtime as any,
+    models.bookingsService as any,
   );
   return { models, service };
 }
@@ -36,6 +38,65 @@ function setup(overrides: Record<string, any> = {}) {
 describe('AdminService sensitive actions', () => {
   const id = new Types.ObjectId().toString();
   const adminId = new Types.ObjectId().toString();
+
+  it('returns a recorded payment amount when the booking amount is missing', async () => {
+    const query = {
+      populate: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockResolvedValue({
+        _id: new Types.ObjectId(id),
+        tokenAmount: null,
+        tokenPaymentAmount: 5000,
+      }),
+    };
+    const { service } = setup({
+      bookings: { findById: jest.fn().mockReturnValue(query) },
+    });
+
+    await expect(service.getBooking(id)).resolves.toMatchObject({
+      tokenAmount: 5000,
+    });
+  });
+
+  it('confirms the saved payment amount when a booking already has an order', async () => {
+    const booking = {
+      _id: new Types.ObjectId(id),
+      categoryId: new Types.ObjectId(),
+      tokenAmount: null,
+      tokenPaymentOrderId: 'order_existing',
+    };
+    const detailQuery = {
+      populate: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockResolvedValue({
+        ...booking,
+        tokenAmount: 500,
+      }),
+    };
+    const bookings = {
+      findById: jest.fn()
+        .mockReturnValueOnce(lean(booking))
+        .mockReturnValueOnce(detailQuery),
+    };
+    const categories = {
+      findById: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue(lean({ slug: 'automobile' })),
+      }),
+    };
+    const bookingsService = {
+      recoverTokenAmountFromOrder: jest.fn().mockResolvedValue({ tokenAmount: 500 }),
+    };
+    const { service, models } = setup({ bookings, categories, bookingsService });
+
+    await expect(service.setBookingTokenAmount(id, 500, adminId))
+      .resolves.toMatchObject({ tokenAmount: 500 });
+    expect(bookingsService.recoverTokenAmountFromOrder).toHaveBeenCalledWith(id, 500);
+    expect(models.audit.write).toHaveBeenCalledWith(
+      adminId,
+      'BOOKING_TOKEN_AMOUNT_CONFIRMED',
+      'BOOKING',
+      id,
+      'Existing token amount confirmed as 500',
+    );
+  });
 
   it('cancels an open slot, notifies members once, creates no bookings, and audits', async () => {
     const slot = { _id: new Types.ObjectId(id), status: 'CANCELLED', cancelReason: 'Admin cancellation' };

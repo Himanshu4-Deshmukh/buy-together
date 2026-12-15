@@ -1,14 +1,14 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Base host only (no /api/v1 suffix). Override for a physical device or
-/// Android emulator with `--dart-define=API_BASE_URL=http://<host>:3001`
+/// Base host only (no /api/v1 suffix). Override when testing against a local backend.
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
   defaultValue: 'https://buy-together-6x2l.onrender.com',
 );
 
 class ApiClient {
+  static const _sessionApiBaseKey = 'sessionApiBaseUrl';
   Future<Map<String, String>>? _refreshFuture;
   String? _refreshSourceToken;
   void Function()? onSessionExpired;
@@ -86,6 +86,19 @@ class ApiClient {
 
   Future<String?> readAccessToken() => _storage.read(key: 'accessToken');
 
+  Future<void> prepareSessionForCurrentApi() async {
+    final savedBase = await _storage.read(key: _sessionApiBaseKey);
+    if (savedBase != apiBaseUrl) {
+      await _storage.delete(key: 'accessToken');
+      await _storage.delete(key: 'refreshToken');
+      await _storage.delete(key: 'authToken');
+      await _storage.write(key: _sessionApiBaseKey, value: apiBaseUrl);
+    }
+  }
+
+  Future<void> rememberCurrentApiForSession() =>
+      _storage.write(key: _sessionApiBaseKey, value: apiBaseUrl);
+
   Future<void> _expireSession() async {
     await _storage.delete(key: 'accessToken');
     await _storage.delete(key: 'refreshToken');
@@ -112,6 +125,11 @@ class ApiClient {
   Future<Response<T>> get<T>(String path, {Map<String, dynamic>? query}) =>
       dio.get<T>(_path(path), queryParameters: query);
 
+  Future<Response<List<int>>> getBytes(String path) => dio.get<List<int>>(
+        _path(path),
+        options: Options(responseType: ResponseType.bytes),
+      );
+
   Future<Response<T>> post<T>(String path, {Object? data}) =>
       dio.post<T>(_path(path), data: data);
 
@@ -129,6 +147,26 @@ class ApiClient {
   }) {
     final body = FormData.fromMap({
       fieldName: MultipartFile.fromBytes(bytes, filename: filename),
+    });
+    return dio.post<T>(
+      _path(path),
+      data: body,
+      options: Options(contentType: Headers.multipartFormDataContentType),
+    );
+  }
+
+  Future<Response<T>> uploadFiles<T>(
+    String path, {
+    required Map<String, MapEntry<String, List<int>>> files,
+    Map<String, dynamic> fields = const {},
+  }) {
+    final body = FormData.fromMap({
+      ...fields,
+      for (final entry in files.entries)
+        entry.key: MultipartFile.fromBytes(
+          entry.value.value,
+          filename: entry.value.key,
+        ),
     });
     return dio.post<T>(
       _path(path),
