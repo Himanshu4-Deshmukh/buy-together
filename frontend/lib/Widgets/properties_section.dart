@@ -373,11 +373,30 @@ class _PropertyImage extends StatelessWidget {
     final imageUrl = property.imageUrl;
     if (imageUrl != null && imageUrl.isNotEmpty) {
       final uri = Uri.parse(apiBaseUrl).resolve(imageUrl);
-      return Image.network(
-        uri.toString(),
-        fit: fit,
-        errorBuilder: (_, __, ___) => _placeholder(),
-      );
+return Image.network(
+      uri.toString(),
+      fit: fit,
+      cacheWidth: (84 * MediaQuery.of(context).devicePixelRatio).toInt(),
+      cacheHeight: (84 * MediaQuery.of(context).devicePixelRatio).toInt(),
+      loadingBuilder: (context, image, loadingProgress) {
+        if (loadingProgress == null) return image;
+        return Container(
+          width: 84,
+          height: 84,
+          decoration: BoxDecoration(
+            color: AppColors.ivory,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: const Center(
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.emerald,
+            ),
+          ),
+        );
+      },
+      errorBuilder: (_, __, ___) => _placeholder(),
+    );
     }
     final asset = property.imageAsset;
     if (asset == null || asset.isEmpty) return _placeholder();

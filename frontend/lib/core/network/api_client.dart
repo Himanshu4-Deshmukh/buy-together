@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'dart:async';
 
 /// Base host only (no /api/v1 suffix). Override for a physical device or
 /// Android emulator with `--dart-define=API_BASE_URL=http://<host>:3001`
@@ -95,10 +96,13 @@ class ApiClient {
 
   Future<Map<String, String>> _rotateTokens(String refreshToken) async {
     final refreshDio = Dio(BaseOptions(baseUrl: apiBaseUrl));
+    final start = DateTime.now();
     final response = await refreshDio.post(
       '/api/v1/auth/refresh',
       data: {'refreshToken': refreshToken},
     );
+    final diff = DateTime.now().difference(start);
+    debugPrint('TIMING: api-rotate-tokens-ms=${diff.inMilliseconds}');
     final access = response.data['accessToken'] as String;
     final rotated = response.data['refreshToken'] as String;
     await _storage.write(key: 'accessToken', value: access);
@@ -109,36 +113,63 @@ class ApiClient {
   String _path(String path) =>
       '/api/v1/${path.replaceFirst(RegExp(r'^/+'), '')}';
 
-  Future<Response<T>> get<T>(String path, {Map<String, dynamic>? query}) =>
-      dio.get<T>(_path(path), queryParameters: query);
+  Future<Response<T>> get<T>(String path, {Map<String, dynamic>? query}) async {
+    final start = DateTime.now();
+    final Response<T> response = await dio.get<T>(_path(path), queryParameters: query);
+    final diff = DateTime.now().difference(start);
+    debugPrint('TIMING: api-get-${_path(path)}-ms=${diff.inMilliseconds}');
+    return response;
+  }
 
-  Future<Response<T>> post<T>(String path, {Object? data}) =>
-      dio.post<T>(_path(path), data: data);
+  Future<Response<T>> post<T>(String path, {Object? data}) async {
+    final start = DateTime.now();
+    final Response<T> response = await dio.post<T>(_path(path), data: data);
+    final diff = DateTime.now().difference(start);
+    debugPrint('TIMING: api-post-${_path(path)}-ms=${diff.inMilliseconds}');
+    return response;
+  }
 
-  Future<Response<T>> patch<T>(String path, {Object? data}) =>
-      dio.patch<T>(_path(path), data: data);
+  Future<Response<T>> patch<T>(String path, {Object? data}) async {
+    final start = DateTime.now();
+    final Response<T> response = await dio.patch<T>(_path(path), data: data);
+    final diff = DateTime.now().difference(start);
+    debugPrint('TIMING: api-patch-${_path(path)}-ms=${diff.inMilliseconds}');
+    return response;
+  }
 
-  Future<Response<T>> delete<T>(String path, {Object? data}) =>
-      dio.delete<T>(_path(path), data: data);
+  Future<Response<T>> delete<T>(String path, {Object? data}) async {
+    final start = DateTime.now();
+    final Response<T> response = await dio.delete<T>(_path(path), data: data);
+    final diff = DateTime.now().difference(start);
+    debugPrint('TIMING: api-delete-${_path(path)}-ms=${diff.inMilliseconds}');
+    return response;
+  }
 
-  Future<Response<T>> uploadFile<T>(
+  Future<T> uploadFile<T>(
     String path, {
     required List<int> bytes,
     required String filename,
     String fieldName = 'file',
-  }) {
+  }) async {
+    final start = DateTime.now();
     final body = FormData.fromMap({
       fieldName: MultipartFile.fromBytes(bytes, filename: filename),
     });
-    return dio.post<T>(
+    final response = await dio.post<T>(
       _path(path),
       data: body,
       options: Options(contentType: Headers.multipartFormDataContentType),
     );
+    final diff = DateTime.now().difference(start);
+    debugPrint('TIMING: api-uploadfile-${_path(path)}-ms=${diff.inMilliseconds}');
+    return response;
   }
 
   Future<List<dynamic>> list(String path, {Map<String, dynamic>? query}) async {
-    final response = await get<dynamic>(path, query: query);
+    final start = DateTime.now();
+    final Response<dynamic> response = await get<dynamic>(path, query: query);
+    final diff = DateTime.now().difference(start);
+    debugPrint('TIMING: api-list-${_path(path)}-ms=${diff.inMilliseconds}');
     final data = response.data;
     if (data is List) return data;
     if (data is Map<String, dynamic> && data['items'] is List) {
