@@ -1,7 +1,7 @@
-import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req, Res, UploadedFile, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req, Res, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
-import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { BookingsService } from './bookings.service';
@@ -101,21 +101,6 @@ export class BookingsController {
     @UploadedFiles() files: Record<string, Express.Multer.File[]>,
   ) {
     return this.bookings.submitDocuments(id, req.user.userId, dto.incomeType, files);
-  }
-  @Post(':id/paperwork/agreement')
-  @UseInterceptors(FileInterceptor('file', {
-    storage: memoryStorage(),
-    limits: { fileSize: 8 * 1024 * 1024 },
-    fileFilter: (_req, file, callback) => {
-      if (!allowedDocumentMimeTypes.has(file.mimetype)) {
-        callback(new BadRequestException('Only PDF, JPG, PNG, and WebP documents are allowed.'), false);
-        return;
-      }
-      callback(null, true);
-    },
-  }))
-  uploadAgreement(@Param('id') id: string, @Req() req: any, @UploadedFile() file: Express.Multer.File) {
-    return this.bookings.uploadVehicleAgreement(id, req.user.userId, file);
   }
   @Post(':id/site-visit') requestSiteVisit(@Param('id') id: string, @Req() req: any) { return this.bookings.requestSiteVisit(id, req.user.userId); }
   @Post(':id/showroom-visit') scheduleShowroomVisit(@Param('id') id: string, @Req() req: any, @Body() dto: ShowroomVisitDto) { return this.bookings.scheduleShowroomVisit(id, req.user.userId, dto.visitAt); }

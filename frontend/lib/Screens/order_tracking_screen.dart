@@ -107,15 +107,6 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     await _load();
   }
 
-  Future<void> _openPaperwork() async {
-    await Navigator.of(context).pushNamed<dynamic>(
-      '/bookings/paperwork',
-      arguments: widget.bookingId,
-    );
-    if (!mounted) return;
-    await _load();
-  }
-
   Future<void> _openReceipt() async {
     await Navigator.of(context).pushNamed<dynamic>(
       '/bookings/receipt',
@@ -300,8 +291,6 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                     ? _openDownPaymentReceipt
                     : index == 4 && index == completedCount
                         ? _openDownPayment
-                        : index == 5 && index == completedCount
-                            ? _openPaperwork
                     : null,
           ),
           if (index == 3 && completedCount == 3) ...[

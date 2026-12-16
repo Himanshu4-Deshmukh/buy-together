@@ -178,7 +178,6 @@ export class Booking {
   @Prop() bookingPaymentReportedAt?: Date;
   @Prop({ trim: true, maxlength: 500 }) sellerReceiptUrl?: string;
   @Prop({ trim: true, maxlength: 500 }) agreementDocumentUrl?: string;
-  @Prop() agreementDocumentPublicId?: string;
   @Prop({ default: false }) agreementSigned?: boolean;
   @Prop() finalPaymentReference?: string;
   @Prop() finalPaymentReportedAt?: Date;

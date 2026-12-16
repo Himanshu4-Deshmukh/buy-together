@@ -556,17 +556,6 @@ class _BookingDetailState extends State<_BookingDetail> {
                                   'Token reference (enter after receipt)')),
                     ],
                     if (_isAutomobile) ...[
-                      if (_booking['agreementSigned'] == true)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: AppSpacing.md),
-                          child: AppCard(
-                            child: Row(children: [
-                              Icon(Icons.description_outlined, color: AppColors.success),
-                              SizedBox(width: AppSpacing.sm),
-                              Expanded(child: Text('Signed purchase agreement uploaded')),
-                            ]),
-                          ),
-                        ),
                       if (_booking['finalPaymentReceivedAt'] != null) ...[
                         AppCard(
                           child: Column(
