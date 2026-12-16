@@ -125,8 +125,9 @@ class ApiClient {
   Future<Response<T>> get<T>(String path, {Map<String, dynamic>? query}) =>
       dio.get<T>(_path(path), queryParameters: query);
 
-  Future<Response<List<int>>> getBytes(String path) => dio.get<List<int>>(
+  Future<Response<List<int>>> getBytes(String path, {Map<String, dynamic>? query}) => dio.get<List<int>>(
         _path(path),
+        queryParameters: query,
         options: Options(responseType: ResponseType.bytes),
       );
 

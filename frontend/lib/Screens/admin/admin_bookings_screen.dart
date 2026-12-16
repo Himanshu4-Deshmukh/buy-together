@@ -556,6 +556,34 @@ class _BookingDetailState extends State<_BookingDetail> {
                                   'Token reference (enter after receipt)')),
                     ],
                     if (_isAutomobile) ...[
+                      if (_booking['agreementSigned'] == true)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: AppSpacing.md),
+                          child: AppCard(
+                            child: Row(children: [
+                              Icon(Icons.description_outlined, color: AppColors.success),
+                              SizedBox(width: AppSpacing.sm),
+                              Expanded(child: Text('Signed purchase agreement uploaded')),
+                            ]),
+                          ),
+                        ),
+                      if (_booking['finalPaymentReceivedAt'] != null) ...[
+                        AppCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Down payment received', style: Theme.of(context).textTheme.titleMedium),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text('Receipt: ${_booking['finalPaymentReceiptNumber'] ?? 'Not available'}'),
+                              Text('Transaction: ${_booking['finalPaymentId'] ?? 'Not available'}'),
+                              Text('Method: ${_booking['finalPaymentMethod'] ?? 'Not available'}'),
+                              Text('Amount: ₹${_booking['finalPaymentAmount'] ?? 'Not available'}'),
+                              Text('Paid: ${_booking['finalPaymentReceivedAt']}'),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
                       AppCard(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,

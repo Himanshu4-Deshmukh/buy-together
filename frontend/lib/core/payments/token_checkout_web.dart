@@ -23,6 +23,7 @@ Future<Map<String, String>> openTokenCheckout({
   required int amountInPaise,
   required String productName,
   required String paymentMethod,
+  String paymentPurpose = 'Token payment',
 }) async {
   await _loadCheckoutScript();
   if (_razorpayConstructor == null) {
@@ -40,7 +41,7 @@ Future<Map<String, String>> openTokenCheckout({
     'amount': amountInPaise,
     'currency': 'INR',
     'name': 'Buy Together',
-    'description': 'Token payment for $productName',
+    'description': '$paymentPurpose for $productName',
     'config': {
       'display': {
         'blocks': {

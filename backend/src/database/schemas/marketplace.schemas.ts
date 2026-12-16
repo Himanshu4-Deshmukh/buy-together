@@ -165,6 +165,7 @@ export class Booking {
   @Prop({ enum: ['PENDING', 'ACCEPTED', 'REJECTED'], default: 'PENDING', index: true }) offerResponse?: string;
   @Prop() offerRespondedAt?: Date;
   @Prop() siteVisitRequestedAt?: Date;
+  @Prop() showroomVisitAt?: Date;
   @Prop() tokenPaidAt?: Date;
   @Prop({ enum: ['SIMULATED', 'MANUAL', 'RAZORPAY'] }) tokenPaymentMode?: string;
   @Prop({ enum: ['UPI', 'CARD', 'BANK_TRANSFER', 'NETBANKING'] }) tokenPaymentMethod?: string;
@@ -177,10 +178,18 @@ export class Booking {
   @Prop() bookingPaymentReportedAt?: Date;
   @Prop({ trim: true, maxlength: 500 }) sellerReceiptUrl?: string;
   @Prop({ trim: true, maxlength: 500 }) agreementDocumentUrl?: string;
+  @Prop() agreementDocumentPublicId?: string;
   @Prop({ default: false }) agreementSigned?: boolean;
   @Prop() finalPaymentReference?: string;
   @Prop() finalPaymentReportedAt?: Date;
   @Prop() finalPaymentReceivedAt?: Date;
+  @Prop() finalPaymentOrderId?: string;
+  @Prop({ min: 0 }) finalPaymentOrderAmount?: number;
+  @Prop() finalPaymentId?: string;
+  @Prop({ min: 0 }) finalPaymentAmount?: number;
+  @Prop() finalPaymentReceiptNumber?: string;
+  @Prop({ enum: ['UPI', 'CARD', 'NETBANKING', 'CASH'] }) finalPaymentMethod?: string;
+  @Prop({ type: [MongooseSchema.Types.Mixed], default: [] }) downPaymentTransactions: Record<string, unknown>[];
   @Prop({ default: false }) dealClosed?: boolean;
 }
 export const BookingSchema = SchemaFactory.createForClass(Booking);
