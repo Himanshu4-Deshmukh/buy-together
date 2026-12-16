@@ -8,6 +8,7 @@ Future<Map<String, String>> openTokenCheckout({
   required int amountInPaise,
   required String productName,
   required String paymentMethod,
+  String paymentPurpose = 'Token payment',
 }) {
   final razorpay = Razorpay();
   final result = Completer<Map<String, String>>();
@@ -33,7 +34,7 @@ Future<Map<String, String>> openTokenCheckout({
     'amount': amountInPaise,
     'currency': 'INR',
     'name': 'Buy Together',
-    'description': 'Token payment for $productName',
+    'description': '$paymentPurpose for $productName',
     'method': {
       'upi': paymentMethod == 'UPI',
       'card': paymentMethod == 'CARD',

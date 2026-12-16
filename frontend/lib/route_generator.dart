@@ -16,7 +16,10 @@ import 'Screens/admin/admin_token_payments_screen.dart';
 import 'Screens/admin/access_screen.dart';
 import 'Screens/bookings_screen.dart';
 import 'Screens/booking_documents_screen.dart';
+import 'Screens/vehicle_paperwork_screen.dart';
 import 'Screens/token_payment_screen.dart';
+import 'Screens/down_payment_screen.dart';
+import 'Screens/down_payment_receipt_screen.dart';
 import 'Screens/token_receipt_screen.dart';
 import 'Screens/token_payments_screen.dart';
 import 'Screens/construction_materials_screen.dart';
@@ -147,10 +150,28 @@ class AppRouter {
           settings,
           BookingDocumentsScreen(bookingId: _bookingId(args)),
         );
+      case '/bookings/paperwork':
+        return _page(
+          settings,
+          VehiclePaperworkScreen(bookingId: _bookingId(args)),
+        );
       case '/bookings/token-payment':
         return _page(
           settings,
           TokenPaymentScreen(bookingId: _bookingId(args)),
+        );
+      case '/bookings/down-payment':
+        return _page(
+          settings,
+          DownPaymentScreen(bookingId: _bookingId(args)),
+        );
+      case '/bookings/down-payment/receipt':
+        return _page(
+          settings,
+          DownPaymentReceiptScreen(
+            bookingId: _bookingId(args),
+            paymentId: args is Map ? args['paymentId']?.toString() : null,
+          ),
         );
       case '/bookings/receipt':
         return _page(

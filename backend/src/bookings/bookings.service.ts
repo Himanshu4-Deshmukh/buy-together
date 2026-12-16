@@ -364,6 +364,43 @@ export class BookingsService {
     };
   }
 
+  async uploadVehicleAgreement(id: string, userId: string, file?: Express.Multer.File) {
+    const booking: any = await this.bookings.findById(id).lean();
+    if (!booking) throw new NotFoundException('Booking not found');
+    if (String(booking.userId) !== userId) throw new ForbiddenException();
+    const category: any = await this.categories.findById(booking.categoryId).select('slug').lean();
+    if (category?.slug !== 'automobile') throw new ConflictException('Vehicle paperwork is only available for Automobile bookings');
+    if (Number(booking.vehicleBookingStep ?? 0) !== 5) {
+      if (booking.agreementSigned) return this.get(id, userId);
+      throw new ConflictException('Paperwork upload is only available during the Paperwork & Documentation step');
+    }
+    if (!booking.tokenPaidAt || !booking.finalPaymentReceivedAt) {
+      throw new ConflictException('The token and down payment must be complete before paperwork');
+    }
+    if (!file?.buffer?.length) throw new BadRequestException('Upload your signed purchase agreement');
+    if (!this.cloudinary) throw new ServiceUnavailableException('Document uploads are not configured');
+    const uploaded = await this.cloudinary.uploadDocument(file, `automobile-bookings/${booking._id}/agreement`);
+    const completedAt = [...(booking.vehicleBookingCompletedAt ?? [])];
+    completedAt[5] ??= new Date();
+    const saved = await this.bookings.updateOne(
+      { _id: booking._id, userId, vehicleBookingStep: 5 },
+      { $set: {
+        agreementDocumentPublicId: uploaded.public_id,
+        agreementSigned: true,
+        vehicleBookingStep: 6,
+        vehicleBookingCompletedAt: completedAt,
+      } },
+    );
+    if (!saved.modifiedCount) {
+      await this.cloudinary.deleteDocument(uploaded.public_id).catch(() => undefined);
+      throw new ConflictException('The paperwork step changed. Refresh and try again.');
+    }
+    const progress = { bookingId: String(booking._id), vehicleBookingStep: 6, vehicleBookingCompletedAt: completedAt };
+    this.realtime.toUser(userId, 'vehicle-booking:progress-updated', progress);
+    this.realtime.toAdmins('vehicle-booking:progress-updated', progress);
+    return this.get(id, userId);
+  }
+
   async respondToFinalOffer(id: string, userId: string, response: 'ACCEPTED' | 'REJECTED') {
     const booking: any = await this.ownedBooking(id, userId);
     if (!(await this.isPropertySlot(booking.categoryId))) {
@@ -576,6 +613,277 @@ export class BookingsService {
     return this.get(id, userId);
   }
 
+  async scheduleShowroomVisit(id: string, userId: string, visitAtValue: string) {
+    const booking: any = await this.ownedBooking(id, userId);
+    const category: any = await this.categories.findById(booking.categoryId).select('slug').lean();
+    if (category?.slug !== 'automobile') {
+      throw new ConflictException('Showroom visits are only available for Automobile bookings');
+    }
+    if (Number(booking.vehicleBookingStep ?? 0) !== 3) {
+      throw new ConflictException('A showroom visit can only be scheduled during the Showroom Visit step');
+    }
+    const visitAt = new Date(visitAtValue);
+    if (!Number.isFinite(visitAt.getTime()) || visitAt.getTime() <= Date.now()) {
+      throw new BadRequestException('Choose a future date and time for your showroom visit');
+    }
+    await this.bookings.updateOne(
+      { _id: booking._id, userId, vehicleBookingStep: 3 },
+      { $set: { showroomVisitAt: visitAt } },
+    );
+    return this.get(id, userId);
+  }
+
+  async createDownPaymentOrder(id: string, userId: string, requestedAmount: number) {
+    const booking: any = await this.ownedBooking(id, userId);
+    if (booking.finalPaymentReceivedAt) {
+      return { alreadyPaid: true, receipt: await this.getDownPaymentReceipt(id, userId) };
+    }
+    await this.assertDownPaymentStep(booking);
+    const amount = Number(requestedAmount);
+    if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) {
+      throw new BadRequestException('Enter a down payment amount greater than zero with up to two decimal places');
+    }
+    const balance = this.downPaymentBalance(booking);
+    if (balance != null && amount - balance > 0.001) {
+      throw new BadRequestException(`The amount cannot exceed the remaining balance of ₹${balance.toFixed(2)}`);
+    }
+    const amountInPaise = Math.round(amount * 100);
+    if (!Number.isSafeInteger(amountInPaise) || amountInPaise <= 0) {
+      throw new ConflictException('The showroom team has not set a valid down payment amount');
+    }
+    const keyId = this.config.get<string>('RAZORPAY_KEY_ID');
+    if (!keyId || !this.config.get<string>('RAZORPAY_KEY_SECRET')) {
+      throw new ServiceUnavailableException('Online down payments are not configured');
+    }
+    if (booking.finalPaymentOrderId && booking.finalPaymentOrderId !== 'DOWN_PAYMENT_ORDER_CREATING') {
+      if (Math.round(amount * 100) !== Math.round(Number(booking.finalPaymentOrderAmount) * 100)) {
+        throw new ConflictException(`A payment attempt for ₹${Number(booking.finalPaymentOrderAmount).toFixed(2)} is already open. Finish it or retry that amount.`);
+      }
+      const order = await this.razorpayRequest(`/orders/${encodeURIComponent(booking.finalPaymentOrderId)}`, 'GET');
+      if (order.amount !== Math.round(Number(booking.finalPaymentOrderAmount) * 100) || order.currency !== 'INR') {
+        throw new ConflictException('The down payment amount changed. Contact the showroom team.');
+      }
+      if (order.status === 'paid') {
+        const recovered = await this.recoverDownPaymentFromOrder(booking, order.id);
+        if (recovered) return { alreadyPaid: true, receipt: recovered };
+        return { processing: true, orderId: order.id };
+      }
+      return { keyId, orderId: order.id, amount: booking.finalPaymentOrderAmount, amountInPaise: order.amount, currency: 'INR' };
+    }
+    if (booking.finalPaymentOrderId === 'DOWN_PAYMENT_ORDER_CREATING') {
+      throw new ConflictException('A down payment order is already being prepared');
+    }
+    const reserved = await this.bookings.updateOne(
+      { _id: booking._id, userId, vehicleBookingStep: 4, finalPaymentReceivedAt: { $in: [null, undefined] }, finalPaymentOrderId: { $in: [null, undefined] } },
+      { $set: { finalPaymentOrderId: 'DOWN_PAYMENT_ORDER_CREATING', finalPaymentOrderAmount: amount } },
+    );
+    if (!reserved.modifiedCount) throw new ConflictException('The down payment step changed. Refresh and try again.');
+    try {
+      const order = await this.razorpayRequest('/orders', 'POST', {
+        amount: amountInPaise,
+        currency: 'INR',
+        receipt: `down-${booking._id}-${Date.now().toString(36)}`,
+        notes: { booking_id: String(booking._id), user_id: userId, payment_type: 'DOWN_PAYMENT' },
+      });
+      if (!order.id || order.amount !== amountInPaise || order.currency !== 'INR') {
+        throw new ServiceUnavailableException('The payment provider returned an invalid order');
+      }
+      const saved = await this.bookings.updateOne(
+        { _id: booking._id, finalPaymentOrderId: 'DOWN_PAYMENT_ORDER_CREATING', vehicleBookingStep: 4 },
+        { $set: { finalPaymentOrderId: order.id, finalPaymentOrderAmount: amount } },
+      );
+      if (!saved.modifiedCount) throw new ConflictException('The down payment step changed. Refresh and try again.');
+      return { keyId, orderId: order.id, amount, amountInPaise, currency: 'INR' };
+    } catch (error) {
+      await this.bookings.updateOne(
+        { _id: booking._id, finalPaymentOrderId: 'DOWN_PAYMENT_ORDER_CREATING' },
+        { $unset: { finalPaymentOrderId: 1, finalPaymentOrderAmount: 1 } },
+      );
+      if (error instanceof ConflictException || error instanceof ServiceUnavailableException) throw error;
+      throw new ServiceUnavailableException('Could not create a down payment order');
+    }
+  }
+
+  async verifyDownPayment(id: string, userId: string, payload: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) {
+    const booking: any = await this.ownedBooking(id, userId);
+    const priorPayment = (booking.downPaymentTransactions ?? []).find((item: any) =>
+      item.paymentId === payload.razorpay_payment_id && item.orderId === payload.razorpay_order_id,
+    );
+    if (priorPayment) return this.getDownPaymentReceipt(id, userId, payload.razorpay_payment_id);
+    await this.assertDownPaymentStep(booking, booking.finalPaymentReceivedAt != null);
+    if (booking.finalPaymentReceivedAt) {
+      if (booking.finalPaymentId === payload.razorpay_payment_id) return this.getDownPaymentReceipt(id, userId);
+      throw new ConflictException('A different down payment has already been recorded');
+    }
+    const secret = this.config.get<string>('RAZORPAY_KEY_SECRET');
+    if (!secret || !this.validTokenPaymentSignature(payload.razorpay_order_id, payload.razorpay_payment_id, payload.razorpay_signature, secret)) {
+      throw new BadRequestException('Invalid payment signature');
+    }
+    if (!booking.finalPaymentOrderId || booking.finalPaymentOrderId !== payload.razorpay_order_id) {
+      throw new ConflictException('The payment order does not match this booking');
+    }
+    const payment = await this.razorpayRequest(`/payments/${encodeURIComponent(payload.razorpay_payment_id)}`, 'GET');
+    const amountInPaise = Math.round(Number(booking.finalPaymentOrderAmount) * 100);
+    if (payment.status !== 'captured' || payment.order_id !== payload.razorpay_order_id || payment.amount !== amountInPaise || payment.currency !== 'INR' || !['upi', 'card', 'netbanking'].includes(String(payment.method ?? '').toLowerCase())) {
+      throw new BadRequestException('Captured payment does not match the down payment amount or allowed payment methods');
+    }
+    return this.recordCapturedDownPayment(booking, payment);
+  }
+
+  async recordCashDownPayment(id: string, userId: string, requestedAmount: number) {
+    const booking: any = await this.ownedBooking(id, userId);
+    if (booking.finalPaymentReceivedAt) {
+      return this.getDownPaymentReceipt(id, userId);
+    }
+    await this.assertDownPaymentStep(booking);
+    const amount = Number(requestedAmount);
+    if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) {
+      throw new BadRequestException('Enter a down payment amount greater than zero with up to two decimal places');
+    }
+    const balance = this.downPaymentBalance(booking);
+    if (balance != null && amount - balance > 0.001) {
+      throw new BadRequestException(`The amount cannot exceed the remaining balance of ₹${balance.toFixed(2)}`);
+    }
+    const paymentId = `CASH-${String(booking._id).slice(-8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+    const reserved = await this.bookings.updateOne(
+      { _id: booking._id, userId, vehicleBookingStep: 4, finalPaymentReceivedAt: { $in: [null, undefined] }, finalPaymentOrderId: { $in: [null, undefined] } },
+      { $set: { finalPaymentOrderId: paymentId, finalPaymentOrderAmount: amount } },
+    );
+    if (!reserved.modifiedCount) throw new ConflictException('A payment attempt is already in progress. Refresh and try again.');
+    try {
+      return await this.recordCapturedDownPayment(
+        { ...booking, finalPaymentOrderId: paymentId, finalPaymentOrderAmount: amount },
+        { id: paymentId, order_id: paymentId, amount: Math.round(amount * 100), method: 'cash', created_at: Math.floor(Date.now() / 1000) },
+      );
+    } catch (error) {
+      await this.bookings.updateOne(
+        { _id: booking._id, finalPaymentOrderId: paymentId },
+        { $unset: { finalPaymentOrderId: 1, finalPaymentOrderAmount: 1 } },
+      );
+      throw error;
+    }
+  }
+
+  async getDownPaymentReceipt(id: string, userId: string, paymentId?: string) {
+    const booking: any = await this.ownedBooking(id, userId);
+    const transactions = booking.downPaymentTransactions ?? [];
+    const transaction = paymentId
+      ? transactions.find((item: any) => item.paymentId === paymentId)
+      : transactions[transactions.length - 1];
+    if ((paymentId && !transaction) || (!paymentId && !transaction && (!booking.finalPaymentReceivedAt || !booking.finalPaymentReceiptNumber))) {
+      throw new NotFoundException('Down payment receipt not found');
+    }
+    const balanceRemaining = this.downPaymentBalance(booking);
+    return {
+      bookingId: String(booking._id),
+      receiptNumber: transaction?.receiptNumber ?? booking.finalPaymentReceiptNumber,
+      amount: transaction?.amount ?? booking.finalPaymentAmount,
+      currency: 'INR',
+      productName: booking.productName,
+      paymentMethod: transaction?.paymentMethod ?? booking.finalPaymentMethod,
+      transactionId: transaction?.paymentId ?? booking.finalPaymentId ?? booking.finalPaymentReference,
+      paidAt: transaction?.paidAt ?? booking.finalPaymentReceivedAt,
+      paidTotal: Number(booking.finalPaymentAmount ?? 0),
+      balanceRemaining,
+      stepComplete: Number(booking.vehicleBookingStep ?? 0) > 4,
+    };
+  }
+
+  async getDownPaymentReceiptPdf(id: string, userId: string, paymentId?: string) {
+    const receipt = await this.getDownPaymentReceipt(id, userId, paymentId);
+    const lines = [
+      'BUY TOGETHER - DOWN PAYMENT RECEIPT',
+      `Receipt: ${receipt.receiptNumber}`,
+      `Vehicle: ${receipt.productName}`,
+      `Amount: INR ${Number(receipt.amount).toFixed(2)}`,
+      `Method: ${receipt.paymentMethod}`,
+      `Transaction ID: ${receipt.transactionId}`,
+      `Paid at: ${new Date(receipt.paidAt).toISOString()}`,
+      'Status: PAID',
+    ];
+    return createReceiptPdf(lines);
+  }
+
+  private async assertDownPaymentStep(booking: any, allowPaid = false) {
+    const category: any = await this.categories.findById(booking.categoryId).select('slug').lean();
+    if (category?.slug !== 'automobile') throw new ConflictException('Down payments are only available for Automobile bookings');
+    if (allowPaid && booking.finalPaymentReceivedAt) return;
+    if (Number(booking.vehicleBookingStep ?? 0) !== 4) {
+      throw new ConflictException('Down payment checkout is only available during the Down Payment step');
+    }
+    if (!booking.tokenPaidAt) throw new ConflictException('The token payment must be received before the down payment');
+  }
+
+  private downPaymentBalance(booking: any): number | null {
+    const total = Number(booking.finalPrice);
+    const token = Number(booking.tokenPaymentAmount ?? booking.tokenAmount);
+    if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(token) || token < 0) return null;
+    const alreadyPaid = Number(booking.finalPaymentAmount ?? 0);
+    return Math.max(0, Math.round((total - token - alreadyPaid) * 100) / 100);
+  }
+
+  private async recordCapturedDownPayment(booking: any, payment: any) {
+    if (Number(booking.vehicleBookingStep ?? 0) !== 4) {
+      throw new ConflictException('Down payment checkout is only available during the Down Payment step');
+    }
+    const paidAt = new Date(Number(payment.created_at ?? Math.floor(Date.now() / 1000)) * 1000);
+    const receiptNumber = await this.nextReceiptNumber('DPN', paidAt.getFullYear());
+    const completedAt = [...(booking.vehicleBookingCompletedAt ?? [])];
+    const amount = Number(payment.amount) / 100;
+    const alreadyPaid = Number(booking.finalPaymentAmount ?? 0);
+    const balanceBefore = this.downPaymentBalance(booking);
+    const balanceAfter = balanceBefore == null ? null : Math.max(0, Math.round((balanceBefore - amount) * 100) / 100);
+    const completesStep = true;
+    completedAt[4] ??= paidAt;
+    const paymentMethod = String(payment.method).toLowerCase() === 'cash'
+      ? 'CASH'
+      : this.allowedTokenPaymentMethod(payment.method);
+    const saved = await this.bookings.updateOne(
+      { _id: booking._id, finalPaymentOrderId: payment.order_id, vehicleBookingStep: 4, finalPaymentReceivedAt: { $in: [null, undefined] } },
+      { $set: {
+        finalPaymentReportedAt: paidAt,
+        finalPaymentReference: payment.id,
+        finalPaymentId: payment.id,
+        finalPaymentAmount: Math.round((alreadyPaid + amount) * 100) / 100,
+        finalPaymentReceiptNumber: receiptNumber,
+        finalPaymentMethod: paymentMethod,
+        finalPaymentReceivedAt: paidAt,
+        vehicleBookingStep: 5,
+        vehicleBookingCompletedAt: completedAt,
+      },
+      $push: { downPaymentTransactions: { amount, orderId: payment.order_id, paymentId: payment.id, receiptNumber, paymentMethod, paidAt } },
+      $unset: { finalPaymentOrderId: 1, finalPaymentOrderAmount: 1 },
+    },
+    );
+    if (!saved.modifiedCount) {
+      throw new ConflictException('The down payment could not be applied to this booking');
+    }
+    const nextStep = completesStep ? 5 : 4;
+    const progress = { bookingId: String(booking._id), vehicleBookingStep: nextStep, vehicleBookingCompletedAt: completedAt };
+    this.realtime.toUser(String(booking.userId), 'vehicle-booking:progress-updated', progress);
+    this.realtime.toAdmins('vehicle-booking:progress-updated', progress);
+    return {
+      bookingId: String(booking._id), receiptNumber, amount, currency: 'INR',
+      productName: booking.productName, paymentMethod, transactionId: payment.id, paidAt,
+      paidTotal: alreadyPaid + amount, balanceRemaining: balanceAfter, stepComplete: completesStep,
+    };
+  }
+
+  private async recoverDownPaymentFromOrder(booking: any, orderId: string) {
+    const response: any = await this.razorpayRequest(`/orders/${encodeURIComponent(orderId)}/payments`, 'GET');
+    const payment = response.items?.find((item: any) => item.order_id === orderId && item.status === 'captured');
+    if (!payment) return null;
+    const expectedAmount = Math.round(Number(booking.finalPaymentOrderAmount) * 100);
+    if (payment.currency !== 'INR' || payment.amount !== expectedAmount || !['upi', 'card', 'netbanking'].includes(String(payment.method ?? '').toLowerCase())) {
+      throw new BadRequestException('Captured payment does not match the down payment amount or allowed payment methods');
+    }
+    return this.recordCapturedDownPayment(booking, payment);
+  }
+
   async simulateTokenPayment(id: string, userId: string, paymentMethod: 'UPI' | 'CARD' | 'BANK_TRANSFER') {
     if (!demoTokenPaymentsEnabled()) throw new ForbiddenException('Demo payments are disabled');
     const booking: any = await this.ownedBooking(id, userId);
@@ -633,7 +941,7 @@ export class BookingsService {
       throw new ConflictException('Token checkout is only available during the Token Payment step');
     }
     const paidAt = new Date(Number(payment.created_at ?? Math.floor(Date.now() / 1000)) * 1000);
-    const receiptNumber = await this.nextTokenReceiptNumber(paidAt.getFullYear());
+    const receiptNumber = await this.nextReceiptNumber('TKN', paidAt.getFullYear());
     const completedAt = [...(booking.vehicleBookingCompletedAt ?? [])];
     completedAt[2] ??= paidAt;
     const paymentMethod = this.allowedTokenPaymentMethod(payment.method);
@@ -699,7 +1007,7 @@ export class BookingsService {
     return { receiptNumber, amount };
   }
 
-  private async nextTokenReceiptNumber(year: number) {
+  private async nextReceiptNumber(prefix: string, year: number) {
     if (!this.receiptCounters) {
       throw new ServiceUnavailableException('Token receipts are not configured');
     }
@@ -719,7 +1027,7 @@ export class BookingsService {
       ).lean();
     }
     if (!counter) throw new ServiceUnavailableException('Could not allocate a token receipt number');
-    return `TKN-${year}-${String(counter.sequence).padStart(4, '0')}`;
+    return `${prefix}-${year}-${String(counter.sequence).padStart(4, '0')}`;
   }
 
   private allowedTokenPaymentMethod(value: unknown): 'UPI' | 'CARD' | 'NETBANKING' {

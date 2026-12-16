@@ -29,6 +29,8 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
 
   Map<String, dynamic>? _booking;
   String? _error;
+  DateTime? _showroomVisitAt;
+  bool _savingVisit = false;
   StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
 
   @override
@@ -87,11 +89,86 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     await _load();
   }
 
+  Future<void> _openDownPayment() async {
+    await Navigator.of(context).pushNamed<dynamic>(
+      '/bookings/down-payment',
+      arguments: widget.bookingId,
+    );
+    if (!mounted) return;
+    await _load();
+  }
+
+  Future<void> _openDownPaymentReceipt() async {
+    await Navigator.of(context).pushNamed<dynamic>(
+      '/bookings/down-payment/receipt',
+      arguments: widget.bookingId,
+    );
+    if (!mounted) return;
+    await _load();
+  }
+
+  Future<void> _openPaperwork() async {
+    await Navigator.of(context).pushNamed<dynamic>(
+      '/bookings/paperwork',
+      arguments: widget.bookingId,
+    );
+    if (!mounted) return;
+    await _load();
+  }
+
   Future<void> _openReceipt() async {
     await Navigator.of(context).pushNamed<dynamic>(
       '/bookings/receipt',
       arguments: widget.bookingId,
     );
+  }
+
+  Future<void> _selectShowroomVisit() async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365)),
+      initialDate: _showroomVisitAt ?? now.add(const Duration(days: 1)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: _showroomVisitAt == null
+          ? const TimeOfDay(hour: 10, minute: 0)
+          : TimeOfDay.fromDateTime(_showroomVisitAt!),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _showroomVisitAt = DateTime(
+        date.year, date.month, date.day, time.hour, time.minute,
+      );
+    });
+  }
+
+  Future<void> _confirmShowroomVisit() async {
+    final visitAt = _showroomVisitAt;
+    if (visitAt == null || _savingVisit) return;
+    setState(() => _savingVisit = true);
+    try {
+      await ApiClient.instance.post<dynamic>(
+        '/bookings/${widget.bookingId}/showroom-visit',
+        data: {'visitAt': visitAt.toUtc().toIso8601String()},
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Showroom visit confirmed.')),
+      );
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not confirm your visit. Please try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingVisit = false);
+    }
   }
 
   @override
@@ -158,6 +235,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         ? List<dynamic>.from(booking['vehicleBookingCompletedAt'] as List)
         : const <dynamic>[];
     final product = booking['productName']?.toString() ?? 'Your vehicle';
+    final savedVisitAt = DateTime.tryParse(booking['showroomVisitAt']?.toString() ?? '');
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
@@ -197,7 +275,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
         ],
-        for (var index = 0; index < steps.length; index++)
+        for (var index = 0; index < steps.length; index++) ...[
           _VehicleTimelineStep(
             title: steps[index],
             state: index < completedCount
@@ -218,8 +296,47 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                     : index == completedCount
                         ? _openTokenPayment
                         : null
-                : null,
+                : index == 4 && index < completedCount && booking['finalPaymentReceivedAt'] != null
+                    ? _openDownPaymentReceipt
+                    : index == 4 && index == completedCount
+                        ? _openDownPayment
+                        : index == 5 && index == completedCount
+                            ? _openPaperwork
+                    : null,
           ),
+          if (index == 3 && completedCount == 3) ...[
+            const SizedBox(height: AppSpacing.sm),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Choose your visit date and time', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: AppSpacing.sm),
+                  OutlinedButton.icon(
+                    onPressed: _savingVisit ? null : _selectShowroomVisit,
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: Text((_showroomVisitAt ?? savedVisitAt) == null
+                        ? 'Select date and time'
+                        : DateFormat('d MMM yyyy, h:mm a').format((_showroomVisitAt ?? savedVisitAt)!.toLocal())),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  AppButton(
+                    label: 'Confirm Visit',
+                    icon: Icons.check_rounded,
+                    expanded: true,
+                    loading: _savingVisit,
+                    onPressed: (_showroomVisitAt ?? savedVisitAt) == null ? null : () {
+                      if (_showroomVisitAt == null && savedVisitAt != null) {
+                        setState(() => _showroomVisitAt = savedVisitAt);
+                      }
+                      _confirmShowroomVisit();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
         const SizedBox(height: AppSpacing.md),
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
