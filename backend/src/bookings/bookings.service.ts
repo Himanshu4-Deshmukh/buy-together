@@ -364,43 +364,6 @@ export class BookingsService {
     };
   }
 
-  async uploadVehicleAgreement(id: string, userId: string, file?: Express.Multer.File) {
-    const booking: any = await this.bookings.findById(id).lean();
-    if (!booking) throw new NotFoundException('Booking not found');
-    if (String(booking.userId) !== userId) throw new ForbiddenException();
-    const category: any = await this.categories.findById(booking.categoryId).select('slug').lean();
-    if (category?.slug !== 'automobile') throw new ConflictException('Vehicle paperwork is only available for Automobile bookings');
-    if (Number(booking.vehicleBookingStep ?? 0) !== 5) {
-      if (booking.agreementSigned) return this.get(id, userId);
-      throw new ConflictException('Paperwork upload is only available during the Paperwork & Documentation step');
-    }
-    if (!booking.tokenPaidAt || !booking.finalPaymentReceivedAt) {
-      throw new ConflictException('The token and down payment must be complete before paperwork');
-    }
-    if (!file?.buffer?.length) throw new BadRequestException('Upload your signed purchase agreement');
-    if (!this.cloudinary) throw new ServiceUnavailableException('Document uploads are not configured');
-    const uploaded = await this.cloudinary.uploadDocument(file, `automobile-bookings/${booking._id}/agreement`);
-    const completedAt = [...(booking.vehicleBookingCompletedAt ?? [])];
-    completedAt[5] ??= new Date();
-    const saved = await this.bookings.updateOne(
-      { _id: booking._id, userId, vehicleBookingStep: 5 },
-      { $set: {
-        agreementDocumentPublicId: uploaded.public_id,
-        agreementSigned: true,
-        vehicleBookingStep: 6,
-        vehicleBookingCompletedAt: completedAt,
-      } },
-    );
-    if (!saved.modifiedCount) {
-      await this.cloudinary.deleteDocument(uploaded.public_id).catch(() => undefined);
-      throw new ConflictException('The paperwork step changed. Refresh and try again.');
-    }
-    const progress = { bookingId: String(booking._id), vehicleBookingStep: 6, vehicleBookingCompletedAt: completedAt };
-    this.realtime.toUser(userId, 'vehicle-booking:progress-updated', progress);
-    this.realtime.toAdmins('vehicle-booking:progress-updated', progress);
-    return this.get(id, userId);
-  }
-
   async respondToFinalOffer(id: string, userId: string, response: 'ACCEPTED' | 'REJECTED') {
     const booking: any = await this.ownedBooking(id, userId);
     if (!(await this.isPropertySlot(booking.categoryId))) {

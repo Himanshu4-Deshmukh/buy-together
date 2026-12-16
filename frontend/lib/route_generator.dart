@@ -16,7 +16,6 @@ import 'Screens/admin/admin_token_payments_screen.dart';
 import 'Screens/admin/access_screen.dart';
 import 'Screens/bookings_screen.dart';
 import 'Screens/booking_documents_screen.dart';
-import 'Screens/vehicle_paperwork_screen.dart';
 import 'Screens/token_payment_screen.dart';
 import 'Screens/down_payment_screen.dart';
 import 'Screens/down_payment_receipt_screen.dart';
@@ -149,11 +148,6 @@ class AppRouter {
         return _page(
           settings,
           BookingDocumentsScreen(bookingId: _bookingId(args)),
-        );
-      case '/bookings/paperwork':
-        return _page(
-          settings,
-          VehiclePaperworkScreen(bookingId: _bookingId(args)),
         );
       case '/bookings/token-payment':
         return _page(
