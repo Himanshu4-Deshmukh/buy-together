@@ -17,14 +17,16 @@ class OrderTrackingScreen extends StatefulWidget {
 }
 
 class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
+  // Keep each milestone's workflow index stable while showing paperwork
+  // before down payment in the customer tracker.
   static const _vehicleSteps = [
-    'Final Discount',
-    'Documents Submission',
-    'Token Payment',
-    'Showroom Visit',
-    'Down Payment',
-    'Paperwork & Documentation',
-    'Vehicle Delivery',
+    (workflowIndex: 0, title: 'Final Discount'),
+    (workflowIndex: 1, title: 'Documents Submission'),
+    (workflowIndex: 2, title: 'Token Payment'),
+    (workflowIndex: 3, title: 'Showroom Visit'),
+    (workflowIndex: 5, title: 'Paperwork & Documentation'),
+    (workflowIndex: 4, title: 'Down Payment'),
+    (workflowIndex: 6, title: 'Vehicle Delivery'),
   ];
 
   Map<String, dynamic>? _booking;
@@ -221,7 +223,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     final completedCount = !discountFinalized
         ? 0
         : savedCompletedCount.clamp(1, _vehicleSteps.length);
-    final steps = [..._vehicleSteps]..[0] = firstStepTitle;
+    final steps = [..._vehicleSteps];
     final completedAt = booking['vehicleBookingCompletedAt'] is List
         ? List<dynamic>.from(booking['vehicleBookingCompletedAt'] as List)
         : const <dynamic>[];
@@ -268,28 +270,36 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         ],
         for (var index = 0; index < steps.length; index++) ...[
           _VehicleTimelineStep(
-            title: steps[index],
-            state: index < completedCount
+            title: steps[index].workflowIndex == 0
+                ? firstStepTitle
+                : steps[index].title,
+            state: steps[index].workflowIndex < completedCount
                 ? _VehicleStepState.complete
-                : index == completedCount && completedCount < _vehicleSteps.length
+                : steps[index].workflowIndex == completedCount &&
+                        completedCount < _vehicleSteps.length
                     ? _VehicleStepState.current
                     : _VehicleStepState.upcoming,
-            completedAt: index == 0 && discountFinalized
+            completedAt: steps[index].workflowIndex == 0 && discountFinalized
                 ? booking['discountRevealAt'] ??
-                    (index < completedAt.length ? completedAt[index] : null)
-                : index < completedAt.length
-                    ? completedAt[index]
+                    (steps[index].workflowIndex < completedAt.length
+                        ? completedAt[steps[index].workflowIndex]
+                        : null)
+                : steps[index].workflowIndex < completedAt.length
+                    ? completedAt[steps[index].workflowIndex]
                     : null,
             isLast: index == steps.length - 1,
-            onTap: index == 2
-                ? index < completedCount
+            onTap: steps[index].workflowIndex == 2
+                ? steps[index].workflowIndex < completedCount
                     ? _openReceipt
-                    : index == completedCount
+                    : steps[index].workflowIndex == completedCount
                         ? _openTokenPayment
                         : null
-                : index == 4 && index < completedCount && booking['finalPaymentReceivedAt'] != null
+                : steps[index].workflowIndex == 4 &&
+                        steps[index].workflowIndex < completedCount &&
+                        booking['finalPaymentReceivedAt'] != null
                     ? _openDownPaymentReceipt
-                    : index == 4 && index == completedCount
+                    : steps[index].workflowIndex == 4 &&
+                            steps[index].workflowIndex == completedCount
                         ? _openDownPayment
                     : null,
           ),
