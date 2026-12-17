@@ -11,13 +11,13 @@ import 'admin_guard.dart';
 import 'admin_navigation.dart';
 
 const _vehicleBookingMilestones = [
-  'Final Discount',
-  'Documents Submission',
-  'Token Payment',
-  'Showroom Visit',
-  'Down Payment',
-  'Paperwork & Documentation',
-  'Vehicle Delivery',
+  (workflowIndex: 0, title: 'Final Discount'),
+  (workflowIndex: 1, title: 'Documents Submission'),
+  (workflowIndex: 2, title: 'Token Payment'),
+  (workflowIndex: 3, title: 'Showroom Visit'),
+  (workflowIndex: 5, title: 'Paperwork & Documentation'),
+  (workflowIndex: 4, title: 'Down Payment'),
+  (workflowIndex: 6, title: 'Vehicle Delivery'),
 ];
 
 class AdminBookingsScreen extends StatelessWidget {
@@ -656,8 +656,10 @@ class _BookingDetailState extends State<_BookingDetail> {
                                     index < _vehicleBookingMilestones.length;
                                     index++)
                                   DropdownMenuItem(
-                                    value: index,
-                                    child: Text(_vehicleBookingMilestones[index]),
+                                    value: _vehicleBookingMilestones[index]
+                                        .workflowIndex,
+                                    child: Text(_vehicleBookingMilestones[index]
+                                        .title),
                                   ),
                                 const DropdownMenuItem(
                                   value: 7,
@@ -671,23 +673,23 @@ class _BookingDetailState extends State<_BookingDetail> {
                                     ),
                             ),
                             const SizedBox(height: AppSpacing.md),
-                            for (var index = 0;
-                                index < _vehicleBookingMilestones.length;
-                                index++)
+                            for (final milestone in _vehicleBookingMilestones)
                               _VehicleMilestoneStatus(
-                                title: _vehicleBookingMilestones[index],
-                                completed: index < _vehicleBookingStep,
-                                current: index == _vehicleBookingStep &&
+                                title: milestone.title,
+                                completed: milestone.workflowIndex <
+                                    _vehicleBookingStep,
+                                current: milestone.workflowIndex ==
+                                        _vehicleBookingStep &&
                                     _vehicleBookingStep <
                                         _vehicleBookingMilestones.length,
                                 completedAt: _booking['vehicleBookingCompletedAt']
                                         is List &&
-                                    index <
+                                    milestone.workflowIndex <
                                         (_booking['vehicleBookingCompletedAt']
                                                 as List)
                                             .length
                                     ? (_booking['vehicleBookingCompletedAt']
-                                        as List)[index]
+                                        as List)[milestone.workflowIndex]
                                     : null,
                               ),
                             const SizedBox(height: AppSpacing.md),
