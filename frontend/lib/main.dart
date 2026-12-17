@@ -12,6 +12,13 @@ import 'package:ecom/route_generator.dart';
 import 'package:ecom/Services/Providers/auth.provider.dart';
 import 'package:ecom/core/deep_links/slot_deep_link.dart';
 
+int _firstFrameTimestamp = 0;
+
+void _recordFirstFrame() {
+  final diff = DateTime.now().millisecondsSinceEpoch - _firstFrameTimestamp;
+  debugPrint('TIMING: runApp-to-first-frame-ms=$diff');
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('en_IN', null);
@@ -19,7 +26,7 @@ void main() async {
   final appLinks = AppLinks();
   final initialLink = await appLinks.getInitialLink();
   final authProvider = AuthProvider();
-  await authProvider.getAuthToken();
+  unawaited(authProvider.getAuthToken());
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -62,6 +69,8 @@ class _MainAppState extends State<MainApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
   StreamSubscription<Uri>? _linkSubscription;
   String? _lastHandledLink;
+  bool _isFirstFrame = true;
+  final _firstFrameObserver = _FirstFrameObserver();
   bool _wasAuthenticated = false;
 
   @override
@@ -72,12 +81,14 @@ class _MainAppState extends State<MainApp> {
     _linkSubscription = widget.appLinks.uriLinkStream.listen(_openLinkedSlot);
     final initialLink = widget.initialLink;
     if (initialLink != null) _openLinkedSlot(initialLink);
+    WidgetsBinding.instance.addObserver(_FirstFrameObserver());
   }
 
   @override
   void dispose() {
     widget.authProvider.removeListener(_handleAuthChange);
     _linkSubscription?.cancel();
+    WidgetsBinding.instance.removeObserver(_firstFrameObserver);
     super.dispose();
   }
 
@@ -119,6 +130,13 @@ class _MainAppState extends State<MainApp> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isFirstFrame) {
+      _isFirstFrame = false;
+      _firstFrameTimestamp = DateTime.now().millisecondsSinceEpoch;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _recordFirstFrame();
+      });
+    }
     return MaterialApp(
       title: 'BuyTogether',
       debugShowCheckedModeBanner: false,
@@ -133,5 +151,13 @@ class _MainAppState extends State<MainApp> {
       darkTheme: AppTheme.appTHeme,
       themeMode: ThemeMode.light,
     );
+  }
+}
+
+class _FirstFrameObserver extends Object with WidgetsBindingObserver {
+  @override
+  void didSendFirstFrameFinished() {
+    _recordFirstFrame();
+    WidgetsBinding.instance.removeObserver(this);
   }
 }

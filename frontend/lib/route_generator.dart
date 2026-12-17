@@ -2,18 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'Screens/Auth/login_screen.dart';
 import 'Screens/Auth/onboarding_screen.dart';
-import 'Screens/admin/admin_dashboard_screen.dart';
-import 'Screens/admin/admin_profile_screen.dart';
-import 'Screens/admin/admin_users_screen.dart';
-import 'Screens/admin/admin_construction_orders_screen.dart';
-import 'Screens/admin/admin_discounts_screen.dart';
-import 'Screens/admin/admin_properties_screen.dart';
-import 'Screens/admin/admin_slots_screen.dart';
-import 'Screens/admin/admin_slot_detail_screen.dart';
-import 'Screens/admin/admin_bookings_screen.dart';
-import 'Screens/admin/admin_activity_screen.dart';
-import 'Screens/admin/admin_token_payments_screen.dart';
-import 'Screens/admin/access_screen.dart';
 import 'Screens/bookings_screen.dart';
 import 'Screens/booking_documents_screen.dart';
 import 'Screens/token_payment_screen.dart';
@@ -38,7 +26,18 @@ import 'Screens/slots_screen.dart';
 import 'Screens/profile_screen.dart';
 import 'Screens/user_address_screen.dart';
 import 'Screens/my_slots_screen.dart';
-import 'ui/design_system.dart';
+import 'Screens/admin/admin_dashboard_screen.dart';
+import 'Screens/admin/admin_profile_screen.dart';
+import 'Screens/admin/admin_users_screen.dart';
+import 'Screens/admin/admin_construction_orders_screen.dart';
+import 'Screens/admin/admin_discounts_screen.dart';
+import 'Screens/admin/admin_properties_screen.dart';
+import 'Screens/admin/admin_slots_screen.dart';
+import 'Screens/admin/admin_slot_detail_screen.dart';
+import 'Screens/admin/admin_bookings_screen.dart';
+import 'Screens/admin/admin_activity_screen.dart';
+import 'Screens/admin/admin_token_payments_screen.dart';
+import 'Screens/admin/access_screen.dart';
 
 class AppRouter {
   static Route<dynamic> generateRoute(RouteSettings settings) {
@@ -252,13 +251,13 @@ class AppRouter {
   static Route<dynamic> _page(RouteSettings settings, Widget child) {
     return PageRouteBuilder<dynamic>(
       settings: settings,
-      transitionDuration: AppMotion.normal,
-      reverseTransitionDuration: AppMotion.fast,
+      transitionDuration: const Duration(milliseconds: 300),
+      reverseTransitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (context, animation, secondaryAnimation) => child,
       transitionsBuilder: (context, animation, secondaryAnimation, page) {
         final curved = CurvedAnimation(
           parent: animation,
-          curve: AppMotion.curve,
+          curve: Curves.easeOutCubic,
           reverseCurve: Curves.easeInCubic,
         );
         return FadeTransition(
@@ -274,6 +273,7 @@ class AppRouter {
       },
     );
   }
+}
 
   static String _bookingId(Object? args) {
     if (args is Map) {

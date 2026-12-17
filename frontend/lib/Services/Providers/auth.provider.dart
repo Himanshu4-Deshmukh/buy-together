@@ -95,14 +95,12 @@ class AuthProvider extends ChangeNotifier {
     } catch (_) {
       _authToken = null;
     }
-    if (_authToken == null) {
-      _role = null;
-      _userProfile = null;
-      _isLoading = false;
-      notifyListeners();
-      return;
+    _isLoading = false;
+    notifyListeners();
+    if (_authToken != null) {
+      // Start profile refresh in background; do not block getAuthToken
+      refreshProfile();
     }
-    await refreshProfile();
   }
 
   Future<void> refreshProfile() async {

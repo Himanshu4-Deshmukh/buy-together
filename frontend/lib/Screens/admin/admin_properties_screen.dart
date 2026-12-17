@@ -807,6 +807,22 @@ class _PropertyFormScreenState extends State<_PropertyFormScreen> {
     return Image.network(
       absolute,
       fit: BoxFit.cover,
+      cacheWidth: (200 * MediaQuery.of(context).devicePixelRatio).toInt(),
+      cacheHeight: (200 * MediaQuery.of(context).devicePixelRatio).toInt(),
+      loadingBuilder: (context, image, loadingProgress) {
+        if (loadingProgress == null) return image;
+        return Container(
+          width: 200,
+          height: 200,
+          color: AppColors.ivory,
+          child: const Center(
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.emerald,
+            ),
+          ),
+        );
+      },
       errorBuilder: (context, error, stackTrace) => const ColoredBox(
         color: AppColors.stone,
         child: Icon(Icons.image_not_supported_outlined),

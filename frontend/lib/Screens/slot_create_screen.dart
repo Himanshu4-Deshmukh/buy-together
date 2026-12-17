@@ -554,6 +554,22 @@ class _PropertySummaryCard extends StatelessWidget {
                   : Image.network(
                       imageUrl,
                       fit: BoxFit.cover,
+                      cacheWidth: (300 * MediaQuery.of(context).devicePixelRatio).toInt(),
+                      cacheHeight: (200 * MediaQuery.of(context).devicePixelRatio).toInt(),
+                      loadingBuilder: (context, image, loadingProgress) {
+                        if (loadingProgress == null) return image;
+                        return Container(
+                          width: 300,
+                          height: 200,
+                          color: AppColors.ivory,
+                          child: const Center(
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.emerald,
+                            ),
+                          ),
+                        );
+                      },
                       errorBuilder: (_, __, ___) => const ColoredBox(
                         color: Color(0xffF2EFE8),
                         child: Icon(Icons.apartment_outlined,
