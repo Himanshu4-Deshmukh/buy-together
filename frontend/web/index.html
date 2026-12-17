@@ -169,13 +169,16 @@
       var boot = document.getElementById('boot');
 
       function showError(message) {
+        if (!boot || !boot.isConnected) return;
         var box = document.getElementById('boot-error');
         var progress = document.querySelector('#boot .boot-progress');
+        var title = document.getElementById('boot-message');
         if (progress) progress.style.display = 'none';
-        document.getElementById('boot-message').textContent =
-          'The app failed to start. Details:';
-        box.style.display = 'block';
-        box.textContent += (box.textContent ? '\n' : '') + message;
+        if (title) title.textContent = 'The app failed to start. Details:';
+        if (box) {
+          box.style.display = 'block';
+          box.textContent += (box.textContent ? '\n' : '') + message;
+        }
       }
 
       window.addEventListener('error', function (event) {

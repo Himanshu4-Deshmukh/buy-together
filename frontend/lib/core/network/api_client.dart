@@ -2,14 +2,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:async';
 
-/// Base host only (no /api/v1 suffix). Override for a physical device or
-/// Android emulator with `--dart-define=API_BASE_URL=http://<host>:3001`
+/// Base host only (no /api/v1 suffix). Override when testing against a local backend.
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
   defaultValue: 'https://buy-together-6x2l.onrender.com',
 );
 
 class ApiClient {
+  static const _sessionApiBaseKey = 'sessionApiBaseUrl';
   Future<Map<String, String>>? _refreshFuture;
   String? _refreshSourceToken;
   void Function()? onSessionExpired;
@@ -87,6 +87,19 @@ class ApiClient {
 
   Future<String?> readAccessToken() => _storage.read(key: 'accessToken');
 
+  Future<void> prepareSessionForCurrentApi() async {
+    final savedBase = await _storage.read(key: _sessionApiBaseKey);
+    if (savedBase != apiBaseUrl) {
+      await _storage.delete(key: 'accessToken');
+      await _storage.delete(key: 'refreshToken');
+      await _storage.delete(key: 'authToken');
+      await _storage.write(key: _sessionApiBaseKey, value: apiBaseUrl);
+    }
+  }
+
+  Future<void> rememberCurrentApiForSession() =>
+      _storage.write(key: _sessionApiBaseKey, value: apiBaseUrl);
+
   Future<void> _expireSession() async {
     await _storage.delete(key: 'accessToken');
     await _storage.delete(key: 'refreshToken');
@@ -128,6 +141,14 @@ class ApiClient {
     print('TIMING: api-post-${_path(path)}-ms=${diff.inMilliseconds}');
     return response;
   }
+  Future<Response<List<int>>> getBytes(String path, {Map<String, dynamic>? query}) => dio.get<List<int>>(
+        _path(path),
+        queryParameters: query,
+        options: Options(responseType: ResponseType.bytes),
+      );
+
+  Future<Response<T>> post<T>(String path, {Object? data}) =>
+      dio.post<T>(_path(path), data: data);
 
   Future<Response<T>> patch<T>(String path, {Object? data}) async {
     final start = DateTime.now();
@@ -163,6 +184,26 @@ class ApiClient {
     final diff = DateTime.now().difference(start);
     print('TIMING: api-uploadfile-${_path(path)}-ms=${diff.inMilliseconds}');
     return response;
+  }
+
+  Future<Response<T>> uploadFiles<T>(
+    String path, {
+    required Map<String, MapEntry<String, List<int>>> files,
+    Map<String, dynamic> fields = const {},
+  }) {
+    final body = FormData.fromMap({
+      ...fields,
+      for (final entry in files.entries)
+        entry.key: MultipartFile.fromBytes(
+          entry.value.value,
+          filename: entry.value.key,
+        ),
+    });
+    return dio.post<T>(
+      _path(path),
+      data: body,
+      options: Options(contentType: Headers.multipartFormDataContentType),
+    );
   }
 
   Future<List<dynamic>> list(String path, {Map<String, dynamic>? query}) async {

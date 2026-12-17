@@ -149,6 +149,7 @@ export class Booking {
   @Prop({ required: true, min: 0, max: 100 }) lockedDiscountPercent: number;
   @Prop({ min: 0 }) productUnitPrice?: number;
   @Prop({ min: 0 }) finalPrice?: number;
+  @Prop({ type: Number, default: null, min: 0 }) tokenAmount: number | null;
   @Prop({ required: true }) slotDeadline: Date;
   @Prop({ required: true }) discountRevealAt: Date;
   @Prop({ default: false, index: true }) discountVisible: boolean;
@@ -156,15 +157,22 @@ export class Booking {
   @Prop({ enum: ['PENDING', 'CONFIRMED', 'PAID_TO_SELLER', 'DISPATCHED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'], default: 'PENDING', index: true }) fulfillmentStatus: string;
   @Prop({ min: 0, max: 7, default: 0 }) vehicleBookingStep: number;
   @Prop({ type: [Date], default: [] }) vehicleBookingCompletedAt: Date[];
+  @Prop({ type: [MongooseSchema.Types.Mixed], default: [] }) vehicleBookingDocuments: Record<string, unknown>[];
+  @Prop({ enum: ['BUSINESS', 'JOB'] }) vehicleBookingIncomeType?: string;
+  @Prop() vehicleBookingDocumentsSubmittedAt?: Date;
   @Prop({ maxlength: 300 }) adminNote?: string;
   @Prop({ default: false }) manualDiscountReveal?: boolean;
   @Prop({ enum: ['PENDING', 'ACCEPTED', 'REJECTED'], default: 'PENDING', index: true }) offerResponse?: string;
   @Prop() offerRespondedAt?: Date;
   @Prop() siteVisitRequestedAt?: Date;
+  @Prop() showroomVisitAt?: Date;
   @Prop() tokenPaidAt?: Date;
   @Prop({ enum: ['SIMULATED', 'MANUAL', 'RAZORPAY'] }) tokenPaymentMode?: string;
-  @Prop({ enum: ['UPI', 'CARD', 'BANK_TRANSFER'] }) tokenPaymentMethod?: string;
+  @Prop({ enum: ['UPI', 'CARD', 'BANK_TRANSFER', 'NETBANKING'] }) tokenPaymentMethod?: string;
   @Prop() tokenPaymentReference?: string;
+  @Prop() tokenPaymentOrderId?: string;
+  @Prop() tokenPaymentId?: string;
+  @Prop({ min: 0 }) tokenPaymentAmount?: number;
   @Prop() tokenReceiptNumber?: string;
   @Prop() bookingPaymentReference?: string;
   @Prop() bookingPaymentReportedAt?: Date;
@@ -174,11 +182,25 @@ export class Booking {
   @Prop() finalPaymentReference?: string;
   @Prop() finalPaymentReportedAt?: Date;
   @Prop() finalPaymentReceivedAt?: Date;
+  @Prop() finalPaymentOrderId?: string;
+  @Prop({ min: 0 }) finalPaymentOrderAmount?: number;
+  @Prop() finalPaymentId?: string;
+  @Prop({ min: 0 }) finalPaymentAmount?: number;
+  @Prop() finalPaymentReceiptNumber?: string;
+  @Prop({ enum: ['UPI', 'CARD', 'NETBANKING', 'CASH'] }) finalPaymentMethod?: string;
+  @Prop({ type: [MongooseSchema.Types.Mixed], default: [] }) downPaymentTransactions: Record<string, unknown>[];
   @Prop({ default: false }) dealClosed?: boolean;
 }
 export const BookingSchema = SchemaFactory.createForClass(Booking);
 BookingSchema.index({ slotId: 1, userId: 1 }, { unique: true });
 BookingSchema.index({ discountVisible: 1, discountRevealAt: 1 });
+
+@Schema({ collection: 'token_receipt_counters' })
+export class TokenReceiptCounter {
+  @Prop({ required: true, unique: true }) year: number;
+  @Prop({ required: true, default: 0 }) sequence: number;
+}
+export const TokenReceiptCounterSchema = SchemaFactory.createForClass(TokenReceiptCounter);
 
 export enum ConstructionOrderStatus {
   GROUP_BUILDING = 'GROUP_BUILDING',
@@ -329,6 +351,7 @@ export const MARKETPLACE_SCHEMAS = [
   { name: Property.name, schema: PropertySchema },
   { name: Slot.name, schema: SlotSchema }, { name: SlotMember.name, schema: SlotMemberSchema },
   { name: Booking.name, schema: BookingSchema },
+  { name: TokenReceiptCounter.name, schema: TokenReceiptCounterSchema },
   { name: ConstructionOrder.name, schema: ConstructionOrderSchema },
   { name: CementBrandPrice.name, schema: CementBrandPriceSchema },
   { name: SteelBrand.name, schema: SteelBrandSchema },

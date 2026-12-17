@@ -367,6 +367,7 @@ export class SlotsService {
           const finalPrice = originalPrice == null ? undefined : originalPrice * member.quantityPerUser * (1 - lockedDiscountPercent / 100);
           return {
             slotId: slot._id, userId: member.userId, categoryId: slot.categoryId, productName: slot.productName,
+            tokenAmount: slot.tokenAmount ?? null,
             quantityPerUser: member.quantityPerUser, lockedDiscountPercent, slotDeadline: slot.deadline,
             discountRevealAt: slot.discountRevealAt, discountVisible: false,
             manualDiscountReveal: propertyWorkflow,

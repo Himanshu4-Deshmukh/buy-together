@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 import 'Screens/Auth/login_screen.dart';
 import 'Screens/Auth/onboarding_screen.dart';
 import 'Screens/bookings_screen.dart';
+import 'Screens/booking_documents_screen.dart';
+import 'Screens/token_payment_screen.dart';
+import 'Screens/down_payment_screen.dart';
+import 'Screens/down_payment_receipt_screen.dart';
+import 'Screens/token_receipt_screen.dart';
 import 'Screens/token_payments_screen.dart';
 import 'Screens/construction_materials_screen.dart';
 import 'Screens/construction_order_book_screen.dart';
@@ -136,7 +141,35 @@ class AppRouter {
       case '/bookings/track-order':
         return _page(
           settings,
-          OrderTrackingScreen(bookingId: args?.toString() ?? ''),
+          OrderTrackingScreen(bookingId: _bookingId(args)),
+        );
+      case '/bookings/documents':
+        return _page(
+          settings,
+          BookingDocumentsScreen(bookingId: _bookingId(args)),
+        );
+      case '/bookings/token-payment':
+        return _page(
+          settings,
+          TokenPaymentScreen(bookingId: _bookingId(args)),
+        );
+      case '/bookings/down-payment':
+        return _page(
+          settings,
+          DownPaymentScreen(bookingId: _bookingId(args)),
+        );
+      case '/bookings/down-payment/receipt':
+        return _page(
+          settings,
+          DownPaymentReceiptScreen(
+            bookingId: _bookingId(args),
+            paymentId: args is Map ? args['paymentId']?.toString() : null,
+          ),
+        );
+      case '/bookings/receipt':
+        return _page(
+          settings,
+          TokenReceiptScreen(bookingId: _bookingId(args)),
         );
       case '/bookings/automobile':
         return _page(
@@ -239,5 +272,16 @@ class AppRouter {
         );
       },
     );
+  }
+}
+
+  static String _bookingId(Object? args) {
+    if (args is Map) {
+      return args['bookingId']?.toString() ??
+          args['_id']?.toString() ??
+          args['id']?.toString() ??
+          '';
+    }
+    return args?.toString() ?? '';
   }
 }

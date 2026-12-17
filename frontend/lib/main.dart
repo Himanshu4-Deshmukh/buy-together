@@ -71,10 +71,13 @@ class _MainAppState extends State<MainApp> {
   String? _lastHandledLink;
   bool _isFirstFrame = true;
   final _firstFrameObserver = _FirstFrameObserver();
+  bool _wasAuthenticated = false;
 
   @override
   void initState() {
     super.initState();
+    _wasAuthenticated = widget.authProvider.authToken != null;
+    widget.authProvider.addListener(_handleAuthChange);
     _linkSubscription = widget.appLinks.uriLinkStream.listen(_openLinkedSlot);
     final initialLink = widget.initialLink;
     if (initialLink != null) _openLinkedSlot(initialLink);
@@ -83,9 +86,21 @@ class _MainAppState extends State<MainApp> {
 
   @override
   void dispose() {
+    widget.authProvider.removeListener(_handleAuthChange);
     _linkSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(_firstFrameObserver);
     super.dispose();
+  }
+
+  void _handleAuthChange() {
+    final isAuthenticated = widget.authProvider.authToken != null;
+    if (_wasAuthenticated && !isAuthenticated) {
+      _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+        '/login',
+        (_) => false,
+      );
+    }
+    _wasAuthenticated = isAuthenticated;
   }
 
   void _openLinkedSlot(Uri uri) {
