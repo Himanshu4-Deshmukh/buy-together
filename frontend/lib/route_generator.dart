@@ -273,7 +273,6 @@ class AppRouter {
       },
     );
   }
-}
 
   static String _bookingId(Object? args) {
     if (args is Map) {

@@ -147,9 +147,6 @@ class ApiClient {
         options: Options(responseType: ResponseType.bytes),
       );
 
-  Future<Response<T>> post<T>(String path, {Object? data}) =>
-      dio.post<T>(_path(path), data: data);
-
   Future<Response<T>> patch<T>(String path, {Object? data}) async {
     final start = DateTime.now();
     final Response<T> response = await dio.patch<T>(_path(path), data: data);
