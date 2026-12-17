@@ -102,7 +102,7 @@ class ApiClient {
       data: {'refreshToken': refreshToken},
     );
     final diff = DateTime.now().difference(start);
-    debugPrint('TIMING: api-rotate-tokens-ms=${diff.inMilliseconds}');
+    print('TIMING: api-rotate-tokens-ms=${diff.inMilliseconds}');
     final access = response.data['accessToken'] as String;
     final rotated = response.data['refreshToken'] as String;
     await _storage.write(key: 'accessToken', value: access);
@@ -117,7 +117,7 @@ class ApiClient {
     final start = DateTime.now();
     final Response<T> response = await dio.get<T>(_path(path), queryParameters: query);
     final diff = DateTime.now().difference(start);
-    debugPrint('TIMING: api-get-${_path(path)}-ms=${diff.inMilliseconds}');
+    print('TIMING: api-get-${_path(path)}-ms=${diff.inMilliseconds}');
     return response;
   }
 
@@ -125,7 +125,7 @@ class ApiClient {
     final start = DateTime.now();
     final Response<T> response = await dio.post<T>(_path(path), data: data);
     final diff = DateTime.now().difference(start);
-    debugPrint('TIMING: api-post-${_path(path)}-ms=${diff.inMilliseconds}');
+    print('TIMING: api-post-${_path(path)}-ms=${diff.inMilliseconds}');
     return response;
   }
 
@@ -133,7 +133,7 @@ class ApiClient {
     final start = DateTime.now();
     final Response<T> response = await dio.patch<T>(_path(path), data: data);
     final diff = DateTime.now().difference(start);
-    debugPrint('TIMING: api-patch-${_path(path)}-ms=${diff.inMilliseconds}');
+    print('TIMING: api-patch-${_path(path)}-ms=${diff.inMilliseconds}');
     return response;
   }
 
@@ -141,11 +141,11 @@ class ApiClient {
     final start = DateTime.now();
     final Response<T> response = await dio.delete<T>(_path(path), data: data);
     final diff = DateTime.now().difference(start);
-    debugPrint('TIMING: api-delete-${_path(path)}-ms=${diff.inMilliseconds}');
+    print('TIMING: api-delete-${_path(path)}-ms=${diff.inMilliseconds}');
     return response;
   }
 
-  Future<T> uploadFile<T>(
+  Future<Response<T>> uploadFile<T>(
     String path, {
     required List<int> bytes,
     required String filename,
@@ -161,7 +161,7 @@ class ApiClient {
       options: Options(contentType: Headers.multipartFormDataContentType),
     );
     final diff = DateTime.now().difference(start);
-    debugPrint('TIMING: api-uploadfile-${_path(path)}-ms=${diff.inMilliseconds}');
+    print('TIMING: api-uploadfile-${_path(path)}-ms=${diff.inMilliseconds}');
     return response;
   }
 
@@ -169,7 +169,7 @@ class ApiClient {
     final start = DateTime.now();
     final Response<dynamic> response = await get<dynamic>(path, query: query);
     final diff = DateTime.now().difference(start);
-    debugPrint('TIMING: api-list-${_path(path)}-ms=${diff.inMilliseconds}');
+    print('TIMING: api-list-${_path(path)}-ms=${diff.inMilliseconds}');
     final data = response.data;
     if (data is List) return data;
     if (data is Map<String, dynamic> && data['items'] is List) {

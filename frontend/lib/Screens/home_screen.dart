@@ -349,12 +349,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               true,
                     ),
                   ),
-                  const SliverToBoxAdapter(
-                    child: SectionHeading(
-                      title: 'Group bookings near you',
-                      subtitle: 'Live slots with discounts that keep growing',
-                    ),
-                  ),
+                  SliverToBoxAdapter(child: _groupBookingsHeading()),
                   if (_slotsLoading)
                     const SliverToBoxAdapter(
                       child: SizedBox(
@@ -1037,39 +1032,73 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _dealCard(Map<String, dynamic> slot) {
-    final joined = (slot['participantCount'] as num?)?.toInt() ?? 0;
+    final participants = (slot['participantCount'] as num?)?.toInt() ?? 0;
     final discount =
         (slot['currentDiscountPercent'] as num?)?.toDouble() ?? 1.0;
-    final deadline = DateTime.tryParse(slot['deadline']?.toString() ?? '');
     final lastDate = formatBuyingPeriodEndDate(
       lastJoinDate: slot['lastJoinDate']?.toString(),
       endTimestamp: slot['deadline']?.toString(),
     );
     final name = slot['productName']?.toString() ?? 'Group booking slot';
     final brand = slot['brandModel']?.toString().trim() ?? '';
-    final productName =
-        brand.isNotEmpty && !name.toLowerCase().contains(brand.toLowerCase())
-            ? '$name $brand'
-            : name;
-    final createdAt = DateTime.tryParse(slot['createdAt']?.toString() ?? '');
-    final timeProgress = createdAt == null || deadline == null
-        ? 0.0
-        : (DateTime.now().difference(createdAt).inMilliseconds /
-                deadline.difference(createdAt).inMilliseconds)
-            .clamp(0.0, 1.0)
-            .toDouble();
+    final productName = brand.isNotEmpty &&
+            !name.toLowerCase().contains(brand.toLowerCase())
+        ? '$name $brand'
+        : name;
     return _buildDealCard(
       slotId: slot['_id']?.toString() ?? '',
       title: productName,
       subtitle:
-          '${slot['brandModel'] ?? 'Any brand'} • ${slot['city'] ?? _city}',
-      imageUrl: null,
+          '${slot['brandModel'] ?? 'Any brand'} · ${slot['city'] ?? _city}',
       discount: discount,
-      timeProgress: timeProgress,
-      participants: joined,
-      time: 'Ends $lastDate',
-      badge: 'OPEN SLOT',
+      participants: participants,
+      time: lastDate,
       isMember: slot['isMember'] == true,
+    );
+  }
+
+  Widget _groupBookingsHeading() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+      child: Row(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: const Color(0xffE8F1EB),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Icon(AppIcons.package, size: 29, color: AppColors.primaryGreenColor),
+          ),
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Group bookings near you',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AppColors.headingColor, fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+                ),
+                Text(
+                  'Live slots with discounts that keep growing',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Color(0xff707070), fontSize: 14, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Browse group bookings',
+            onPressed: () => Navigator.pushNamed(context, '/slots'),
+            icon: const Icon(AppIcons.chevronRight, size: 27, color: Color(0xff555555)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1077,211 +1106,252 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     required String slotId,
     required String title,
     required String subtitle,
-    required String? imageUrl,
     required double discount,
-    required double timeProgress,
     required int participants,
     required String time,
-    required String badge,
     bool isMember = false,
   }) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(18, 0, 18, 13),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .035),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+        border: Border.all(color: const Color(0xffD9D9D9), width: 1.2),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .045), blurRadius: 16, offset: const Offset(0, 5))],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) => constraints.maxWidth >= 720
+            ? _wideDealCard(slotId: slotId, title: title, subtitle: subtitle, discount: discount, participants: participants, time: time, isMember: isMember)
+            : _compactDealCard(slotId: slotId, title: title, subtitle: subtitle, discount: discount, participants: participants, time: time, isMember: isMember),
+      ),
+    );
+  }
+
+  Widget _wideDealCard({
+    required String slotId,
+    required String title,
+    required String subtitle,
+    required double discount,
+    required int participants,
+    required String time,
+    required bool isMember,
+  }) {
+    return SizedBox(
+      height: 108,
+      child: Row(
+        children: [
+          _slotIconTile(84),
+          _cardDivider(),
+          Expanded(
+            flex: 3,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: _slotTitle(title, subtitle, isMember),
+            ),
           ),
+          _cardDivider(),
+          Expanded(
+            flex: 2,
+            child: _cardMetric(
+              value: '${discount.toStringAsFixed(2)}%',
+              label: 'today',
+              valueColor: AppColors.primaryGreenColor,
+            ),
+          ),
+          _cardDivider(),
+          Expanded(
+            flex: 2,
+            child: _cardMetric(
+              value: '$participants',
+              label: 'participants',
+              icon: AppIcons.users,
+            ),
+          ),
+          _cardDivider(),
+          Expanded(
+            flex: 2,
+            child: _cardMetric(
+              value: time,
+              label: 'Ends',
+              icon: AppIcons.clock,
+            ),
+          ),
+          const SizedBox(width: 14),
+          _viewSlotButton(slotId, 150, 68),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 92,
-                height: 92,
-                decoration: BoxDecoration(
-                  color: const Color(0xffF5F6F3),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: imageUrl == null
-                      ? const Icon(
-                          AppIcons.package,
-                          size: 38,
-                          color: AppColors.emerald,
-                        )
-                      : Image.network(
-                          imageUrl,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const Icon(
-                            AppIcons.package,
-                            size: 38,
-                            color: AppColors.emerald,
-                          ),
-                        ),
-                ),
+    );
+  }
+
+  Widget _compactDealCard({
+    required String slotId,
+    required String title,
+    required String subtitle,
+    required double discount,
+    required int participants,
+    required String time,
+    required bool isMember,
+  }) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            _slotIconTile(62),
+            const SizedBox(width: 12),
+            Expanded(child: _slotTitle(title, subtitle, isMember)),
+            const SizedBox(width: 8),
+            Text(
+              '${discount.toStringAsFixed(2)}% today',
+              style: const TextStyle(
+                color: AppColors.primaryGreenColor,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xffE9F5EC),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Text(
-                            badge,
-                            style: const TextStyle(
-                              fontSize: 9,
-                              color: AppColors.primaryGreenColor,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        if (isMember) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xffE7F2E8),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: const Text(
-                              'Joined',
-                              style: TextStyle(
-                                fontSize: 9,
-                                color: AppColors.primaryGreenColor,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xff7D867F),
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Row(
-                      children: [
-                        Text(
-                          '${discount.toStringAsFixed(2)}% today',
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primaryGreenColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+            ),
+          ],
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 10),
+          child: Divider(height: 1, color: Color(0xffE2E4E2)),
+        ),
+        Row(
+          children: [
+            Expanded(child: _compactMetric(AppIcons.users, '$participants participants')),
+            Expanded(child: _compactMetric(AppIcons.clock, 'Ends $time')),
+            const SizedBox(width: 8),
+            _viewSlotButton(slotId, 104, 40),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _slotIconTile(double size) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: const Color(0xffEAF2EC), borderRadius: BorderRadius.circular(16)),
+      child: Icon(AppIcons.package, size: size * .53, color: AppColors.primaryGreenColor),
+    );
+  }
+
+  Widget _cardDivider() => Container(
+        width: 1,
+        height: 76,
+        margin: const EdgeInsets.symmetric(horizontal: 14),
+        color: const Color(0xffD9DDDA),
+      );
+
+  Widget _slotTitle(String title, String subtitle, bool isMember) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(color: const Color(0xffDDF8EA), borderRadius: BorderRadius.circular(9)),
+              child: const Text('OPEN SLOT', style: TextStyle(fontSize: 11, color: AppColors.primaryGreenColor, fontWeight: FontWeight.w700)),
+            ),
+            if (isMember) const Text('Joined', style: TextStyle(fontSize: 10, color: AppColors.primaryGreenColor, fontWeight: FontWeight.w600)),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.black, fontSize: 17, fontWeight: FontWeight.w600)),
+        Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xff7D867F), fontSize: 12)),
+      ],
+    );
+  }
+
+  Widget _cardMetric({
+    required String value,
+    required String label,
+    IconData? icon,
+    Color valueColor = Colors.black,
+  }) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 22, color: const Color(0xff6F7471)),
+              const SizedBox(width: 7),
             ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(5),
-                  child: LinearProgressIndicator(
-                    value: timeProgress,
-                    minHeight: 7,
-                    color: AppColors.primaryGreenColor,
-                    backgroundColor: const Color(0xffE9EEE9),
-                  ),
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: valueColor,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(width: 9),
-              Text(
-                '$participants participants',
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Color(0xff737773), fontSize: 14),
+        ),
+      ],
+    );
+  }
+
+  Widget _compactMetric(IconData icon, String label) {
+    return Row(
+      children: [
+        Icon(icon, size: 17, color: const Color(0xff737773)),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Color(0xff737773),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(
-                Icons.schedule_rounded,
-                size: 14,
-                color: Color(0xff7D867F),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                time,
-                style: const TextStyle(fontSize: 11, color: Color(0xff68736B)),
-              ),
-              const Spacer(),
-              SizedBox(
-                width: 108,
-                height: 42,
-                child: FilledButton(
-                  onPressed: () => Navigator.pushNamed(
-                    context,
-                    '/slots/detail',
-                    arguments: slotId,
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primaryGreenColor,
-                    padding: const EdgeInsets.symmetric(horizontal: 15),
-                    minimumSize: const Size(0, 42),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    'View slot',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ],
+        ),
+      ],
+    );
+  }
+
+  Widget _viewSlotButton(String slotId, double width, double height) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: FilledButton(
+        onPressed: () => Navigator.pushNamed(
+          context,
+          '/slots/detail',
+          arguments: slotId,
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primaryGreenColor,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        child: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'View slot',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
-        ],
+        ),
       ),
     );
   }
