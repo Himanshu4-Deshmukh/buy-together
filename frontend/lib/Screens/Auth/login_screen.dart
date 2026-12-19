@@ -42,13 +42,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _navigateAfterLogin() {
     final navigator = Navigator.of(context);
-    final isAdmin = AuthProvider.of(context).isAdmin;
-    navigator.pushNamedAndRemoveUntil(
-      isAdmin ? '/admin' : '/home',
-      (_) => false,
-    );
+    navigator.pushNamedAndRemoveUntil('/home', (_) => false);
     final slotId = widget.returnSlotId;
-    if (!isAdmin && slotId != null && slotId.isNotEmpty) {
+    if (slotId != null && slotId.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (navigator.mounted) {
           navigator.pushNamed('/slots/detail', arguments: slotId);

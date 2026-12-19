@@ -142,11 +142,7 @@ class _MainAppState extends State<MainApp> {
       debugShowCheckedModeBanner: false,
       navigatorKey: _navigatorKey,
       onGenerateRoute: AppRouter.generateRoute,
-      initialRoute: widget.authProvider.authToken == null
-          ? '/'
-          : widget.authProvider.isAdmin
-              ? '/admin'
-              : '/home',
+      initialRoute: widget.authProvider.authToken == null ? '/' : '/home',
       theme: AppTheme.appTHeme,
       darkTheme: AppTheme.appTHeme,
       themeMode: ThemeMode.light,
