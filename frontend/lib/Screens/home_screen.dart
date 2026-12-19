@@ -891,34 +891,58 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         SizedBox.square(
           key: ValueKey('home-category-$slug'),
           dimension: imageSize,
-          child: AppCard(
-            padding: const EdgeInsets.all(4),
-            onTap: () => Navigator.pushNamed(
-              context,
-              slug == 'construction-material'
-                  ? '/construction/materials'
-                  : '/slots',
-              arguments: {
-                '_id': item['_id'],
-                'categoryId': item['_id'],
-                'name': name,
-              },
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xffE8F3E9),
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.shadowWarm.withValues(alpha: 0.10),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
-            child: Center(
-              child: imageAsset == null
-                  ? Icon(
-                      _categoryIcon(slug),
-                      color: AppColors.emerald,
-                      size: compact ? 24 : 36,
-                    )
-                  : Image.asset(
-                      imageAsset,
-                      key: ValueKey('home-category-image-$slug'),
-                      width: double.infinity,
-                      height: double.infinity,
-                      fit: BoxFit.contain,
-                      alignment: Alignment.center,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18.5),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18.5),
+                  splashColor: AppColors.gold.withValues(alpha: 0.12),
+                  highlightColor: AppColors.gold.withValues(alpha: 0.06),
+                  onTap: () => Navigator.pushNamed(
+                    context,
+                    slug == 'construction-material'
+                        ? '/construction/materials'
+                        : '/slots',
+                    arguments: {
+                      '_id': item['_id'],
+                      'categoryId': item['_id'],
+                      'name': name,
+                    },
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Center(
+                      child: imageAsset == null
+                          ? Icon(
+                              _categoryIcon(slug),
+                              color: AppColors.emerald,
+                              size: compact ? 24 : 36,
+                            )
+                          : Image.asset(
+                              imageAsset,
+                              key: ValueKey('home-category-image-$slug'),
+                              width: double.infinity,
+                              height: double.infinity,
+                              fit: BoxFit.contain,
+                              alignment: Alignment.center,
+                            ),
                     ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -936,7 +960,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 fontSize: compact ? 10 : 11,
                 height: 1.15,
                 fontWeight: FontWeight.w700,
-                color: AppColors.headingColor,
+                color: const Color(0xff183D32),
               ),
             ),
           ),
