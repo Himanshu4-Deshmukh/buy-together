@@ -141,6 +141,7 @@ class ApiClient {
     print('TIMING: api-post-${_path(path)}-ms=${diff.inMilliseconds}');
     return response;
   }
+
   Future<Response<List<int>>> getBytes(String path, {Map<String, dynamic>? query}) => dio.get<List<int>>(
         _path(path),
         queryParameters: query,
