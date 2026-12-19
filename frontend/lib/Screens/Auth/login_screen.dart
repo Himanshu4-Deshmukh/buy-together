@@ -176,6 +176,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isWide = size.width >= 900;
+    final compact = !isWide && size.height <= 850;
 
     return Scaffold(
       backgroundColor: AppColors.ivory,
@@ -183,7 +184,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1120),
-            child: isWide ? _wideLayout() : _compactLayout(),
+            child: isWide ? _wideLayout() : _compactLayout(dense: compact),
           ),
         ),
       ),
@@ -198,24 +199,25 @@ class _LoginScreenState extends State<LoginScreen> {
         ],
       );
 
-  Widget _compactLayout() => SingleChildScrollView(
+  Widget _compactLayout({required bool dense}) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
           AppSpacing.md,
           AppSpacing.lg,
-          AppSpacing.xl,
+          AppSpacing.lg,
         ),
         child: Column(
           children: [
-            _brandPanel(compact: true),
-            const SizedBox(height: AppSpacing.xl),
-            _formPanel(),
+            _brandPanel(compact: true, dense: dense),
+            SizedBox(height: dense ? AppSpacing.md : AppSpacing.xl),
+            _formPanel(dense: dense),
           ],
         ),
       );
 
-  Widget _brandPanel({required bool compact}) => Container(
-        padding: EdgeInsets.all(compact ? AppSpacing.xl : AppSpacing.xxl),
+  Widget _brandPanel({required bool compact, bool dense = false}) => Container(
+        padding: EdgeInsets.all(
+            dense ? AppSpacing.md : compact ? AppSpacing.xl : AppSpacing.xxl),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.xl),
           gradient: const LinearGradient(
@@ -232,8 +234,8 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             Row(
               children: [
-                const BrandMark(size: 44, showShadow: false),
-                const SizedBox(width: AppSpacing.md),
+                BrandMark(size: dense ? 34 : 44, showShadow: false),
+                SizedBox(width: dense ? AppSpacing.sm : AppSpacing.md),
                 const Text(
                   'BuyTogether',
                   style: TextStyle(
@@ -248,14 +250,19 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ],
             ),
-            SizedBox(height: compact ? AppSpacing.xl : AppSpacing.xxxl),
+            SizedBox(
+                height: dense
+                    ? AppSpacing.sm
+                    : compact
+                        ? AppSpacing.xl
+                        : AppSpacing.xxxl),
             Text(
               'Buy together.\nSave together.',
               style: TextStyle(
                 color: AppColors.ivory,
                 fontFamily: AppFonts.display,
-                fontSize: compact ? 30 : 46,
-                height: 1.1,
+                fontSize: dense ? 23 : compact ? 30 : 46,
+                height: dense ? 1.02 : 1.1,
                 fontWeight: FontWeight.w600,
                 fontVariations: const <FontVariation>[
                   FontVariation('wght', 600),
@@ -263,23 +270,28 @@ class _LoginScreenState extends State<LoginScreen> {
                 letterSpacing: -1,
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
+            SizedBox(height: dense ? AppSpacing.xs : AppSpacing.lg),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: const Text(
+              child: Text(
                 'Verified buying groups, transparent discounts and one simple checkout when the group closes.',
                 style: TextStyle(
                   color: AppColors.goldPale,
-                  fontSize: 15,
-                  height: 1.55,
+                  fontSize: dense ? 12 : 15,
+                  height: dense ? 1.25 : 1.55,
                 ),
               ),
             ),
             if (!compact) const Spacer(),
-            SizedBox(height: compact ? AppSpacing.xl : AppSpacing.xxl),
+            SizedBox(
+                height: dense
+                    ? AppSpacing.sm
+                    : compact
+                        ? AppSpacing.xl
+                        : AppSpacing.xxl),
             Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
+              spacing: dense ? AppSpacing.xs : AppSpacing.sm,
+              runSpacing: dense ? AppSpacing.xs : AppSpacing.sm,
               children: const [
                 _TrustChip(
                     icon: AppIcons.shieldCheck, label: 'Verified groups'),
@@ -291,8 +303,8 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
 
-  Widget _formPanel() => AppCard(
-        padding: const EdgeInsets.all(AppSpacing.xxl),
+  Widget _formPanel({bool dense = false}) => AppCard(
+        padding: EdgeInsets.all(dense ? AppSpacing.md : AppSpacing.xxl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -323,16 +335,26 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
               ),
-            SizedBox(height: _resetting ? 0 : AppSpacing.xl),
-            Text(_title, style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: AppSpacing.sm),
+            SizedBox(
+                height: _resetting
+                    ? 0
+                    : dense
+                        ? AppSpacing.md
+                        : AppSpacing.xl),
+            Text(
+              _title,
+              style: dense
+                  ? Theme.of(context).textTheme.titleLarge
+                  : Theme.of(context).textTheme.headlineMedium,
+            ),
+            SizedBox(height: dense ? AppSpacing.xs : AppSpacing.sm),
             Text(
               _subtitle,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: AppColors.bodyColor,
                   ),
             ),
-            const SizedBox(height: AppSpacing.xl),
+            SizedBox(height: dense ? AppSpacing.md : AppSpacing.xl),
             Form(
               key: _formKey,
               child: Column(
@@ -347,7 +369,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? 'Enter your name'
                               : null,
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    SizedBox(height: dense ? AppSpacing.sm : AppSpacing.md),
                   ],
                   if (!_resetting) ...[
                     AppTextField(
@@ -360,7 +382,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? 'Enter a valid email'
                               : null,
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                    SizedBox(height: dense ? AppSpacing.sm : AppSpacing.lg),
                   ],
                   if (_resetting)
                     AppTextField(
@@ -371,7 +393,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           ? 'Enter the reset token'
                           : null,
                     ),
-                  if (_resetting) const SizedBox(height: AppSpacing.md),
+                  if (_resetting)
+                    SizedBox(height: dense ? AppSpacing.sm : AppSpacing.md),
                   AppTextField(
                     label: _resetting ? 'New password' : 'Password',
                     controller: _password,
@@ -390,7 +413,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ? 'Use at least 8 characters'
                         : null,
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(height: dense ? AppSpacing.md : AppSpacing.xl),
                   AppButton(
                     label: _resetting
                         ? 'Save new password'
@@ -400,13 +423,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     onPressed: _submit,
                     loading: _busy,
                     expanded: true,
+                    height: dense ? 44 : 50,
                     icon: _resetting ? null : AppIcons.arrowRight,
                   ),
                 ],
               ),
             ),
             if (!_registering && !_resetting) ...[
-              const SizedBox(height: AppSpacing.md),
+              SizedBox(height: dense ? AppSpacing.xs : AppSpacing.md),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
@@ -415,7 +439,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: AppSpacing.md),
+            SizedBox(height: dense ? AppSpacing.xs : AppSpacing.md),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -453,6 +477,13 @@ class _LoginScreenState extends State<LoginScreen> {
             Center(
               child: TextButton.icon(
                 onPressed: () => Navigator.of(context).pushNamed('/onboarding'),
+                style: dense
+                    ? TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      )
+                    : null,
                 icon: const Icon(AppIcons.sparkles, size: 15),
                 label: const Text('See how it works'),
               ),
