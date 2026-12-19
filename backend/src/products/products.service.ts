@@ -17,6 +17,30 @@ export class ProductsService {
     const [items, total] = await Promise.all([this.products.find(filter).select('-__v').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('categoryId', 'name slug').populate('sellerId', 'businessName city').lean(), this.products.countDocuments(filter)]);
     return { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } };
   }
+  async listPendingAdmin(query: { categoryId?: string; search?: string; city?: string; page?: number; limit?: number } = {}) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
+    const filter: any = { status: 'PENDING_APPROVAL' };
+    if (query.categoryId) filter.categoryId = query.categoryId;
+    if (query.city?.trim()) filter.city = new RegExp(`^${this.escape(query.city.trim())}$`, 'i');
+    if (query.search?.trim()) {
+      const pattern = new RegExp(this.escape(query.search.trim()), 'i');
+      filter.$or = [{ name: pattern }, { brand: pattern }, { city: pattern }];
+    }
+    const [items, total] = await Promise.all([
+      this.products
+        .find(filter)
+        .select('-__v')
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate('categoryId', 'name slug')
+        .populate('sellerId', 'businessName city verificationStatus')
+        .lean(),
+      this.products.countDocuments(filter),
+    ]);
+    return { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } };
+  }
   async showrooms(query: { city?: string; page?: number; limit?: number }) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));

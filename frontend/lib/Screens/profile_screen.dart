@@ -118,7 +118,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           _profileHeader(auth),
           const SizedBox(height: AppSpacing.xl),
-          _profileMenu(auth),
+          _profileMenu(),
           const SizedBox(height: AppSpacing.xl),
           const Center(
             child: Text(
@@ -245,63 +245,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _profileMenu(AuthProvider auth) {
-    final isAdmin = auth.isAdmin;
-
-    // Renamed items based on requirements
-    final List<Widget> menuItems = isAdmin
-        ? [
-            _buildNavTile(
-              icon: AppIcons.admin,
-              title: 'Admin console',
-              subtitle: 'Manage listings, slots and users',
-              onTap: () => Navigator.pushNamed(context, '/admin'),
-            ),
-            _buildNavTile(
-              icon: AppIcons.slots,
-              title: 'My slots',
-              subtitle: 'Slots you joined or created',
-              onTap: () => Navigator.pushNamed(context, '/slots/mine'),
-            ),
-            _buildNavTile(
-              icon: AppIcons.bookings,
-              title: 'My bookings',
-              subtitle: 'Your bookings and final discounts',
-              onTap: () => Navigator.pushNamed(context, '/bookings'),
-            ),
-            _buildNavTile(
-              icon: AppIcons.mapPin,
-              title: 'Manage your delivery addresses',
-              subtitle: 'Manage where your group orders arrive',
-              onTap: () => Navigator.pushNamed(context, '/user/address'),
-            ),
-          ]
-        : [
-            _buildNavTile(
-              icon: AppIcons.slots,
-              title: 'My slots',
-              subtitle: 'Slots you joined or created',
-              onTap: () => Navigator.pushNamed(context, '/slots/mine'),
-            ),
-            _buildNavTile(
-              icon: AppIcons.bookings,
-              title: 'My bookings',
-              subtitle: 'Your bookings and final discounts',
-              onTap: () => Navigator.pushNamed(context, '/bookings'),
-            ),
-            _buildNavTile(
-              icon: AppIcons.wallet,
-              title: 'My Token Payments',
-              subtitle: 'Pay token amounts and view receipts',
-              onTap: () => Navigator.pushNamed(context, '/token-payments'),
-            ),
-            _buildNavTile(
-              icon: AppIcons.mapPin,
-              title: 'Manage your delivery addresses',
-              subtitle: 'Manage where your group orders arrive',
-              onTap: () => Navigator.pushNamed(context, '/user/address'),
-            ),
-          ];
+  Widget _profileMenu() {
+    final List<Widget> menuItems = [
+      _buildNavTile(
+        icon: AppIcons.slots,
+        title: 'My slots',
+        subtitle: 'Slots you joined or created',
+        onTap: () => Navigator.pushNamed(context, '/slots/mine'),
+      ),
+      _buildNavTile(
+        icon: AppIcons.bookings,
+        title: 'My bookings',
+        subtitle: 'Your bookings and final discounts',
+        onTap: () => Navigator.pushNamed(context, '/bookings'),
+      ),
+      _buildNavTile(
+        icon: AppIcons.wallet,
+        title: 'My Token Payments',
+        subtitle: 'Pay token amounts and view receipts',
+        onTap: () => Navigator.pushNamed(context, '/token-payments'),
+      ),
+      _buildNavTile(
+        icon: AppIcons.mapPin,
+        title: 'Manage your delivery addresses',
+        subtitle: 'Manage where your group orders arrive',
+        onTap: () => Navigator.pushNamed(context, '/user/address'),
+      ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

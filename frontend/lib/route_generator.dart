@@ -26,18 +26,6 @@ import 'Screens/slots_screen.dart';
 import 'Screens/profile_screen.dart';
 import 'Screens/user_address_screen.dart';
 import 'Screens/my_slots_screen.dart';
-import 'Screens/admin/admin_dashboard_screen.dart';
-import 'Screens/admin/admin_profile_screen.dart';
-import 'Screens/admin/admin_users_screen.dart';
-import 'Screens/admin/admin_construction_orders_screen.dart';
-import 'Screens/admin/admin_discounts_screen.dart';
-import 'Screens/admin/admin_properties_screen.dart';
-import 'Screens/admin/admin_slots_screen.dart';
-import 'Screens/admin/admin_slot_detail_screen.dart';
-import 'Screens/admin/admin_bookings_screen.dart';
-import 'Screens/admin/admin_activity_screen.dart';
-import 'Screens/admin/admin_token_payments_screen.dart';
-import 'Screens/admin/access_screen.dart';
 
 class AppRouter {
   static Route<dynamic> generateRoute(RouteSettings settings) {
@@ -209,38 +197,6 @@ class AppRouter {
         return _page(settings, const ProfileScreen());
       case '/user/address':
         return _page(settings, const UserAddressScreen());
-      case '/admin':
-        return _page(settings, const AdminDashboardScreen());
-      case '/admin/profile':
-        return _page(settings, const AdminProfileScreen());
-      case '/admin/users':
-        return _page(settings, const AdminUsersScreen());
-      case '/admin/construction-orders':
-        return _page(settings, const AdminConstructionOrdersScreen());
-      case '/admin/discounts':
-        return _page(settings, const AdminDiscountsScreen());
-      case '/admin/properties':
-        return _page(settings, const AdminPropertiesScreen());
-      case '/admin/slots':
-        return _page(settings, const AdminSlotsScreen());
-      case '/admin/slots/detail':
-        return _page(
-          settings,
-          AdminSlotDetailScreen(slotId: args?.toString() ?? ''),
-        );
-      case '/admin/bookings':
-        return _page(settings, const AdminBookingsScreen());
-      case '/admin/bookings/detail':
-        return _page(
-          settings,
-          AdminBookingDetailScreen(bookingId: args?.toString() ?? ''),
-        );
-      case '/admin/token-payments':
-        return _page(settings, const AdminTokenPaymentsScreen());
-      case '/admin/activity':
-        return _page(settings, const AdminActivityScreen());
-      case '/access-denied':
-        return _page(settings, const AccessDeniedScreen());
       case '/help':
         return _page(settings, const HelpSupportScreen());
       default:
