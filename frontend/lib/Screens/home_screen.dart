@@ -892,6 +892,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           key: ValueKey('home-category-$slug'),
           dimension: imageSize,
           child: AppCard(
+            color: AppColors.emerald,
             padding: const EdgeInsets.all(4),
             onTap: () => Navigator.pushNamed(
               context,

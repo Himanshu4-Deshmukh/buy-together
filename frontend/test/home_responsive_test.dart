@@ -255,6 +255,15 @@ void main() {
         final card = find.byKey(ValueKey('home-category-${entry.key}'));
         final cardRect = tester.getRect(card);
         expect(cardRect.height, cardRect.width);
+        expect(
+          tester
+              .widget<AppCard>(find.descendant(
+                of: card,
+                matching: find.byType(AppCard),
+              ))
+              .color,
+          AppColors.emerald,
+        );
         final label = find.descendant(
           of: categoryGrid,
           matching: find.text(categoryLabels[entry.key]!),

@@ -42,7 +42,7 @@ Future<dynamic> openProductDescription(BuildContext context, int index) {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         "300gms",
                         maxLines: 1,
                         style: Theme.of(context).textTheme.displaySmall,
